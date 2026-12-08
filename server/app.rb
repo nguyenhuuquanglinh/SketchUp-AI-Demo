@@ -7,9 +7,12 @@ require_relative 'lib/ai_furniture/config'
 require_relative 'lib/ai_furniture/helpers'
 require_relative 'lib/ai_furniture/services/sketchup_client'
 require_relative 'lib/ai_furniture/services/design_service'
+require_relative 'lib/ai_furniture/db'
+require_relative 'lib/ai_furniture/repositories/design_repository'
 require_relative 'lib/ai_furniture/routes/core'
 require_relative 'lib/ai_furniture/routes/design'
 require_relative 'lib/ai_furniture/routes/sketchup'
+require_relative 'lib/ai_furniture/routes/designs'
 
 module AIFurniture
   # Backend: UI web (qua proxy của Vite) → API này → Claude / PostgreSQL / SketchUp.
@@ -31,11 +34,11 @@ module AIFurniture
     register Routes::Core
     register Routes::Design
     register Routes::Sketchup
+    register Routes::Designs
 
     helpers do
-      # Ghi đè ở Task lưu trữ khi có DB.
       def db_status
-        { connected: false, message: 'Chưa cấu hình DB' }
+        DB.healthy? ? { connected: true } : { connected: false, message: 'Không kết nối được PostgreSQL' }
       end
     end
 

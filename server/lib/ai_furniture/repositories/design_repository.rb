@@ -1,0 +1,90 @@
+# frozen_string_literal: true
+
+require 'json'
+require 'sequel'
+
+module AIFurniture
+  module Repositories
+    # Lưu thiết kế (spec hiện tại) và lịch sử chỉnh sửa (revisions).
+    # Spec truyền vào phải đã hợp lệ — route kiểm tra bằng FurnitureFactory trước.
+    class DesignRepository
+      REVISION_FIELDS = %i[source prompt model input_tokens output_tokens].freeze
+
+      def initialize(db)
+        @db = db
+      end
+
+      def list(template: nil)
+        dataset = @db[:designs].order(Sequel.desc(:updated_at), Sequel.desc(:id))
+        dataset = dataset.where(is_template: template) unless template.nil?
+        dataset.all.map { |row| present(row) }
+      end
+
+      def find(id)
+        row = @db[:designs][id: id]
+        return nil unless row
+
+        revisions = @db[:design_revisions].where(design_id: id).order(Sequel.desc(:id)).all
+        present(row).merge(revisions: revisions.map { |r| present_revision(r) })
+      end
+
+      def create(name:, spec:, revision:, is_template: false)
+        @db.transaction do
+          id = @db[:designs].insert(
+            name: name, furniture_type: spec['type'], spec: Sequel.pg_jsonb(spec), is_template: is_template
+          )
+          add_revision(id, spec, revision)
+          find(id)
+        end
+      end
+
+      def update(id, name: nil, spec: nil, is_template: nil, revision: nil)
+        @db.transaction do
+          row = @db[:designs].where(id: id).for_update.first
+          return nil unless row
+
+          changes = { updated_at: Sequel.function(:clock_timestamp) }
+          changes[:name] = name unless name.nil?
+          changes[:is_template] = is_template unless is_template.nil?
+          if spec && plain(row[:spec]) != spec
+            changes[:spec] = Sequel.pg_jsonb(spec)
+            changes[:furniture_type] = spec['type']
+            add_revision(id, spec, revision || { source: 'manual' })
+          end
+          @db[:designs].where(id: id).update(changes)
+          find(id)
+        end
+      end
+
+      def delete(id)
+        @db[:designs].where(id: id).delete.positive?
+      end
+
+      private
+
+      def add_revision(design_id, spec, revision)
+        fields = revision.select { |k, _| REVISION_FIELDS.include?(k) }
+        @db[:design_revisions].insert(fields.merge(design_id: design_id, spec: Sequel.pg_jsonb(spec)))
+      end
+
+      def present(row)
+        {
+          id: row[:id], name: row[:name], furniture_type: row[:furniture_type],
+          is_template: row[:is_template], spec: plain(row[:spec]),
+          created_at: row[:created_at], updated_at: row[:updated_at]
+        }
+      end
+
+      def present_revision(row)
+        REVISION_FIELDS.each_with_object(id: row[:id], spec: plain(row[:spec]), created_at: row[:created_at]) do |k, h|
+          h[k] = row[k]
+        end
+      end
+
+      # JSONBHash của Sequel → Hash thường (so sánh và JSON.generate dễ đoán).
+      def plain(value)
+        JSON.parse(JSON.generate(value))
+      end
+    end
+  end
+end
