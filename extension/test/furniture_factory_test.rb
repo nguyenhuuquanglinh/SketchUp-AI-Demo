@@ -179,4 +179,21 @@ class FurnitureFactoryTest < Minitest::Test
     assert result.ok?, result.errors.inspect
     assert_no_overlaps(result)
   end
+
+  # ---------- Spec sai kiểu (JSON hợp lệ nhưng sai cấu trúc) ----------
+
+  def test_wrong_types_give_errors_not_exceptions
+    [
+      { 'type' => 'wardrobe', 'cabinet' => 'abc' },
+      { 'type' => 'wardrobe', 'material' => 'x' },
+      { 'type' => 'bed', 'bed' => { 'frame_height' => [1] } },
+      { 'type' => 'wardrobe', 'cabinet' => { 'sections' => 'x' } },
+      { 'type' => 'wardrobe', 'cabinet' => { 'sections' => [1, nil] } },
+      { 'type' => 'kitchen_base', 'cabinet' => { 'width' => 'rộng' } }
+    ].each do |spec|
+      result = FurnitureFactory.build(spec)
+      refute result.ok?, "phải báo lỗi: #{spec.inspect}"
+      refute_empty result.errors
+    end
+  end
 end

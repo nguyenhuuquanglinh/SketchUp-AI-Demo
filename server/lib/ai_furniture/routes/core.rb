@@ -8,7 +8,7 @@ module AIFurniture
         app.get '/api/v1/health' do
           sketchup_status =
             begin
-              ping = settings.sketchup_client.call('ping')
+              ping = settings.sketchup_client.call('ping', {}, read_timeout: Helpers::STATUS_TIMEOUT)
               { connected: true, version: ping['version'], sketchup_version: ping['sketchup_version'] }
             rescue Services::SketchupClient::Unavailable
               { connected: false, message: Helpers::SKETCHUP_UNAVAILABLE }

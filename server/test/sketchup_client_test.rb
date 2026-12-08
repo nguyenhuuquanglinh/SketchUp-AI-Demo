@@ -81,4 +81,14 @@ class SketchupClientTest < Minitest::Test
   ensure
     server&.close
   end
+
+  def test_per_call_read_timeout_overrides_default
+    server = TCPServer.new('127.0.0.1', 0)
+    port = server.addr[1]
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    assert_raises(Client::Unavailable) { client(port, read_timeout: 30).call('ping', {}, read_timeout: 0.2) }
+    assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 5
+  ensure
+    server&.close
+  end
 end

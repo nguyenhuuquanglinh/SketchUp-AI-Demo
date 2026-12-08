@@ -77,6 +77,13 @@ class SketchupRoutesTest < Minitest::Test
     assert_equal 404, last_response.status
   end
 
+  def test_no_open_model_is_409_with_message
+    @client.error = Client::CommandError.new('no_model', 'Chưa mở model nào trong SketchUp', nil)
+    get '/api/v1/sketchup/furniture'
+    assert_equal 409, last_response.status
+    assert_match(/Chưa mở model/, json['errors'].first)
+  end
+
   def test_delete_non_numeric_id_is_400
     delete '/api/v1/sketchup/furniture/abc'
     assert_equal 400, last_response.status

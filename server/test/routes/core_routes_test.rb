@@ -77,4 +77,37 @@ class CoreRoutesTest < Minitest::Test
     assert_equal 404, last_response.status
     refute json['ok']
   end
+
+  def test_preview_spec_with_wrong_types_is_422_not_500
+    post_json '/api/v1/preview', 'spec' => { 'type' => 'wardrobe', 'cabinet' => 'abc' }
+    assert_equal 422, last_response.status
+    refute json['ok']
+  end
+
+  # I2: chặn POST chéo site không cần preflight (text/plain) và Origin lạ.
+  def test_post_without_json_content_type_is_400
+    post '/api/v1/preview', JSON.generate('spec' => { 'type' => 'bed' }), 'CONTENT_TYPE' => 'text/plain'
+    assert_equal 400, last_response.status
+    assert_match(/application\/json/, json['errors'].first)
+  end
+
+  def test_post_from_foreign_origin_is_rejected
+    post '/api/v1/preview', JSON.generate('spec' => { 'type' => 'bed' }),
+         'CONTENT_TYPE' => 'application/json', 'HTTP_ORIGIN' => 'https://evil.example'
+    assert_equal 403, last_response.status
+  end
+
+  def test_post_from_same_origin_is_allowed
+    post '/api/v1/preview', JSON.generate('spec' => { 'type' => 'bed' }),
+         'CONTENT_TYPE' => 'application/json', 'HTTP_ORIGIN' => 'http://example.org'
+    assert_equal 200, last_response.status
+  end
+
+  # M4: ping cho /health dùng timeout ngắn, không phải 60 s của lệnh dựng.
+  def test_health_pings_with_short_read_timeout
+    client = TestDoubles::FakeSketchupClient.new('ping' => { 'version' => '0.2.0' })
+    use_sketchup(client)
+    get '/api/v1/health'
+    assert_equal [['ping', {}, { read_timeout: AIFurniture::Helpers::STATUS_TIMEOUT }]], client.calls
+  end
 end

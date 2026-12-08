@@ -82,8 +82,25 @@ class BridgeCommandsTest < Minitest::Test
     assert info.key?('path')
   end
 
+  # Mac: SketchUp mở nhưng không có cửa sổ model nào → active_model là nil.
+  def test_commands_without_open_model_report_no_model
+    @model = nil
+    %w[model_info list_furniture].each { |c| assert_error call(c), 'no_model' }
+    assert_error call('build_furniture', { 'spec' => { 'type' => 'bed' } }), 'no_model'
+    assert_error call('delete_furniture', { 'persistent_id' => 1 }), 'no_model'
+    assert call('ping')['ok']
+  end
+
+  class Boom
+    NAME = 'boom'
+    def call(_params, _model)
+      raise 'nổ'
+    end
+  end
+
   def test_command_exception_becomes_internal_error
-    @model = nil # model_provider trả nil → lệnh cần model sẽ lỗi
-    assert_error call('model_info'), 'internal_error'
+    router = AICabinet::Bridge::CommandRouter.new(model_provider: -> { @model }, token: TOKEN, commands: [Boom])
+    reply = JSON.parse(router.handle(JSON.generate('id' => '1', 'token' => TOKEN, 'command' => 'boom', 'params' => {})))
+    assert_equal 'internal_error', reply['error']['code']
   end
 end

@@ -25,6 +25,13 @@ module AICabinet
       module Helpers
         module_function
 
+        # Mac: SketchUp mở nhưng không có cửa sổ model nào → Sketchup.active_model là nil.
+        def require_model!(model)
+          raise CommandError.new('no_model', 'Chưa mở model nào trong SketchUp: mở hoặc tạo một file trước') unless model
+
+          model
+        end
+
         def furniture_groups(model)
           model.active_entities.to_a.select do |e|
             e.respond_to?(:get_attribute) && e.respond_to?(:persistent_id) &&
@@ -57,7 +64,7 @@ module AICabinet
         NAME = 'model_info'
 
         def call(_params, model)
-          raise 'Không có model đang mở' unless model
+          Helpers.require_model!(model)
 
           {
             'title' => model.title,
@@ -71,6 +78,7 @@ module AICabinet
         NAME = 'build_furniture'
 
         def call(params, model)
+          Helpers.require_model!(model)
           spec = params['spec']
           raise CommandError.new('invalid_params', 'Thiếu "spec" (object)') unless spec.is_a?(Hash)
 
@@ -104,6 +112,7 @@ module AICabinet
         NAME = 'list_furniture'
 
         def call(_params, model)
+          Helpers.require_model!(model)
           { 'items' => Helpers.furniture_groups(model).map { |g| Helpers.describe(g) } }
         end
       end
@@ -112,6 +121,7 @@ module AICabinet
         NAME = 'delete_furniture'
 
         def call(params, model)
+          Helpers.require_model!(model)
           id = params['persistent_id']
           raise CommandError.new('invalid_params', 'Thiếu "persistent_id"') unless id.is_a?(Integer)
 

@@ -31,19 +31,20 @@ module AIFurniture
         @read_timeout = read_timeout
       end
 
-      def call(command, params = {})
+      # read_timeout: ghi đè cho riêng lời gọi này (vd ping dùng timeout ngắn).
+      def call(command, params = {}, read_timeout: nil)
         id = SecureRandom.hex(6)
         line = JSON.generate('id' => id, 'token' => @token, 'command' => command, 'params' => params)
-        parse(exchange(line + "\n"))
+        parse(exchange(line + "\n", read_timeout || @read_timeout))
       end
 
       private
 
-      def exchange(line)
+      def exchange(line, read_timeout)
         socket = Socket.tcp(@host, @port, connect_timeout: @connect_timeout)
         begin
           socket.write(line)
-          read_line(socket)
+          read_line(socket, read_timeout)
         ensure
           socket.close
         end
@@ -51,9 +52,9 @@ module AIFurniture
         raise Unavailable, "#{@host}:#{@port} — #{e.message}"
       end
 
-      def read_line(socket)
+      def read_line(socket, read_timeout)
         buffer = +''
-        deadline = monotonic + @read_timeout
+        deadline = monotonic + read_timeout
         until buffer.include?("\n")
           remaining = deadline - monotonic
           raise Unavailable, 'SketchUp không trả lời kịp' if remaining <= 0

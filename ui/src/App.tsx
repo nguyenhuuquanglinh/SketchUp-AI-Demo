@@ -67,9 +67,9 @@ export default function App() {
   const askAI = async (prompt: string) => {
     setMessages((m) => [...m, { role: 'user', text: prompt }])
     setAiBusy(true)
-    // Đang mở thiết kế đã lưu → AI sửa thiết kế đó (backend dùng spec trong DB).
-    // Bản nháp chưa lưu → từ tin nhắn thứ 2 gửi kèm spec hiện tại để AI chỉnh sửa.
-    const r = await api.design(prompt, messages.length > 0 ? spec : null, design?.id)
+    // Gửi kèm spec đang hiển thị (kể cả sửa tay chưa lưu) để AI chỉnh sửa trên đó;
+    // bản nháp mới chưa nhắn gì thì để AI tạo mới.
+    const r = await api.design(prompt, design || messages.length > 0 ? spec : null, design?.id)
     setAiBusy(false)
     if (!r.ok) {
       setMessages((m) => [...m, { role: 'error', text: r.errors.join('\n') }])

@@ -19,8 +19,8 @@ module TestDoubles
       @error = nil
     end
 
-    def call(command, params = {})
-      @calls << [command, params]
+    def call(command, params = {}, **opts)
+      @calls << (opts.empty? ? [command, params] : [command, params, opts])
       raise @error if @error
 
       @responses.fetch(command) { {} }

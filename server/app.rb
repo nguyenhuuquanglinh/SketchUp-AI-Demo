@@ -20,6 +20,9 @@ module AIFurniture
   class App < Sinatra::Base
     configure do
       set :show_exceptions, false
+      # Mặc định Sinatra chỉ "drop_session" khi Origin lạ (API không có session → vẫn cho qua).
+      # :deny trả 403 cho request có Origin khác Host (UI đi qua proxy Vite giữ Host = Origin).
+      set :protection, reaction: :deny
       set :raise_errors, false
       set :sketchup_client, Services::SketchupClient.new(
         host: Config.sketchup_host, port: Config.sketchup_port, token: Config.bridge_token

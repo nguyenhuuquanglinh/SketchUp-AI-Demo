@@ -11,9 +11,18 @@ module AIFurniture
     SKETCHUP_UNAUTHORIZED = 'Token không khớp: dán SKETCHUP_BRIDGE_TOKEN (trong .env) vào ' \
                             'Extensions → AI Furniture → Cài đặt kết nối'
 
-    # Body phải là object JSON.
+    # Lệnh ping / trạng thái: SketchUp bận thì báo "chưa kết nối" nhanh, không giữ thread Puma 60 s.
+    STATUS_TIMEOUT = 3
+
+    # Body phải là object JSON, gửi với Content-Type: application/json. Bắt buộc
+    # Content-Type để trình duyệt phải preflight CORS (backend không trả header CORS),
+    # nên trang web lạ không POST được (text/plain) để dựng trong SketchUp / tiêu token Claude.
     def json_body
       @json_body ||= begin
+        unless request.media_type == 'application/json'
+          raise BadRequest, 'Content-Type phải là application/json'
+        end
+
         data = JSON.parse(request.body.read)
         raise BadRequest, 'Body không phải JSON hợp lệ' unless data.is_a?(Hash)
 
@@ -47,8 +56,8 @@ module AIFurniture
     end
 
     # Gọi SketchUp, chuyển lỗi cầu nối thành mã HTTP.
-    def sketchup(command, params = {})
-      settings.sketchup_client.call(command, params)
+    def sketchup(command, params = {}, **opts)
+      settings.sketchup_client.call(command, params, **opts)
     rescue Services::SketchupClient::Unavailable
       error_json(503, SKETCHUP_UNAVAILABLE)
     rescue Services::SketchupClient::Unauthorized
@@ -58,6 +67,7 @@ module AIFurniture
       when 'invalid_spec' then error_json(422, e.details || [e.message])
       when 'not_found' then error_json(404, e.message)
       when 'invalid_params' then error_json(400, e.message)
+      when 'no_model' then error_json(409, e.message)
       else error_json(502, "SketchUp báo lỗi: #{e.message}")
       end
     end

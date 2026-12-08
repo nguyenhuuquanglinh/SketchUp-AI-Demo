@@ -90,4 +90,31 @@ class DesignsRoutesTest < Minitest::Test
     post_json '/api/v1/design', 'prompt' => 'x', 'design_id' => 999_999
     assert_equal 404, last_response.status
   end
+
+  # I3: sửa tay chưa lưu không được mất khi nhắn tiếp cho AI.
+  def test_ai_design_with_design_id_uses_valid_body_current_spec
+    design = repo.create(name: 'A', spec: valid_spec('bed'), revision: { source: 'manual' })
+    edited = valid_spec('bed')
+    edited['bed']['mattress_width'] = 1400
+    service = TestDoubles::FakeDesignService.new(ok: true, spec: edited, errors: [], usage: {})
+    use_design_service(service)
+    post_json '/api/v1/design', 'prompt' => 'thêm nệm', 'design_id' => design[:id], 'current_spec' => edited
+    assert_equal 1400, service.calls.first[:current_spec]['bed']['mattress_width']
+  end
+
+  def test_ai_design_with_design_id_falls_back_to_stored_spec_when_body_spec_invalid
+    design = repo.create(name: 'A', spec: valid_spec('bed'), revision: { source: 'manual' })
+    service = TestDoubles::FakeDesignService.new(ok: true, spec: valid_spec('bed'), errors: [], usage: {})
+    use_design_service(service)
+    post_json '/api/v1/design', 'prompt' => 'x', 'design_id' => design[:id],
+                                'current_spec' => { 'type' => 'bed', 'bed' => 'abc' }
+    assert_equal 1600, service.calls.first[:current_spec]['bed']['mattress_width']
+  end
+
+  # M9: thời gian dạng ISO 8601 để Safari/Firefox đọc được.
+  def test_timestamps_are_iso8601
+    post_json '/api/v1/designs', 'name' => 'G', 'spec' => { 'type' => 'bed' }
+    assert_match(/\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?([+-]\d{2}:\d{2}|Z)\z/, json['design']['created_at'])
+    assert_match(/T/, json['design']['revisions'].first['created_at'])
+  end
 end

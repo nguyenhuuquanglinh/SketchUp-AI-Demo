@@ -12,8 +12,11 @@ module AIFurniture
 
           design_id = json_body['design_id']
           existing = design_id.nil? ? nil : find_design!(design_id)
-          current = existing ? existing[:spec] : json_body['current_spec']
-          current = nil unless current.is_a?(Hash)
+          # Spec trong body là bản UI đang hiển thị (có thể có sửa tay chưa lưu): dùng nếu hợp lệ,
+          # không thì lấy spec đã lưu của thiết kế (nếu có).
+          body_spec = json_body['current_spec']
+          body_spec = nil unless body_spec.is_a?(Hash) && AICabinet::Core::FurnitureFactory.build(body_spec).ok?
+          current = body_spec || existing&.dig(:spec)
 
           begin
             result = settings.design_service.call(prompt: prompt, current_spec: current)

@@ -6,8 +6,8 @@ module AIFurniture
     module Sketchup
       def self.registered(app)
         app.get '/api/v1/sketchup/status' do
-          ping = sketchup('ping')
-          info = sketchup('model_info')
+          ping = sketchup('ping', {}, read_timeout: Helpers::STATUS_TIMEOUT)
+          info = sketchup('model_info', {}, read_timeout: Helpers::STATUS_TIMEOUT)
           json(ok: true, connected: true, version: ping['version'],
                sketchup_version: ping['sketchup_version'], model: info)
         end

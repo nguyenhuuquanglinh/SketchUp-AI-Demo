@@ -2,6 +2,7 @@
 
 require 'json'
 require 'sequel'
+require 'time'
 
 module AIFurniture
   module Repositories
@@ -71,14 +72,19 @@ module AIFurniture
         {
           id: row[:id], name: row[:name], furniture_type: row[:furniture_type],
           is_template: row[:is_template], spec: plain(row[:spec]),
-          created_at: row[:created_at], updated_at: row[:updated_at]
+          created_at: iso(row[:created_at]), updated_at: iso(row[:updated_at])
         }
       end
 
       def present_revision(row)
-        REVISION_FIELDS.each_with_object(id: row[:id], spec: plain(row[:spec]), created_at: row[:created_at]) do |k, h|
+        REVISION_FIELDS.each_with_object(id: row[:id], spec: plain(row[:spec]), created_at: iso(row[:created_at])) do |k, h|
           h[k] = row[k]
         end
+      end
+
+      # ISO 8601: Date.parse của mọi trình duyệt đọc được (Time#to_s thì chỉ Chromium).
+      def iso(time)
+        time&.iso8601(3)
       end
 
       # JSONBHash của Sequel → Hash thường (so sánh và JSON.generate dễ đoán).
