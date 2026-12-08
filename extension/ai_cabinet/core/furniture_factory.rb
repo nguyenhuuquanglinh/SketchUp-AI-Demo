@@ -42,11 +42,6 @@ module AICabinet
 
       module_function
 
-      # { 'wardrobe' => spec đầy đủ mặc định, ... } — UI dùng khi đổi loại nội thất.
-      def defaults
-        REGISTRY.keys.each_with_object({}) { |type, h| h[type] = Defaults.apply('type' => type) }
-      end
-
       def build(spec)
         spec = Defaults.apply(spec)
         errors = SpecValidator.validate(spec)
