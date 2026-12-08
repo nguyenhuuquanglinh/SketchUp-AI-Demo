@@ -1,0 +1,93 @@
+export type { FurnitureSpec } from './furniture-spec'
+import type { FurnitureSpec } from './furniture-spec'
+
+export type FurnitureType = FurnitureSpec['type']
+export type CabinetSpec = NonNullable<FurnitureSpec['cabinet']>
+export type SectionSpec = CabinetSpec['sections'][number]
+export type BedSpec = NonNullable<FurnitureSpec['bed']>
+
+/** Một tấm ván do Ruby (Core::Panel#to_h) trả về. Đơn vị mm. */
+export interface PanelInfo {
+  name: string
+  role: string
+  material: string
+  x: number
+  y: number
+  z: number
+  size_x: number
+  size_y: number
+  size_z: number
+}
+
+export interface Bounds {
+  min: [number, number, number]
+  max: [number, number, number]
+}
+
+export interface PreviewResult {
+  ok: boolean
+  errors?: string[]
+  spec?: FurnitureSpec
+  panels?: PanelInfo[]
+  bounds_mm?: Bounds | null
+}
+
+export interface BuildResult {
+  ok: true
+  panel_count: number
+  persistent_id: number
+  bounds_mm: Bounds | null
+}
+
+/** Một loại nội thất trong danh mục (GET /api/v1/catalog). */
+export interface CatalogEntry {
+  type: FurnitureType
+  label: string
+  default_spec: FurnitureSpec
+}
+
+/** Một món nội thất đã dựng trong model SketchUp đang mở. */
+export interface BuiltItem {
+  persistent_id: number
+  name: string
+  type: FurnitureType
+  size_mm: [number, number, number]
+}
+
+export interface DesignSummary {
+  id: number
+  name: string
+  furniture_type: FurnitureType
+  is_template: boolean
+  spec: FurnitureSpec
+  created_at: string
+  updated_at: string
+}
+
+export interface Revision {
+  id: number
+  spec: FurnitureSpec
+  source: 'ai' | 'manual'
+  prompt: string | null
+  model: string | null
+  input_tokens: number | null
+  output_tokens: number | null
+  created_at: string
+}
+
+export interface Design extends DesignSummary {
+  revisions: Revision[]
+}
+
+export interface DesignResult {
+  ok: true
+  spec: FurnitureSpec
+  usage: { model?: string; input_tokens?: number; output_tokens?: number }
+  design: Design
+}
+
+export interface HealthResult {
+  ok: true
+  sketchup: { connected: boolean; version?: string; sketchup_version?: string; message?: string }
+  db: { connected: boolean }
+}

@@ -1,0 +1,102 @@
+import type {
+  BuildResult,
+  BuiltItem,
+  CatalogEntry,
+  Design,
+  DesignResult,
+  DesignSummary,
+  FurnitureSpec,
+  HealthResult,
+  PreviewResult,
+} from '../types'
+
+/** Kết quả mọi lời gọi API: không bao giờ throw, lỗi mạng cũng trả về { ok: false }. */
+export type ApiResult<T> = { ok: true; data: T } | { ok: false; status: number; errors: string[] }
+
+const BASE = '/api/v1'
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<ApiResult<T>> {
+  let res: Response
+  try {
+    res = await fetch(`${BASE}${path}`, {
+      method,
+      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+  } catch {
+    return { ok: false, status: 0, errors: ['Không kết nối được backend. Docker đã chạy chưa (make up)?'] }
+  }
+
+  if (res.status === 204) return { ok: true, data: undefined as T }
+
+  let payload: unknown = null
+  try {
+    payload = await res.json()
+  } catch {
+    // body không phải JSON (vd proxy lỗi 502 trả HTML)
+  }
+
+  if (res.ok) return { ok: true, data: payload as T }
+
+  const errors = (payload as { errors?: unknown } | null)?.errors
+  return {
+    ok: false,
+    status: res.status,
+    errors: Array.isArray(errors) && errors.length > 0 ? errors.map(String) : [`Backend trả về lỗi ${res.status}`],
+  }
+}
+
+const unwrap = <T, K extends keyof T>(r: ApiResult<T>, key: K): ApiResult<T[K]> =>
+  r.ok ? { ok: true, data: r.data[key] } : r
+
+export interface DesignPatch {
+  name?: string
+  spec?: FurnitureSpec
+  is_template?: boolean
+}
+
+export const api = {
+  health: () => request<HealthResult>('GET', '/health'),
+
+  catalog: async () => unwrap(await request<{ types: CatalogEntry[] }>('GET', '/catalog'), 'types'),
+
+  preview: (spec: FurnitureSpec) => request<PreviewResult>('POST', '/preview', { spec }),
+
+  design: (prompt: string, currentSpec: FurnitureSpec | null, designId?: number) =>
+    request<DesignResult>('POST', '/design', {
+      prompt,
+      current_spec: currentSpec,
+      ...(designId === undefined ? {} : { design_id: designId }),
+    }),
+
+  sketchupStatus: () =>
+    request<{ connected: true; version: string; sketchup_version: string }>('GET', '/sketchup/status'),
+
+  build: (spec: FurnitureSpec) => request<BuildResult>('POST', '/sketchup/build', { spec }),
+
+  listBuilt: async () => unwrap(await request<{ items: BuiltItem[] }>('GET', '/sketchup/furniture'), 'items'),
+
+  deleteBuilt: (id: number) => request<unknown>('DELETE', `/sketchup/furniture/${id}`),
+
+  listDesigns: async (template?: boolean) =>
+    unwrap(
+      await request<{ designs: DesignSummary[] }>(
+        'GET',
+        template === undefined ? '/designs' : `/designs?template=${template}`,
+      ),
+      'designs',
+    ),
+
+  getDesign: async (id: number) => unwrap(await request<{ design: Design }>('GET', `/designs/${id}`), 'design'),
+
+  createDesign: async (name: string, spec: FurnitureSpec, isTemplate = false) =>
+    unwrap(
+      await request<{ design: Design }>('POST', '/designs', { name, spec, is_template: isTemplate }),
+      'design',
+    ),
+
+  updateDesign: async (id: number, patch: DesignPatch) =>
+    unwrap(await request<{ design: Design }>('PATCH', `/designs/${id}`, patch), 'design'),
+
+  deleteDesign: (id: number) => request<undefined>('DELETE', `/designs/${id}`),
+}

@@ -1,0 +1,24 @@
+# OS / editor
+.DS_Store
+*.log
+
+# Node / UI
+node_modules/
+ui/dist/
+
+# Bản build UI (sinh bởi `rake ui` / `npm run build`)
+
+# Gói .rbz
+dist/
+
+# Chế độ dev của extension
+extension/ai_cabinet/.dev_url
+
+# Server secrets
+server/.env
+server/vendor/
+server/.bundle/
+
+# Docker
+.env
+containers/postgres/data/

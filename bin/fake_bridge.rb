@@ -1,0 +1,37 @@
+# frozen_string_literal: true
+
+# Cầu nối giả lập: chạy trên MÁY THẬT (Ruby hệ thống, kể cả 2.6) thay cho SketchUp,
+# để thử luồng Docker → host.docker.internal → cầu nối mà chưa cần cài SketchUp.
+#
+#   make bridge-fake        (hoặc: ruby bin/fake_bridge.rb)
+#
+# Dùng đúng CommandRouter + Server của extension, với SketchUp API giả lập.
+
+root = File.expand_path('..', __dir__)
+require File.join(root, 'extension/test/support/fake_sketchup')
+require File.join(root, 'extension/ai_cabinet/bridge/command_router')
+require File.join(root, 'extension/ai_cabinet/bridge/server')
+
+env_path = File.join(root, '.env')
+abort 'Chưa có .env — chạy `make setup` trước.' unless File.exist?(env_path)
+
+env = File.readlines(env_path).each_with_object({}) do |line, h|
+  key, value = line.strip.split('=', 2)
+  h[key] = value.to_s if key && !key.start_with?('#')
+end
+token = env['SKETCHUP_BRIDGE_TOKEN'].to_s
+abort 'SKETCHUP_BRIDGE_TOKEN trong .env đang trống.' if token.empty?
+port = (env['SKETCHUP_PORT'] || 9876).to_i
+
+model = Sketchup::Model.new
+router = AICabinet::Bridge::CommandRouter.new(token: token, model_provider: -> { model })
+server = AICabinet::Bridge::Server.new(router: router, port: port)
+server.start
+puts "Cầu nối giả lập đang nghe 127.0.0.1:#{port} (Ctrl+C để dừng)"
+
+trap('INT') { server.stop; exit }
+trap('TERM') { server.stop; exit }
+loop do
+  server.poll
+  sleep 0.05
+end

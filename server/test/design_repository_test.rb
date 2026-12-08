@@ -1,0 +1,79 @@
+# frozen_string_literal: true
+
+require_relative 'db_test_helper'
+
+class DesignRepositoryTest < Minitest::Test
+  include DBTestHelpers
+
+  def create(name = 'Tủ A', type = 'wardrobe', is_template: false)
+    repo.create(name: name, spec: valid_spec(type), is_template: is_template, revision: { source: 'manual' })
+  end
+
+  def test_create_then_find_has_one_manual_revision
+    design = create
+    found = repo.find(design[:id])
+    assert_equal 'Tủ A', found[:name]
+    assert_equal 'wardrobe', found[:furniture_type]
+    assert_equal 'wardrobe', found[:spec]['type']
+    assert_equal 1, found[:revisions].size
+    assert_equal 'manual', found[:revisions].first[:source]
+  end
+
+  def test_update_with_same_spec_adds_no_revision
+    design = create
+    repo.update(design[:id], name: 'Tên mới', spec: valid_spec, revision: { source: 'manual' })
+    found = repo.find(design[:id])
+    assert_equal 'Tên mới', found[:name]
+    assert_equal 1, found[:revisions].size
+  end
+
+  def test_update_with_new_spec_adds_revision_newest_first
+    design = create
+    spec = valid_spec
+    spec['cabinet']['width'] = 1500
+    repo.update(design[:id], spec: spec,
+                             revision: { source: 'ai', prompt: 'rộng 1m5', model: 'claude-opus-5-5',
+                                         input_tokens: 10, output_tokens: 5 })
+    found = repo.find(design[:id])
+    assert_equal 2, found[:revisions].size
+    newest = found[:revisions].first
+    assert_equal 'ai', newest[:source]
+    assert_equal 'rộng 1m5', newest[:prompt]
+    assert_equal 1500, newest[:spec]['cabinet']['width']
+    assert_equal 1500, found[:spec]['cabinet']['width']
+  end
+
+  def test_update_type_follows_spec
+    design = create
+    repo.update(design[:id], spec: valid_spec('bed'), revision: { source: 'manual' })
+    assert_equal 'bed', repo.find(design[:id])[:furniture_type]
+  end
+
+  def test_list_filters_templates_and_omits_revisions
+    create('Thường')
+    create('Mẫu', 'bed', is_template: true)
+    names = repo.list(template: true).map { |d| d[:name] }
+    assert_equal ['Mẫu'], names
+    assert_equal 2, repo.list.size
+    refute repo.list.first.key?(:revisions)
+  end
+
+  def test_list_newest_updated_first
+    a = create('A')
+    create('B')
+    repo.update(a[:id], name: 'A2')
+    assert_equal 'A2', repo.list.first[:name]
+  end
+
+  def test_delete_removes_design_and_revisions
+    design = create
+    assert repo.delete(design[:id])
+    assert_nil repo.find(design[:id])
+    assert_equal 0, AIFurniture::DB.connection[:design_revisions].where(design_id: design[:id]).count
+    refute repo.delete(design[:id])
+  end
+
+  def test_update_missing_returns_nil
+    assert_nil repo.update(999_999, name: 'x')
+  end
+end

@@ -1,0 +1,60 @@
+# frozen_string_literal: true
+
+require 'sinatra/base'
+require 'json'
+require_relative 'lib/ai_furniture/core'
+require_relative 'lib/ai_furniture/config'
+require_relative 'lib/ai_furniture/helpers'
+require_relative 'lib/ai_furniture/services/sketchup_client'
+require_relative 'lib/ai_furniture/services/design_service'
+require_relative 'lib/ai_furniture/db'
+require_relative 'lib/ai_furniture/repositories/design_repository'
+require_relative 'lib/ai_furniture/routes/core'
+require_relative 'lib/ai_furniture/routes/design'
+require_relative 'lib/ai_furniture/routes/sketchup'
+require_relative 'lib/ai_furniture/routes/designs'
+
+module AIFurniture
+  # Backend: UI web (qua proxy của Vite) → API này → Claude / PostgreSQL / SketchUp.
+  # Danh sách route: xem lib/ai_furniture/routes/*.rb.
+  class App < Sinatra::Base
+    configure do
+      set :show_exceptions, false
+      # Mặc định Sinatra chỉ "drop_session" khi Origin lạ (API không có session → vẫn cho qua).
+      # :deny trả 403 cho request có Origin khác Host (UI đi qua proxy Vite giữ Host = Origin).
+      set :protection, reaction: :deny
+      set :raise_errors, false
+      set :sketchup_client, Services::SketchupClient.new(
+        host: Config.sketchup_host, port: Config.sketchup_port, token: Config.bridge_token
+      )
+      set :design_service, Services::DesignService.new(model: Config.claude_model, effort: Config.claude_effort)
+    end
+
+    helpers Helpers
+
+    before { content_type :json }
+
+    register Routes::Core
+    register Routes::Design
+    register Routes::Sketchup
+    register Routes::Designs
+
+    helpers do
+      def db_status
+        DB.healthy? ? { connected: true } : { connected: false, message: 'Không kết nối được PostgreSQL' }
+      end
+    end
+
+    error Helpers::BadRequest do
+      halt 400, JSON.generate(ok: false, errors: [env['sinatra.error'].message])
+    end
+
+    not_found do
+      JSON.generate(ok: false, errors: ['Không có đường dẫn này'])
+    end
+
+    error do
+      JSON.generate(ok: false, errors: ["Lỗi máy chủ: #{env['sinatra.error'].message}"])
+    end
+  end
+end

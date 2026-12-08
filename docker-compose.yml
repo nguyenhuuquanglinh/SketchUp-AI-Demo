@@ -1,0 +1,78 @@
+# Môi trường phát triển trên máy cá nhân.
+# SketchUp chạy trên máy thật; container `api` gọi cầu nối trong SketchUp qua
+# host.docker.internal:${SKETCHUP_PORT}. Mọi cổng chỉ mở cho 127.0.0.1.
+services:
+  # PostgreSQL: lịch sử thiết kế, thư viện mẫu
+  db:
+    image: postgres:16-alpine
+    container_name: ai_furniture_db
+    environment:
+      POSTGRES_DB: ${DB_NAME:-ai_furniture}
+      POSTGRES_USER: ${DB_USER:-ai_furniture}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-secret}
+      TZ: ${TZ:-Asia/Ho_Chi_Minh}
+    volumes:
+      - ./containers/postgres/data:/var/lib/postgresql/data
+      - ./containers/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-ai_furniture} -d ${DB_NAME:-ai_furniture}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    ports:
+      - "127.0.0.1:${DB_PORT:-55432}:5432"
+    networks:
+      - internal-network
+
+  # Backend Sinatra (Ruby 3.2): AI, xem trước, lưu trữ, chuyển lệnh sang SketchUp
+  api:
+    build:
+      context: ./containers/api
+    container_name: ai_furniture_api
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://${DB_USER:-ai_furniture}:${DB_PASSWORD:-secret}@db:5432/${DB_NAME:-ai_furniture}
+      TEST_DATABASE_URL: postgres://${DB_USER:-ai_furniture}:${DB_PASSWORD:-secret}@db:5432/ai_furniture_test
+      SKETCHUP_HOST: ${SKETCHUP_HOST:-host.docker.internal}
+    volumes:
+      - ./:/app
+      - bundle:/bundle
+      # Đã chạy `ant auth login` trên máy thì có thể dùng thay cho ANTHROPIC_API_KEY:
+      # - ~/.config/anthropic:/root/.config/anthropic:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      db:
+        condition: service_healthy
+    command: sh -c "until pg_isready -q -h db; do sleep 1; done; bundle install --quiet && bundle exec rake db:migrate && bundle exec rackup -o 0.0.0.0 -p 4567"
+    ports:
+      - "127.0.0.1:${API_PORT:-4567}:4567"
+    networks:
+      - internal-network
+
+  # UI React (Vite dev server), proxy /api sang api:4567
+  web:
+    build:
+      context: ./containers/web
+    container_name: ai_furniture_web
+    environment:
+      API_PROXY_TARGET: http://api:4567
+    volumes:
+      - ./ui:/app/ui
+      - ./shared:/app/shared:ro
+      - node_modules:/app/ui/node_modules
+    depends_on:
+      - api
+    command: sh -c "npm install --no-audit --no-fund && npm run dev -- --host 0.0.0.0"
+    ports:
+      - "127.0.0.1:${WEB_PORT:-5173}:5173"
+    networks:
+      - internal-network
+
+volumes:
+  bundle:
+  node_modules:
+
+networks:
+  internal-network:
+    driver: bridge

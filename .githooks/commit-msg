@@ -1,0 +1,17 @@
+#!/bin/sh
+# Rule: commit chỉ có một tác giả là nguyenhuuquanglinh, không có Claude/AI co-author.
+msg_file="$1"
+
+author=$(git var GIT_AUTHOR_IDENT | sed 's/ <.*//')
+if [ "$author" != "nguyenhuuquanglinh" ]; then
+  echo "commit-msg: tác giả phải là nguyenhuuquanglinh (đang là: $author)." >&2
+  echo "Chạy: git config user.name nguyenhuuquanglinh" >&2
+  exit 1
+fi
+
+# Xoá mọi dòng Co-Authored-By và dòng "Generated with Claude Code".
+tmp="$msg_file.tmp"
+grep -viE '^co-authored-by:|generated with \[?claude code' "$msg_file" > "$tmp"
+# Bỏ các dòng trống thừa ở cuối.
+sed -e :a -e '/^\n*$/{$d;N;ba' -e '}' "$tmp" > "$msg_file"
+rm -f "$tmp"
