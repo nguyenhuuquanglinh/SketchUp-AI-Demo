@@ -2,76 +2,53 @@
 
 require 'sinatra/base'
 require 'json'
-require 'dotenv/load'
-require_relative 'lib/design_service'
+require_relative 'lib/ai_furniture/core'
+require_relative 'lib/ai_furniture/config'
+require_relative 'lib/ai_furniture/helpers'
+require_relative 'lib/ai_furniture/services/sketchup_client'
+require_relative 'lib/ai_furniture/services/design_service'
+require_relative 'lib/ai_furniture/routes/core'
+require_relative 'lib/ai_furniture/routes/design'
+require_relative 'lib/ai_furniture/routes/sketchup'
 
-module AIFurnitureServer
-  # Backend trung gian: giữ thông tin đăng nhập Claude, UI trong SketchUp gọi qua HTTP.
-  #
-  #   POST /api/design   { "prompt": "...", "current_spec": {...} | null }
-  #   POST /api/validate { "spec": {...} }           (không gọi AI)
-  #   GET  /api/defaults                          (spec mặc định theo loại)
-  #   GET  /api/health
+module AIFurniture
+  # Backend: UI web (qua proxy của Vite) → API này → Claude / PostgreSQL / SketchUp.
+  # Danh sách route: xem lib/ai_furniture/routes/*.rb.
   class App < Sinatra::Base
     configure do
-      set :port, ENV.fetch('PORT', 4567).to_i
-      set :bind, ENV.fetch('BIND', '127.0.0.1')
       set :show_exceptions, false
-      # HtmlDialog nạp file:// nên Origin là "null"; dev server Vite chạy ở localhost:5173.
-      set :allowed_origins, ENV.fetch('ALLOWED_ORIGINS', 'null,http://localhost:5173').split(',')
+      set :raise_errors, false
+      set :sketchup_client, Services::SketchupClient.new(
+        host: Config.sketchup_host, port: Config.sketchup_port, token: Config.bridge_token
+      )
+      set :design_service, Services::DesignService.new(model: Config.claude_model, effort: Config.claude_effort)
     end
 
-    before do
-      content_type :json
-      origin = request.env['HTTP_ORIGIN']
-      if origin && settings.allowed_origins.include?(origin)
-        headers 'Access-Control-Allow-Origin' => origin,
-                'Access-Control-Allow-Methods' => 'GET, POST, OPTIONS',
-                'Access-Control-Allow-Headers' => 'Content-Type'
+    helpers Helpers
+
+    before { content_type :json }
+
+    register Routes::Core
+    register Routes::Design
+    register Routes::Sketchup
+
+    helpers do
+      # Ghi đè ở Task lưu trữ khi có DB.
+      def db_status
+        { connected: false, message: 'Chưa cấu hình DB' }
       end
     end
 
-    options('*') { 204 }
-
-    get '/api/health' do
-      JSON.generate(ok: true, model: ENV.fetch('CLAUDE_MODEL', 'claude-opus-5-5'))
+    error Helpers::BadRequest do
+      halt 400, JSON.generate(ok: false, errors: [env['sinatra.error'].message])
     end
 
-    get '/api/defaults' do
-      JSON.generate(AICabinet::Core::FurnitureFactory.defaults)
+    not_found do
+      JSON.generate(ok: false, errors: ['Không có đường dẫn này'])
     end
 
-    post '/api/design' do
-      body = parse_body
-      result = design_service.call(prompt: body['prompt'], current_spec: body['current_spec'])
-      status(result[:ok] ? 200 : 422)
-      JSON.generate(result)
-    rescue DesignService::Error => e
-      status 502
-      JSON.generate(ok: false, errors: [e.message])
+    error do
+      JSON.generate(ok: false, errors: ["Lỗi máy chủ: #{env['sinatra.error'].message}"])
     end
-
-    post '/api/validate' do
-      result = AICabinet::Core::FurnitureFactory.build(parse_body['spec'])
-      JSON.generate(ok: result.ok?, errors: result.errors, spec: result.spec,
-                    panels: result.panels.map(&:to_h), bounds_mm: result.bounds)
-    end
-
-    error JSON::ParserError do
-      status 400
-      JSON.generate(ok: false, errors: ['Body không phải JSON hợp lệ'])
-    end
-
-    private
-
-    def parse_body
-      JSON.parse(request.body.read)
-    end
-
-    def design_service
-      @@design_service ||= DesignService.new # rubocop:disable Style/ClassVars
-    end
-
-    run! if app_file == $PROGRAM_NAME
   end
 end

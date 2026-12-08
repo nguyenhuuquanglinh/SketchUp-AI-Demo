@@ -1,0 +1,71 @@
+# frozen_string_literal: true
+
+ENV['RACK_ENV'] = 'test'
+
+require 'minitest/autorun'
+require 'rack/test'
+require 'json'
+require_relative '../app'
+
+# Đồ giả dùng chung cho test route.
+module TestDoubles
+  class FakeSketchupClient
+    attr_reader :calls
+    attr_accessor :error
+
+    def initialize(responses = {})
+      @responses = responses
+      @calls = []
+      @error = nil
+    end
+
+    def call(command, params = {})
+      @calls << [command, params]
+      raise @error if @error
+
+      @responses.fetch(command) { {} }
+    end
+  end
+
+  class FakeDesignService
+    attr_reader :calls
+
+    def initialize(result)
+      @result = result
+      @calls = []
+    end
+
+    def call(prompt:, current_spec: nil)
+      @calls << { prompt: prompt, current_spec: current_spec }
+      @result
+    end
+  end
+end
+
+module RouteTestHelpers
+  include Rack::Test::Methods
+
+  def app
+    AIFurniture::App
+  end
+
+  def json
+    JSON.parse(last_response.body)
+  end
+
+  def post_json(path, body)
+    post path, body.is_a?(String) ? body : JSON.generate(body), 'CONTENT_TYPE' => 'application/json'
+  end
+
+  def patch_json(path, body)
+    patch path, JSON.generate(body), 'CONTENT_TYPE' => 'application/json'
+  end
+
+  def use_sketchup(client)
+    AIFurniture::App.set :sketchup_client, client
+  end
+
+  def use_design_service(service)
+    AIFurniture::App.set :design_service, service
+  end
+end

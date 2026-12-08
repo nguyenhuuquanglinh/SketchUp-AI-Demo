@@ -1,0 +1,32 @@
+# frozen_string_literal: true
+
+module AIFurniture
+  module Routes
+    # /health, /catalog, /preview — không cần SketchUp.
+    module Core
+      def self.registered(app)
+        app.get '/api/v1/health' do
+          sketchup_status =
+            begin
+              ping = settings.sketchup_client.call('ping')
+              { connected: true, version: ping['version'], sketchup_version: ping['sketchup_version'] }
+            rescue Services::SketchupClient::Unavailable
+              { connected: false, message: Helpers::SKETCHUP_UNAVAILABLE }
+            rescue Services::SketchupClient::Unauthorized
+              { connected: false, message: Helpers::SKETCHUP_UNAUTHORIZED }
+            end
+          json(ok: true, sketchup: sketchup_status, db: db_status)
+        end
+
+        app.get '/api/v1/catalog' do
+          json(types: AICabinet::Core::Catalog.entries)
+        end
+
+        app.post '/api/v1/preview' do
+          result = validated_spec!(require_param('spec', Hash))
+          json(ok: true, spec: result.spec, panels: result.panels.map(&:to_h), bounds_mm: result.bounds)
+        end
+      end
+    end
+  end
+end

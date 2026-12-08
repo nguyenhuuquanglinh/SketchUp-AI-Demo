@@ -1,0 +1,65 @@
+# frozen_string_literal: true
+
+require 'json'
+
+module AIFurniture
+  # Helper dùng chung cho các route.
+  module Helpers
+    class BadRequest < StandardError; end
+
+    SKETCHUP_UNAVAILABLE = 'SketchUp chưa mở hoặc cầu nối chưa bật'
+    SKETCHUP_UNAUTHORIZED = 'Token không khớp: dán SKETCHUP_BRIDGE_TOKEN (trong .env) vào ' \
+                            'Extensions → AI Furniture → Cài đặt kết nối'
+
+    # Body phải là object JSON.
+    def json_body
+      @json_body ||= begin
+        data = JSON.parse(request.body.read)
+        raise BadRequest, 'Body không phải JSON hợp lệ' unless data.is_a?(Hash)
+
+        data
+      rescue JSON::ParserError
+        raise BadRequest, 'Body không phải JSON hợp lệ'
+      end
+    end
+
+    def require_param(name, type)
+      value = json_body[name]
+      raise BadRequest, "Thiếu \"#{name}\"" unless value.is_a?(type)
+
+      value
+    end
+
+    def json(payload, status_code = 200)
+      status status_code
+      JSON.generate(payload)
+    end
+
+    def error_json(status_code, errors)
+      halt status_code, JSON.generate(ok: false, errors: Array(errors))
+    end
+
+    # Spec → kết quả lõi; spec sai thì dừng với 422.
+    def validated_spec!(spec)
+      result = AICabinet::Core::FurnitureFactory.build(spec)
+      error_json(422, result.errors) unless result.ok?
+      result
+    end
+
+    # Gọi SketchUp, chuyển lỗi cầu nối thành mã HTTP.
+    def sketchup(command, params = {})
+      settings.sketchup_client.call(command, params)
+    rescue Services::SketchupClient::Unavailable
+      error_json(503, SKETCHUP_UNAVAILABLE)
+    rescue Services::SketchupClient::Unauthorized
+      error_json(502, SKETCHUP_UNAUTHORIZED)
+    rescue Services::SketchupClient::CommandError => e
+      case e.code
+      when 'invalid_spec' then error_json(422, e.details || [e.message])
+      when 'not_found' then error_json(404, e.message)
+      when 'invalid_params' then error_json(400, e.message)
+      else error_json(502, "SketchUp báo lỗi: #{e.message}")
+      end
+    end
+  end
+end

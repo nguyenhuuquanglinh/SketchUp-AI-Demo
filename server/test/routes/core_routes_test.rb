@@ -1,0 +1,80 @@
+# frozen_string_literal: true
+
+require_relative '../test_helper'
+
+# /catalog, /preview, /health
+class CoreRoutesTest < Minitest::Test
+  include RouteTestHelpers
+
+  Client = AIFurniture::Services::SketchupClient
+
+  def setup
+    use_sketchup(TestDoubles::FakeSketchupClient.new('ping' => { 'version' => '0.2.0', 'sketchup_version' => '26.0' }))
+  end
+
+  def test_catalog_lists_five_types_with_labels
+    get '/api/v1/catalog'
+    assert_equal 200, last_response.status
+    types = json['types']
+    assert_equal 5, types.size
+    bed = types.find { |t| t['type'] == 'bed' }
+    assert_equal 'Giường', bed['label']
+    assert_equal 'bed', bed['default_spec']['type']
+  end
+
+  def test_preview_valid_spec_returns_panels
+    post_json '/api/v1/preview', 'spec' => { 'type' => 'bookshelf' }
+    assert_equal 200, last_response.status
+    assert json['ok']
+    assert_operator json['panels'].size, :>, 5
+    assert json['bounds_mm']
+  end
+
+  def test_preview_invalid_spec_is_422_with_errors
+    post_json '/api/v1/preview', 'spec' => { 'type' => 'wardrobe', 'cabinet' => { 'width' => 50 } }
+    assert_equal 422, last_response.status
+    refute json['ok']
+    assert(json['errors'].any? { |e| e.include?('cabinet.width') })
+  end
+
+  def test_preview_body_not_json_is_400
+    post_json '/api/v1/preview', 'abc'
+    assert_equal 400, last_response.status
+    assert_equal ['Body không phải JSON hợp lệ'], json['errors']
+  end
+
+  def test_preview_body_array_is_400
+    post_json '/api/v1/preview', '[1]'
+    assert_equal 400, last_response.status
+  end
+
+  def test_preview_missing_spec_is_400
+    post_json '/api/v1/preview', 'foo' => 1
+    assert_equal 400, last_response.status
+    assert_match(/spec/, json['errors'].first)
+  end
+
+  def test_health_with_sketchup_connected
+    get '/api/v1/health'
+    assert_equal 200, last_response.status
+    assert json['ok']
+    assert_equal true, json['sketchup']['connected']
+    assert_equal '26.0', json['sketchup']['sketchup_version']
+  end
+
+  def test_health_with_sketchup_closed_is_still_200
+    client = TestDoubles::FakeSketchupClient.new
+    client.error = Client::Unavailable.new('down')
+    use_sketchup(client)
+    get '/api/v1/health'
+    assert_equal 200, last_response.status
+    assert_equal false, json['sketchup']['connected']
+    assert_match(/SketchUp chưa mở/, json['sketchup']['message'])
+  end
+
+  def test_unknown_route_is_json_404
+    get '/api/v1/nope'
+    assert_equal 404, last_response.status
+    refute json['ok']
+  end
+end
