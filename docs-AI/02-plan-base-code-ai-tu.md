@@ -1,5 +1,7 @@
 # Plan và base code: AI tạo nội thất (tủ, giường, kệ…) trong SketchUp
 
+> **Đã được thay thế** bởi [03 – thiết kế Docker + cầu nối](03-thiet-ke-docker-bridge.md) và [04 – plan triển khai](04-plan-implement-docker-bridge.md). UI không còn nhúng vào HtmlDialog bằng file://, cũng không còn gọi Ruby qua `window.sketchup`. Giờ UI chạy trên trình duyệt và gọi backend; backend chuyển lệnh sang SketchUp qua cầu nối TCP. Tài liệu này chỉ giữ lại để tham khảo phần lõi (generator, spec).
+
 - Ngày: 2026-12-08
 - Trạng thái: **Base code đã dựng** (bước 1–8 bên dưới), chưa chạy thử trong SketchUp thật
 - Liên quan: [01-phan-tich-kha-thi-ai-sketchup.md](01-phan-tich-kha-thi-ai-sketchup.md)

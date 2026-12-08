@@ -143,7 +143,7 @@ Makefile
 | `make bridge-fake` | Chạy cầu nối giả lập trên máy thật để thử luồng Docker → máy thật mà không cần SketchUp |
 
 ### 5.6. Lưu trữ (PostgreSQL)
-- Service `db`: `postgres:16-alpine`, dữ liệu ở `./containers/postgres/data` (gitignore, giống cách dự án Laravel để `containers/mysql/data`), publish `127.0.0.1:${DB_PORT:-5432}`. Script khởi tạo tạo thêm database `ai_furniture_test` cho test.
+- Service `db`: `postgres:16-alpine`, dữ liệu ở `./containers/postgres/data` (gitignore, giống cách dự án Laravel để `containers/mysql/data`), publish `127.0.0.1:${DB_PORT:-55432}` (55432 để tránh đụng Postgres khác đang chạy trên máy). Script khởi tạo tạo thêm database `ai_furniture_test` cho test.
 - Backend dùng **Sequel** + gem `pg`. Migration ở `server/db/migrations/`, chạy bằng `make db-migrate`.
 - Bảng:
 
@@ -168,7 +168,7 @@ Makefile
 - `config.rb` đọc `DATABASE_URL`; `db` là dịch vụ bắt buộc của `api` (`depends_on` với healthcheck).
 - UI: cột "Thiết kế đã lưu" (lọc: tất cả / mẫu), mở một thiết kế để chỉnh tiếp, nút "Lưu", nút "Đánh dấu là mẫu", xem các revision và khôi phục một revision.
 - Makefile thêm: `make db-migrate`, `make db-connect` (psql), `make db-reset` (xóa và tạo lại database dev).
-- `.env.example` thêm: `DB_PORT=5432`, `DB_NAME=ai_furniture`, `DB_USER=ai_furniture`, `DB_PASSWORD=secret`.
+- `.env.example` thêm: `DB_PORT=55432`, `DB_NAME=ai_furniture`, `DB_USER=ai_furniture`, `DB_PASSWORD=secret`.
 - Redis để sau, khi có job chạy nền thật sự.
 
 ## 6. Kiểm thử

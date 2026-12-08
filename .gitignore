@@ -7,7 +7,6 @@ node_modules/
 ui/dist/
 
 # Bản build UI (sinh bởi `rake ui` / `npm run build`)
-extension/ai_cabinet/html/
 
 # Gói .rbz
 dist/

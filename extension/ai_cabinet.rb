@@ -12,7 +12,7 @@ module AICabinet
   unless file_loaded?(__FILE__)
     ex = SketchupExtension.new('AI Furniture', File.join(PLUGIN_ID, 'main'))
     ex.description = 'Tạo tủ, giường, kệ… trong SketchUp từ mô tả bằng lời, dùng AI (Claude).'
-    ex.version = '0.1.0'
+    ex.version = '0.2.0'
     ex.creator = 'nguyenhuuquanglinh'
     ex.copyright = '2026'
     Sketchup.register_extension(ex, true)
