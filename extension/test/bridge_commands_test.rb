@@ -47,7 +47,7 @@ class BridgeCommandsTest < Minitest::Test
   end
 
   def test_build_list_delete_roundtrip
-    built = call('build_furniture', 'spec' => { 'type' => 'wardrobe' })
+    built = call('build_furniture', { 'spec' => { 'type' => 'wardrobe' } })
     assert built['ok'], built.inspect
     id = built['result']['persistent_id']
     refute_nil id
@@ -58,13 +58,13 @@ class BridgeCommandsTest < Minitest::Test
     assert_equal id, items.first['persistent_id']
     assert_equal 3, items.first['size_mm'].size
 
-    assert_equal({ 'deleted' => true }, call('delete_furniture', 'persistent_id' => id)['result'])
+    assert_equal({ 'deleted' => true }, call('delete_furniture', { 'persistent_id' => id })['result'])
     assert_empty call('list_furniture')['result']['items']
-    assert_error call('delete_furniture', 'persistent_id' => id), 'not_found'
+    assert_error call('delete_furniture', { 'persistent_id' => id }), 'not_found'
   end
 
   def test_build_with_invalid_spec_does_not_touch_model
-    response = call('build_furniture', 'spec' => { 'type' => 'wardrobe', 'cabinet' => { 'width' => 50 } })
+    response = call('build_furniture', { 'spec' => { 'type' => 'wardrobe', 'cabinet' => { 'width' => 50 } } })
     assert_error response, 'invalid_spec'
     assert(response['error']['details'].any? { |e| e.include?('cabinet.width') })
     assert_empty @model.operations
@@ -75,7 +75,7 @@ class BridgeCommandsTest < Minitest::Test
   end
 
   def test_model_info_counts_furniture
-    call('build_furniture', 'spec' => { 'type' => 'bed' })
+    call('build_furniture', { 'spec' => { 'type' => 'bed' } })
     info = call('model_info')['result']
     assert_equal 1, info['furniture_count']
     assert info.key?('title')
