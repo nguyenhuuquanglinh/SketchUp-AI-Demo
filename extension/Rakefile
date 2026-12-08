@@ -1,11 +1,10 @@
 # frozen_string_literal: true
 
-require 'rake/testtask'
-require 'fileutils'
+# Chạy nhanh test của extension trên máy thật: `cd extension && rake`.
+# Bộ test đầy đủ (Ruby 3.2, kèm server) chạy bằng `make test` ở thư mục gốc.
+# Đóng gói và link vào SketchUp: `make package`, `make link` ở thư mục gốc.
 
-ROOT = __dir__
-UI_DIR = File.expand_path('../ui', ROOT)
-DIST_DIR = File.expand_path('../dist', ROOT)
+require 'rake/testtask'
 
 Rake::TestTask.new(:test) do |t|
   t.libs << 'test'
@@ -14,54 +13,3 @@ Rake::TestTask.new(:test) do |t|
 end
 
 task default: :test
-
-def plugins_dir(version)
-  if RUBY_PLATFORM.include?('darwin')
-    File.expand_path("~/Library/Application Support/SketchUp #{version}/SketchUp/Plugins")
-  else
-    File.join(ENV.fetch('APPDATA'), 'SketchUp', "SketchUp #{version}", 'SketchUp', 'Plugins')
-  end
-end
-
-desc 'Tạo symlink extension vào thư mục Plugins của SketchUp (vd: rake link[2026])'
-task :link, [:version] do |_t, args|
-  version = args[:version] || '2026'
-  dir = plugins_dir(version)
-  abort "Không thấy thư mục #{dir}. SketchUp #{version} đã cài và mở ít nhất 1 lần chưa?" unless Dir.exist?(dir)
-
-  { 'ai_cabinet.rb' => 'ai_cabinet.rb', 'ai_cabinet' => 'ai_cabinet' }.each do |src, dst|
-    target = File.join(dir, dst)
-    FileUtils.rm_rf(target) if File.symlink?(target)
-    FileUtils.ln_s(File.join(ROOT, src), target)
-    puts "Đã link #{target}"
-  end
-end
-
-desc 'Bật chế độ dev: HtmlDialog đọc UI từ Vite dev server (mặc định http://localhost:5173)'
-task :dev_on, [:url] do |_t, args|
-  File.write(File.join(ROOT, 'ai_cabinet', '.dev_url'), args[:url] || 'http://localhost:5173')
-  puts 'Đã bật dev URL. Mở lại dialog trong SketchUp.'
-end
-
-desc 'Tắt chế độ dev: HtmlDialog đọc ai_cabinet/html/index.html'
-task :dev_off do
-  FileUtils.rm_f(File.join(ROOT, 'ai_cabinet', '.dev_url'))
-  puts 'Đã tắt dev URL.'
-end
-
-desc 'Build UI React vào ai_cabinet/html'
-task :ui do
-  Dir.chdir(UI_DIR) { sh 'npm run build' }
-end
-
-desc 'Đóng gói extension thành dist/ai_cabinet-<version>.rbz'
-task package: :ui do
-  require_relative 'ai_cabinet/version'
-  FileUtils.mkdir_p(DIST_DIR)
-  out = File.join(DIST_DIR, "ai_cabinet-#{AICabinet::VERSION}.rbz")
-  FileUtils.rm_f(out)
-  Dir.chdir(ROOT) do
-    sh "zip -r -X #{out} ai_cabinet.rb ai_cabinet -x 'ai_cabinet/.dev_url' -x '*.DS_Store'"
-  end
-  puts "Đã tạo #{out}"
-end

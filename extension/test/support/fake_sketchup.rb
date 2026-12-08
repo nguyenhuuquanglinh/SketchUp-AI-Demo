@@ -31,15 +31,34 @@ module Geom
   end
 
   class BoundingBox
-    attr_reader :max
+    attr_reader :max, :width, :depth, :height
 
-    def initialize(max)
+    def initialize(max, size = [0.0, 0.0, 0.0])
       @max = Point.new(*max)
+      @width, @depth, @height = size
     end
   end
 end
 
 module Sketchup
+  def self.version
+    '26.0.0'
+  end
+
+  # Kho cài đặt giả (SketchUp lưu trong plist / registry).
+  def self.defaults_store
+    @defaults_store ||= {}
+  end
+
+  def self.read_default(section, key, default = nil)
+    defaults_store.fetch([section, key], default)
+  end
+
+  def self.write_default(section, key, value)
+    defaults_store[[section, key]] = value
+    true
+  end
+
   class Color
     attr_reader :hex
 
@@ -125,6 +144,7 @@ module Sketchup
 
     def add_group
       group = Group.new
+      group.parent = self
       @items << group
       group
     end
@@ -138,11 +158,24 @@ module Sketchup
 
   class Group
     include Attributes
-    attr_accessor :name
-    attr_reader :entities, :transformation
+    attr_accessor :name, :parent
+    attr_reader :entities, :transformation, :persistent_id
+
+    @@next_id = 1000 # rubocop:disable Style/ClassVars
 
     def initialize
       @entities = Entities.new
+      @persistent_id = (@@next_id += 1)
+      @erased = false
+    end
+
+    def erase!
+      @erased = true
+      parent.items.delete(self) if parent
+    end
+
+    def deleted?
+      @erased
     end
 
     def transform!(t)
@@ -150,11 +183,11 @@ module Sketchup
     end
 
     def valid?
-      true
+      !@erased
     end
 
     def bounds
-      Geom::BoundingBox.new([100, 0, 0])
+      Geom::BoundingBox.new([100, 0, 0], [40.0, 20.0, 80.0])
     end
   end
 
@@ -210,6 +243,14 @@ module Sketchup
 
   class Model
     attr_reader :materials, :definitions, :active_entities, :selection, :operations
+
+    def title
+      'Untitled'
+    end
+
+    def path
+      ''
+    end
 
     def initialize
       @materials = Materials.new

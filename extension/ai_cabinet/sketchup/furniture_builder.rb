@@ -22,7 +22,7 @@ module AICabinet
       # Trả về Hash: { ok:, errors:, panel_count:, bounds_mm:, spec: }
       def build(spec, origin_mm = nil)
         result = Core::FurnitureFactory.build(spec)
-        return failure(result.errors, result.spec) unless result.ok?
+        return failure(result.errors, result.spec, :invalid_spec) unless result.ok?
 
         name = result.spec['name']
         @model.start_operation("AI: #{name}", true)
@@ -31,13 +31,14 @@ module AICabinet
           @model.commit_operation
         rescue StandardError => e
           @model.abort_operation
-          return failure(["Lỗi SketchUp: #{e.message}"], result.spec)
+          return failure(["Lỗi SketchUp: #{e.message}"], result.spec, :sketchup_error)
         end
 
         @model.selection.clear
         @model.selection.add(group)
         {
           ok: true, errors: [], panel_count: result.panels.size,
+          persistent_id: group.persistent_id,
           bounds_mm: result.bounds, spec: result.spec,
           panels: result.panels.map(&:to_h)
         }
@@ -45,8 +46,9 @@ module AICabinet
 
       private
 
-      def failure(errors, spec)
-        { ok: false, errors: errors, panel_count: 0, spec: spec }
+      # kind: :invalid_spec (spec sai ràng buộc) | :sketchup_error (API SketchUp lỗi khi dựng)
+      def failure(errors, spec, kind)
+        { ok: false, error_kind: kind, errors: errors, panel_count: 0, spec: spec }
       end
 
       def draw(result, origin_mm)
