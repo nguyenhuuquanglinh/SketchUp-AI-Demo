@@ -76,6 +76,23 @@ curl -s localhost:4567/api/v1/health    # sketchup.connected, db.connected
 - UI có hot reload: sửa `ui/src`, trình duyệt tự cập nhật. Giao diện cũng mở được trong SketchUp qua **Mở giao diện trong SketchUp**; dialog này nạp `http://localhost:5173`.
 - Backend đọc lại code khi container `api` khởi động lại: `make restart`.
 
+### Công cụ dev: Claude Code điều khiển SketchUp (sketchup-mcp2)
+
+Chỉ dùng khi phát triển, **không** thuộc sản phẩm. [zinin/sketchup-mcp2](https://github.com/zinin/sketchup-mcp2) (MIT) cho Claude Code đọc model đang mở, đo kích thước, chụp viewport (SketchUp 2026+), xuất file. Nhờ vậy kiểm tra generator nhanh hơn. `.mcp.json` ở gốc repo đã khai báo server `sketchup-dev`, ghim phiên bản `0.5.0`.
+
+Cài một lần trên máy có SketchUp Pro:
+
+1. Cài [uv](https://docs.astral.sh/uv/) (`brew install uv`).
+2. Tải `mcp_for_sketchup_v0.5.0-signed.rbz` ở [Releases](https://github.com/zinin/sketchup-mcp2/releases/tag/v0.5.0), cài bằng **Window → Extension Manager → Install Extension**, khởi động lại SketchUp.
+3. Vào **Extensions → MCP Server → Settings…**:
+   - **Port = `9877`**: cổng `9876` đã dành cho cầu nối `ai_cabinet`.
+   - **Bỏ chọn "Enable Ruby evaluation"**: tool `eval_ruby` chạy Ruby tùy ý, bản này để bật sẵn.
+   - Bấm **Copy** cạnh **MCP token**.
+4. Thêm vào `~/.zshrc` (không commit token): `export SKETCHUP_MCP_TOKEN=<token vừa copy>`, mở terminal mới.
+5. **Extensions → MCP Server → Start Server**, rồi chạy `claude` trong repo và duyệt server `sketchup-dev` khi được hỏi. Kiểm tra bằng `/mcp`.
+
+Hai extension chạy song song được: `ai_cabinet` dựng tủ (cổng 9876), MCP để Claude Code soi model (cổng 9877). Đổi cổng khác thì đặt `SKETCHUP_MCP_PORT`. Chưa có token thì mọi tool chỉ trả về hướng dẫn, không kết nối.
+
 ### Thêm loại nội thất
 
 1. Thêm giá trị vào `type.enum` trong `shared/schema/furniture_spec.schema.json` (và object tham số nếu cần). `make test` sẽ sinh lại type cho UI.

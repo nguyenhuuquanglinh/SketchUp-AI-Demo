@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "sketchup-dev": {
+      "command": "uvx",
+      "args": ["sketchup-mcp2==0.5.0"],
+      "env": {
+        "SKETCHUP_MCP_TOKEN": "${SKETCHUP_MCP_TOKEN:-}",
+        "SKETCHUP_MCP_HOST": "127.0.0.1",
+        "SKETCHUP_MCP_PORT": "${SKETCHUP_MCP_PORT:-9877}",
+        "SKETCHUP_MCP_TIMEOUT": "60"
+      }
+    }
+  }
+}
