@@ -20,7 +20,7 @@ module AICabinet
       end
 
       # Trả về Hash: { ok:, errors:, panel_count:, bounds_mm:, spec: }
-      def build(spec, origin_mm: nil)
+      def build(spec, origin_mm = nil)
         result = Core::FurnitureFactory.build(spec)
         return failure(result.errors, result.spec) unless result.ok?
 

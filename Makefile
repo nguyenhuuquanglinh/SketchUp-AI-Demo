@@ -1,0 +1,83 @@
+# AI Furniture — lệnh phát triển (cách tổ chức theo dự án Laravel tham khảo)
+SHELL := /bin/bash
+COMPOSE := docker compose
+SKETCHUP_VERSION ?= 2026
+EXT_VERSION := $(shell sed -n "s/.*VERSION = '\(.*\)'.*/\1/p" extension/ai_cabinet/version.rb)
+
+.PHONY: help setup up down restart build logs api-connect web-connect db-connect \
+        db-migrate db-reset test package link bridge-fake token
+
+help:
+	@grep -E '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  make %-12s %s\n", $$1, $$2}'
+
+setup: ## Tạo .env, sinh token cầu nối, build image, cài gem + npm
+	@test -f .env || cp .env.example .env
+	@if grep -q '^SKETCHUP_BRIDGE_TOKEN=$$' .env; then \
+	  sed -i.bak "s/^SKETCHUP_BRIDGE_TOKEN=$$/SKETCHUP_BRIDGE_TOKEN=$$(openssl rand -hex 24)/" .env && rm -f .env.bak; \
+	fi
+	$(COMPOSE) build
+	$(COMPOSE) run --rm --no-deps api bundle install --quiet
+	$(COMPOSE) run --rm --no-deps web npm install --no-audit --no-fund
+	@$(MAKE) --no-print-directory token
+
+token: ## In token để dán vào SketchUp
+	@echo ""
+	@echo "Token cầu nối SketchUp (Extensions → AI Furniture → Cài đặt kết nối…):"
+	@grep '^SKETCHUP_BRIDGE_TOKEN=' .env | cut -d= -f2-
+
+up: ## Chạy db, api, web (http://localhost:5173)
+	$(COMPOSE) up -d
+	@echo "UI:  http://localhost:$${WEB_PORT:-5173}"
+	@echo "API: http://localhost:$${API_PORT:-4567}/api/v1/health"
+
+down: ## Dừng tất cả container
+	$(COMPOSE) down
+
+build: ## Build lại image và chạy
+	$(COMPOSE) up -d --build
+
+restart: ## Dừng rồi chạy lại
+	$(COMPOSE) down
+	$(COMPOSE) up -d
+
+logs: ## Xem log (make logs s=api)
+	$(COMPOSE) logs -f $(s)
+
+api-connect: ## Mở shell trong container api
+	$(COMPOSE) exec api bash
+
+web-connect: ## Mở shell trong container web
+	$(COMPOSE) exec web sh
+
+db-connect: ## Mở psql
+	$(COMPOSE) exec db sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'
+
+db-migrate: ## Chạy migration (dev + test)
+	$(COMPOSE) run --rm api sh -c "until pg_isready -q -h db; do sleep 1; done; bundle exec rake db:migrate"
+	$(COMPOSE) run --rm -e RACK_ENV=test api bundle exec rake db:migrate
+
+db-reset: ## Xóa và tạo lại database dev
+	$(COMPOSE) exec db sh -c 'dropdb -U "$$POSTGRES_USER" --if-exists "$$POSTGRES_DB" && createdb -U "$$POSTGRES_USER" "$$POSTGRES_DB"'
+	$(MAKE) --no-print-directory db-migrate
+
+test: ## Test extension + server (Ruby 3.2) và kiểm tra kiểu UI
+	$(COMPOSE) run --rm -e RACK_ENV=test api sh -c "until pg_isready -q -h db; do sleep 1; done; bundle install --quiet && ruby -v && bundle exec rake db:migrate && bundle exec rake test"
+	$(COMPOSE) run --rm --no-deps web sh -c "npm install --no-audit --no-fund --silent && npm run typecheck"
+
+package: ## Đóng gói dist/ai_cabinet-<version>.rbz
+	mkdir -p dist
+	rm -f dist/ai_cabinet-$(EXT_VERSION).rbz
+	cd extension && zip -qr -X ../dist/ai_cabinet-$(EXT_VERSION).rbz ai_cabinet.rb ai_cabinet -x '*.DS_Store'
+	@echo "Đã tạo dist/ai_cabinet-$(EXT_VERSION).rbz"
+
+link: ## Symlink extension vào Plugins của SketchUp (chạy trên máy thật): make link SKETCHUP_VERSION=2026
+	@PLUGINS="$$HOME/Library/Application Support/SketchUp $(SKETCHUP_VERSION)/SketchUp/Plugins"; \
+	if [ ! -d "$$PLUGINS" ]; then \
+	  echo "Không thấy thư mục $$PLUGINS. SketchUp $(SKETCHUP_VERSION) đã cài và mở ít nhất 1 lần chưa?"; exit 1; \
+	fi; \
+	ln -sfn "$(CURDIR)/extension/ai_cabinet.rb" "$$PLUGINS/ai_cabinet.rb"; \
+	ln -sfn "$(CURDIR)/extension/ai_cabinet" "$$PLUGINS/ai_cabinet"; \
+	echo "Đã link extension vào $$PLUGINS"
+
+bridge-fake: ## Chạy cầu nối giả lập trên máy thật (thay SketchUp khi thử)
+	ruby bin/fake_bridge.rb

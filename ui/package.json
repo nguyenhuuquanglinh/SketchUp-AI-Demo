@@ -8,7 +8,8 @@
     "build": "npm run gen:types && tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "gen:types": "json2ts -i ../shared/schema/furniture_spec.schema.json -o src/types/furniture-spec.ts --additionalProperties false"
+    "gen:types": "json2ts -i ../shared/schema/furniture_spec.schema.json -o src/types/furniture-spec.ts --additionalProperties false",
+    "typecheck": "npm run gen:types && tsc -b"
   },
   "dependencies": {
     "react": "^19.3.1",

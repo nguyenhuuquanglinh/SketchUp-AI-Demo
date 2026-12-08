@@ -19,3 +19,7 @@ extension/ai_cabinet/.dev_url
 server/.env
 server/vendor/
 server/.bundle/
+
+# Docker
+.env
+containers/postgres/data/

@@ -5,9 +5,11 @@ source 'https://rubygems.org'
 ruby '>= 3.2'
 
 gem 'anthropic', '~> 2.18'
-gem 'dotenv', '~> 3.1'
+gem 'pg', '~> 1.5'
 gem 'puma', '~> 6.4'
 gem 'rackup', '~> 2.1'
+gem 'rake', '~> 13.2'
+gem 'sequel', '~> 5.86'
 gem 'sinatra', '~> 4.0'
 
 group :test do

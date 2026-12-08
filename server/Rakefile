@@ -1,0 +1,26 @@
+# frozen_string_literal: true
+
+require 'rake/testtask'
+
+Rake::TestTask.new(:test) do |t|
+  t.libs << 'test' << '../extension/test'
+  # Test của extension (lõi + cầu nối) chạy cùng, trên Ruby 3.2 của container.
+  t.test_files = FileList['test/**/*_test.rb', '../extension/test/**/*_test.rb']
+  t.warning = false
+end
+
+task default: :test
+
+namespace :db do
+  desc 'Chạy migration (RACK_ENV=test dùng TEST_DATABASE_URL)'
+  task :migrate do
+    require 'sequel'
+    Sequel.extension :migration
+    key = ENV['RACK_ENV'] == 'test' ? 'TEST_DATABASE_URL' : 'DATABASE_URL'
+    url = ENV.fetch(key)
+    dir = File.expand_path('db/migrations', __dir__)
+    Sequel.connect(url) do |db|
+      Sequel::Migrator.run(db, dir) if Dir.exist?(dir) && !Dir.empty?(dir)
+    end
+  end
+end
