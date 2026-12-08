@@ -4,7 +4,7 @@ Mô tả nội thất bằng lời ("tủ áo 3 cánh 1m5, khoang giữa 2 hộc
 
 Hỗ trợ: tủ quần áo, tủ bếp dưới, tủ bếp trên, kệ sách, giường.
 
-Tài liệu: [01 – phân tích khả thi](docs-AI/01-phan-tich-kha-thi-ai-sketchup.md) · [03 – thiết kế Docker + cầu nối](docs-AI/03-thiet-ke-docker-bridge.md) · [04 – plan triển khai](docs-AI/04-plan-implement-docker-bridge.md)
+Tài liệu: [01 – phân tích khả thi](docs-AI/01-phan-tich-kha-thi-ai-sketchup.md) · [03 – thiết kế Docker + cầu nối](docs-AI/03-thiet-ke-docker-bridge.md) · [04 – plan triển khai](docs-AI/04-plan-implement-docker-bridge.md) · [SketchUp Ruby API trong dự án](docs-AI/sketchup-ruby-api/README.md)
 
 ## Kiến trúc
 
