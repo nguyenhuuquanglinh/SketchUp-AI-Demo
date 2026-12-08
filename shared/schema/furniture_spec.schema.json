@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "furniture_spec.schema.json",
+  "title": "FurnitureSpec",
+  "description": "Thông số một món nội thất. Mọi kích thước tính bằng mm. Giới hạn giá trị được kiểm tra ở SpecValidator (Ruby), không đặt trong schema để tương thích structured outputs.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "name", "material", "cabinet", "bed"],
+  "properties": {
+    "type": {
+      "type": "string",
+      "enum": ["wardrobe", "kitchen_base", "kitchen_wall", "bookshelf", "bed"],
+      "description": "wardrobe = tủ quần áo, kitchen_base = tủ bếp dưới, kitchen_wall = tủ bếp trên, bookshelf = kệ sách (không cánh), bed = giường"
+    },
+    "name": { "type": "string", "description": "Tên hiển thị, ví dụ 'Tủ áo 2 cánh'" },
+    "material": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "color", "thickness", "back_thickness", "door_thickness"],
+      "properties": {
+        "name": { "type": "string", "description": "Tên vật liệu, ví dụ 'MDF trắng', 'Gỗ sồi'" },
+        "color": { "type": "string", "description": "Mã màu hex, ví dụ '#F5F5F0'" },
+        "thickness": { "type": "number", "description": "Độ dày ván thùng (mm), thường 17-18" },
+        "back_thickness": { "type": "number", "description": "Độ dày tấm hậu (mm), thường 3-9" },
+        "door_thickness": { "type": "number", "description": "Độ dày cánh / mặt hộc kéo (mm), thường 17-18" }
+      }
+    },
+    "cabinet": {
+      "description": "Bắt buộc với wardrobe, kitchen_base, kitchen_wall, bookshelf. null với bed.",
+      "anyOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["width", "height", "depth", "plinth_height", "countertop", "sections"],
+          "properties": {
+            "width": { "type": "number", "description": "Chiều rộng tổng (mm)" },
+            "height": { "type": "number", "description": "Chiều cao thùng tủ (mm), không gồm mặt đá" },
+            "depth": { "type": "number", "description": "Chiều sâu (mm)" },
+            "plinth_height": { "type": "number", "description": "Chiều cao len chân (mm), 0 nếu không có" },
+            "countertop": { "type": "boolean", "description": "Có mặt bàn phía trên (tủ bếp dưới)" },
+            "sections": {
+              "type": "array",
+              "description": "Các khoang từ trái sang phải, ngăn bởi vách đứng",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["width_ratio", "shelves", "doors", "drawers", "drawer_height"],
+                "properties": {
+                  "width_ratio": { "type": "number", "description": "Tỉ lệ chiều rộng so với các khoang khác, ví dụ 1" },
+                  "shelves": { "type": "integer", "description": "Số đợt ngang trong phần không có hộc kéo" },
+                  "doors": { "type": "integer", "description": "Số cánh (0, 1 hoặc 2)" },
+                  "drawers": { "type": "integer", "description": "Số hộc kéo xếp từ dưới lên" },
+                  "drawer_height": { "type": "number", "description": "Chiều cao mỗi mặt hộc kéo (mm)" }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "bed": {
+      "description": "Bắt buộc với bed. null với các loại tủ.",
+      "anyOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["mattress_width", "mattress_length", "frame_height", "headboard_height", "footboard_height", "slat_count", "show_mattress"],
+          "properties": {
+            "mattress_width": { "type": "number", "description": "Rộng nệm (mm), ví dụ 1600" },
+            "mattress_length": { "type": "number", "description": "Dài nệm (mm), ví dụ 2000" },
+            "frame_height": { "type": "number", "description": "Chiều cao thành giường tính từ sàn (mm)" },
+            "headboard_height": { "type": "number", "description": "Chiều cao đầu giường tính từ sàn (mm)" },
+            "footboard_height": { "type": "number", "description": "Chiều cao cuối giường (mm), bằng frame_height nếu không có vạt cao" },
+            "slat_count": { "type": "integer", "description": "Số thanh phản (nan giường)" },
+            "show_mattress": { "type": "boolean", "description": "Dựng khối nệm để xem tỉ lệ" }
+          }
+        }
+      ]
+    }
+  }
+}
