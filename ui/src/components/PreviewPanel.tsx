@@ -53,7 +53,7 @@ export function PreviewPanel({ result }: Props) {
       <section className="card errors">
         <h2>Spec chưa hợp lệ</h2>
         <ul>
-          {result.errors.map((e) => (
+          {(result.errors ?? []).map((e) => (
             <li key={e}>{e}</li>
           ))}
         </ul>

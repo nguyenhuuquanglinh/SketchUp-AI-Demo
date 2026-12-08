@@ -1,8 +1,8 @@
-import type { BedSpec, CabinetSpec, FurnitureSpec, FurnitureType, SectionSpec } from '../types'
-import { TYPE_LABELS } from '../types'
+import type { BedSpec, CabinetSpec, CatalogEntry, FurnitureSpec, FurnitureType, SectionSpec } from '../types'
 
 interface Props {
   spec: FurnitureSpec
+  catalog: CatalogEntry[]
   onChange: (spec: FurnitureSpec) => void
   onTypeChange: (type: FurnitureType) => void
 }
@@ -23,7 +23,7 @@ function NumberField(props: { label: string; value: number; step?: number; onCha
 
 const NEW_SECTION: SectionSpec = { width_ratio: 1, shelves: 2, doors: 1, drawers: 0, drawer_height: 180 }
 
-export function SpecForm({ spec, onChange, onTypeChange }: Props) {
+export function SpecForm({ spec, catalog, onChange, onTypeChange }: Props) {
   const setCabinet = (patch: Partial<CabinetSpec>) => onChange({ ...spec, cabinet: { ...spec.cabinet!, ...patch } })
   const setBed = (patch: Partial<BedSpec>) => onChange({ ...spec, bed: { ...spec.bed!, ...patch } })
   const setMaterial = (patch: Partial<FurnitureSpec['material']>) =>
@@ -41,9 +41,9 @@ export function SpecForm({ spec, onChange, onTypeChange }: Props) {
         <label className="field">
           <span>Loại</span>
           <select value={spec.type} onChange={(e) => onTypeChange(e.target.value as FurnitureType)}>
-            {Object.entries(TYPE_LABELS).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
+            {catalog.map((c) => (
+              <option key={c.type} value={c.type}>
+                {c.label}
               </option>
             ))}
           </select>

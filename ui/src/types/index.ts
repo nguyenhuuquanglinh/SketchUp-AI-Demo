@@ -26,27 +26,68 @@ export interface Bounds {
 
 export interface PreviewResult {
   ok: boolean
-  errors: string[]
+  errors?: string[]
   spec?: FurnitureSpec
   panels?: PanelInfo[]
   bounds_mm?: Bounds | null
 }
 
-export interface BuildResult extends PreviewResult {
-  panel_count?: number
+export interface BuildResult {
+  ok: true
+  panel_count: number
+  persistent_id: number
+  bounds_mm: Bounds | null
 }
 
-export interface HostConfig {
-  version: string
-  sketchup_version: string | null
-  backend_url: string
-  defaults: Record<FurnitureType, FurnitureSpec>
+/** Một loại nội thất trong danh mục (GET /api/v1/catalog). */
+export interface CatalogEntry {
+  type: FurnitureType
+  label: string
+  default_spec: FurnitureSpec
 }
 
-export const TYPE_LABELS: Record<FurnitureType, string> = {
-  wardrobe: 'Tủ quần áo',
-  kitchen_base: 'Tủ bếp dưới',
-  kitchen_wall: 'Tủ bếp trên',
-  bookshelf: 'Kệ sách',
-  bed: 'Giường',
+/** Một món nội thất đã dựng trong model SketchUp đang mở. */
+export interface BuiltItem {
+  persistent_id: number
+  name: string
+  type: FurnitureType
+  size_mm: [number, number, number]
+}
+
+export interface DesignSummary {
+  id: number
+  name: string
+  furniture_type: FurnitureType
+  is_template: boolean
+  spec: FurnitureSpec
+  created_at: string
+  updated_at: string
+}
+
+export interface Revision {
+  id: number
+  spec: FurnitureSpec
+  source: 'ai' | 'manual'
+  prompt: string | null
+  model: string | null
+  input_tokens: number | null
+  output_tokens: number | null
+  created_at: string
+}
+
+export interface Design extends DesignSummary {
+  revisions: Revision[]
+}
+
+export interface DesignResult {
+  ok: true
+  spec: FurnitureSpec
+  usage: { model?: string; input_tokens?: number; output_tokens?: number }
+  design: Design
+}
+
+export interface HealthResult {
+  ok: true
+  sketchup: { connected: boolean; version?: string; sketchup_version?: string; message?: string }
+  db: { connected: boolean }
 }

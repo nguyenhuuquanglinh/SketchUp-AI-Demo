@@ -1,115 +1,228 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { requestDesign } from './api/design'
-import * as bridge from './bridge/sketchup'
+import { useEffect, useRef, useState } from 'react'
+import { api } from './api/client'
+import { BuiltFurniture } from './components/BuiltFurniture'
 import { ChatPanel, type ChatMessage } from './components/ChatPanel'
 import { PreviewPanel } from './components/PreviewPanel'
+import { SavedDesigns } from './components/SavedDesigns'
 import { SpecForm } from './components/SpecForm'
-import type { FurnitureSpec, FurnitureType, HostConfig, PreviewResult } from './types'
+import { StatusBar } from './components/StatusBar'
+import { useSketchupStatus } from './hooks/useSketchupStatus'
+import type { CatalogEntry, Design, FurnitureSpec, FurnitureType, PreviewResult, Revision } from './types'
+
+/** JSON với key sắp xếp: so sánh spec không phụ thuộc thứ tự key backend trả về. */
+const stableJson = (value: unknown): string =>
+  JSON.stringify(value, (_k, v: unknown) =>
+    v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b)))
+      : v,
+  )
 
 export default function App() {
-  const [config, setConfig] = useState<HostConfig | null>(null)
-  const [configError, setConfigError] = useState<string | null>(null)
+  const status = useSketchupStatus()
+  const [catalog, setCatalog] = useState<CatalogEntry[]>([])
+  const [catalogError, setCatalogError] = useState<string | null>(null)
   const [spec, setSpec] = useState<FurnitureSpec | null>(null)
   const [preview, setPreview] = useState<PreviewResult | null>(null)
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [aiBusy, setAiBusy] = useState(false)
-  const [buildStatus, setBuildStatus] = useState<string | null>(null)
+  /** Thiết kế đang mở (đã lưu trong DB); null = bản nháp chưa lưu. */
+  const [design, setDesign] = useState<Design | null>(null)
+  const [designsKey, setDesignsKey] = useState(0)
+  const [builtKey, setBuiltKey] = useState(0)
+  const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null)
+  const [busy, setBusy] = useState(false)
   const previewSeq = useRef(0)
 
-  const loadConfig = useCallback(() => {
-    setConfigError(null)
-    bridge
-      .getConfig()
-      .then((cfg) => {
-        setConfig(cfg)
-        setSpec((current) => current ?? cfg.defaults.wardrobe)
-      })
-      .catch((e: Error) => setConfigError(e.message))
-  }, [])
+  const loadCatalog = () => {
+    setCatalogError(null)
+    api.catalog().then((r) => {
+      if (!r.ok) return setCatalogError(r.errors.join('\n'))
+      setCatalog(r.data)
+      setSpec((current) => current ?? r.data[0]?.default_spec ?? null)
+    })
+  }
 
-  useEffect(loadConfig, [loadConfig])
+  useEffect(loadCatalog, [])
 
   // Xem trước lại mỗi khi spec đổi (chờ 300 ms sau lần gõ cuối).
   useEffect(() => {
-    if (!spec || !config) return
+    if (!spec) return
     const seq = ++previewSeq.current
-    const timer = setTimeout(() => {
-      bridge
-        .preview(spec, config.backend_url)
-        .then((r) => seq === previewSeq.current && setPreview(r))
-        .catch((e: Error) => setPreview({ ok: false, errors: [e.message] }))
+    const timer = setTimeout(async () => {
+      const r = await api.preview(spec)
+      if (seq !== previewSeq.current) return
+      setPreview(r.ok ? r.data : { ok: false, errors: r.errors })
     }, 300)
     return () => clearTimeout(timer)
-  }, [spec, config])
+  }, [spec])
+
+  const reloadDesigns = () => setDesignsKey((k) => k + 1)
+  const unsaved = design !== null && stableJson(design.spec) !== stableJson(spec)
 
   const changeType = (type: FurnitureType) => {
-    if (config) setSpec({ ...config.defaults[type], material: spec?.material ?? config.defaults[type].material })
+    const entry = catalog.find((c) => c.type === type)
+    if (entry) setSpec({ ...entry.default_spec, material: spec?.material ?? entry.default_spec.material })
   }
 
   const askAI = async (prompt: string) => {
-    if (!config) return
     setMessages((m) => [...m, { role: 'user', text: prompt }])
     setAiBusy(true)
-    // Từ tin nhắn thứ 2 trở đi, gửi kèm spec hiện tại để AI chỉnh sửa thay vì làm mới.
-    const res = await requestDesign(config.backend_url, prompt, messages.length > 0 ? spec : null)
+    // Đang mở thiết kế đã lưu → AI sửa thiết kế đó (backend dùng spec trong DB).
+    // Bản nháp chưa lưu → từ tin nhắn thứ 2 gửi kèm spec hiện tại để AI chỉnh sửa.
+    const r = await api.design(prompt, messages.length > 0 ? spec : null, design?.id)
     setAiBusy(false)
-    if (res.ok && res.spec) {
-      setSpec(res.spec)
-      setMessages((m) => [...m, { role: 'assistant', text: `Đã tạo: ${res.spec!.name}. Kiểm tra thông số rồi bấm "Dựng".` }])
-    } else {
-      setMessages((m) => [...m, { role: 'error', text: res.errors.join('\n') }])
+    if (!r.ok) {
+      setMessages((m) => [...m, { role: 'error', text: r.errors.join('\n') }])
+      return
     }
+    setSpec(r.data.spec)
+    setDesign(r.data.design)
+    reloadDesigns()
+    setMessages((m) => [
+      ...m,
+      { role: 'assistant', text: `Đã tạo: ${r.data.spec.name} (đã lưu). Kiểm tra thông số rồi bấm "Dựng trong SketchUp".` },
+    ])
   }
 
-  const buildInSketchUp = async () => {
-    if (!spec) return
-    setBuildStatus('Đang dựng…')
+  const run = async (task: () => Promise<string | null>) => {
+    setBusy(true)
+    setNotice(null)
     try {
-      const r = await bridge.build(spec)
-      setBuildStatus(r.ok ? `Đã dựng ${r.panel_count} chi tiết trong SketchUp (Undo 1 lần để xóa).` : r.errors.join('\n'))
-    } catch (e) {
-      setBuildStatus((e as Error).message)
+      const err = await task()
+      if (err) setNotice({ text: err, error: true })
+    } finally {
+      setBusy(false)
     }
   }
 
-  const editBackend = async () => {
-    const url = window.prompt('URL backend AI', config?.backend_url)
-    if (!url) return
-    await bridge.setBackendUrl(url)
-    loadConfig()
+  const save = () =>
+    run(async () => {
+      if (!spec) return null
+      const r = design
+        ? await api.updateDesign(design.id, { name: spec.name, spec })
+        : await api.createDesign(spec.name, spec)
+      if (!r.ok) return r.errors.join('\n')
+      setDesign(r.data)
+      setSpec(r.data.spec)
+      reloadDesigns()
+      setNotice({ text: `Đã lưu "${r.data.name}".` })
+      return null
+    })
+
+  const toggleTemplate = () =>
+    run(async () => {
+      if (!spec) return null
+      const r = design
+        ? await api.updateDesign(design.id, { name: spec.name, spec, is_template: !design.is_template })
+        : await api.createDesign(spec.name, spec, true)
+      if (!r.ok) return r.errors.join('\n')
+      setDesign(r.data)
+      setSpec(r.data.spec)
+      reloadDesigns()
+      setNotice({ text: r.data.is_template ? `"${r.data.name}" đã thành mẫu.` : `Đã bỏ "${r.data.name}" khỏi mẫu.` })
+      return null
+    })
+
+  const build = () =>
+    run(async () => {
+      if (!spec) return null
+      setNotice({ text: 'Đang dựng…' })
+      const r = await api.build(spec)
+      if (!r.ok) {
+        status.refresh()
+        return r.errors.join('\n')
+      }
+      setBuiltKey((k) => k + 1)
+      setNotice({ text: `Đã dựng ${r.data.panel_count} chi tiết trong SketchUp (Undo 1 lần để xóa).` })
+      return null
+    })
+
+  const openDesign = (id: number) =>
+    run(async () => {
+      const r = await api.getDesign(id)
+      if (!r.ok) return r.errors.join('\n')
+      setDesign(r.data)
+      setSpec(r.data.spec)
+      setMessages([])
+      return null
+    })
+
+  const restoreRevision = (rev: Revision) =>
+    run(async () => {
+      if (!design) return null
+      const r = await api.updateDesign(design.id, { spec: rev.spec })
+      if (!r.ok) return r.errors.join('\n')
+      setDesign(r.data)
+      setSpec(r.data.spec)
+      reloadDesigns()
+      setNotice({ text: 'Đã khôi phục bản cũ (lưu thành bản mới nhất).' })
+      return null
+    })
+
+  const newDraft = () => {
+    setDesign(null)
+    setMessages([])
+    setSpec(catalog[0]?.default_spec ?? null)
   }
+
+  const connected = status.connected === true
+  const buildBlocker = !connected
+    ? 'SketchUp chưa kết nối: mở SketchUp, bật cầu nối (Extensions → AI Furniture) với đúng token trong .env'
+    : !preview?.ok
+      ? 'Spec chưa hợp lệ'
+      : undefined
 
   return (
-    <main>
-      <header>
-        <h1>AI Furniture</h1>
-        <span className="muted">
-          {config ? `v${config.version}${config.sketchup_version ? ` · SketchUp ${config.sketchup_version}` : ' · trình duyệt'}` : ''}
-        </span>
-        <button className="link" onClick={editBackend} title={config?.backend_url}>
-          Backend
-        </button>
-      </header>
+    <>
+      <StatusBar status={status} onRefresh={status.refresh} />
+      <main className="layout">
+        <aside>
+          <button onClick={newDraft}>+ Thiết kế mới</button>
+          <SavedDesigns
+            catalog={catalog}
+            current={design}
+            reloadKey={designsKey}
+            onOpen={openDesign}
+            onDeleted={(id) => design?.id === id && setDesign(null)}
+            onRestore={restoreRevision}
+          />
+          <BuiltFurniture connected={connected} catalog={catalog} reloadKey={builtKey} />
+        </aside>
 
-      {configError && (
-        <section className="card errors">
-          <p>Không tải được cấu hình: {configError}</p>
-          <button onClick={loadConfig}>Thử lại</button>
-        </section>
-      )}
+        <div className="center">
+          {catalogError && (
+            <section className="card errors">
+              <p>Không tải được danh mục: {catalogError}</p>
+              <button onClick={loadCatalog}>Thử lại</button>
+            </section>
+          )}
 
-      <ChatPanel messages={messages} busy={aiBusy} onSend={askAI} />
+          <ChatPanel messages={messages} busy={aiBusy} onSend={askAI} />
 
-      {spec && <SpecForm spec={spec} onChange={setSpec} onTypeChange={changeType} />}
+          {spec && <SpecForm spec={spec} catalog={catalog} onChange={setSpec} onTypeChange={changeType} />}
 
-      <PreviewPanel result={preview} />
+          <PreviewPanel result={preview} />
 
-      <div className="actions">
-        <button className="primary big" disabled={!preview?.ok} onClick={buildInSketchUp}>
-          Dựng trong SketchUp
-        </button>
-        {buildStatus && <p className="muted">{buildStatus}</p>}
-      </div>
-    </main>
+          <div className="actions">
+            <p className="muted">
+              {design ? `Đang mở: ${design.name}${design.is_template ? ' (mẫu)' : ''}${unsaved ? ' · có thay đổi chưa lưu' : ''}` : 'Bản nháp chưa lưu'}
+            </p>
+            <div className="row">
+              <button disabled={busy || !spec || !preview?.ok} onClick={save}>
+                Lưu
+              </button>
+              <button disabled={busy || !spec || !preview?.ok} onClick={toggleTemplate}>
+                {design?.is_template ? 'Bỏ đánh dấu mẫu' : 'Đánh dấu là mẫu'}
+              </button>
+              <button className="primary" disabled={busy || buildBlocker !== undefined} title={buildBlocker} onClick={build}>
+                Dựng trong SketchUp
+              </button>
+            </div>
+            {buildBlocker && !connected && <p className="muted">{buildBlocker}</p>}
+            {notice && <p className={notice.error ? 'error-text' : 'muted'}>{notice.text}</p>}
+          </div>
+        </div>
+      </main>
+    </>
   )
 }

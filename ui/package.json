@@ -23,7 +23,6 @@
     "json-schema-to-typescript": "^16.0.0",
     "oxlint": "^1.94.0",
     "typescript": "~7.0.2",
-    "vite": "^8.4.0",
-    "vite-plugin-singlefile": "^2.3.4"
+    "vite": "^8.4.0"
   }
 }
