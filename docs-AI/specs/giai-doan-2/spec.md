@@ -2,7 +2,7 @@
 
 | Module | AI Furniture – giai đoạn 2: từ mô hình đến sản xuất |
 |---|---|
-| Trạng thái | Draft · v0.4 · 2026-12-08 |
+| Trạng thái | Draft · v0.6 · 2026-12-09 |
 
 ## 1. Vấn đề & mục tiêu
 
@@ -58,9 +58,9 @@ Phạm vi kiểm chứng gồm hai lớp: (1) **lệnh cầu nối** backend g�
 | # | Given | When | Then |
 |---|---|---|---|
 | AS-2.1 | Lần đầu mở | Mở trang xưởng | Có sẵn **một xưởng mặc định** với thông số mặc định (mục 6) và đang được chọn |
-| AS-2.2 | Có xưởng mặc định | Tạo xưởng mới "Xưởng A", đổi khe hở cánh 3 mm, vật liệu chỉ MDF lõi xanh 17 mm | Lưu được; xưởng mặc định không đổi |
+| AS-2.2 | Có xưởng mặc định | Tạo xưởng mới "Xưởng A", đổi khe hở cánh 4 mm, vật liệu chỉ MDF lõi xanh 17 mm | Lưu được; xưởng mặc định không đổi |
 | AS-2.3 | Có 2 xưởng | Chọn "Xưởng A" làm xưởng đang dùng | Thiết kế mới, bảng cắt, gợi ý của AI dùng thông số Xưởng A; giao diện luôn hiện tên xưởng đang dùng |
-| AS-2.4 | Đang dùng Xưởng A (khe hở 3 mm) | Tạo tủ có cánh | Kích thước cánh trong bảng cắt và trong lệnh dựng phản ánh khe hở 3 mm |
+| AS-2.4 | Đang dùng Xưởng A (khe hở 4 mm) | Tạo tủ có cánh | Kích thước cánh trong bảng cắt và trong lệnh dựng phản ánh khe hở 4 mm |
 | AS-2.5 | Danh sách vật liệu của xưởng có MDF thường và MDF lõi xanh | Mô tả "tủ bếp chống ẩm" | AI chọn MDF lõi xanh; độ dày lấy theo vật liệu đó |
 | AS-2.6 | Như trên | Mô tả vật liệu không có trong danh sách (vd "gỗ sồi") | AI dùng vật liệu mặc định của xưởng và nói rõ "xưởng không có X, dùng Y" |
 | AS-2.7 | Thiết kế tạo ở Xưởng A, sau đó sửa thông số Xưởng A hoặc chuyển sang xưởng khác | Mở lại thiết kế đó | Thiết kế vẫn ghi thuộc Xưởng A; bảng cắt và lệnh dựng **giữ nguyên** theo thông số lúc tạo |
@@ -99,6 +99,17 @@ Phạm vi kiểm chứng gồm hai lớp: (1) **lệnh cầu nối** backend g�
 | AS-5.4 | – | "giường 1m6 có 2 ngăn kéo" | 2 ngăn kéo ở hai bên, phía chân giường, không chạm thanh đỡ |
 | AS-5.5 | Thông số vô lý cho loại mới | Xem trước | Báo lỗi ràng buộc rõ ràng như các loại cũ |
 
+### US-6 (P1, làm ngay sau US-2) – Gợi ý phương án theo kích thước phòng
+**Là** người thiết kế, **tôi muốn** nhập kích thước chỗ đặt (chiều dài tường, chiều cao trần, chiều sâu tối đa) và nhận vài phương án bố trí để chọn **để** chốt thiết kế với khách trước, rồi mới chốt kích thước và dựng trong SketchUp.
+
+| # | Given | When | Then |
+|---|---|---|---|
+| AS-6.1 | Đang dùng một xưởng | Nhập "tủ áo cho tường 2m4, trần 2m7, sâu tối đa 60 phân" | Thấy **3 phương án** khác nhau về bố cục (số khoang, cánh, hộc kéo, đợt), mỗi phương án có tên, một dòng lý do, hình chiếu đứng và kích thước tổng |
+| AS-6.2 | Như trên | Xem các phương án | Mọi phương án nằm trong kích thước đã nhập và hợp lệ theo ràng buộc; phương án không hợp lệ không được hiện |
+| AS-6.3 | Có 3 phương án | Chọn một phương án | Phương án đó thành thiết kế đang làm (xem trước, bảng cắt, sửa thông số được); các phương án còn lại không lưu |
+| AS-6.4 | Đã chọn phương án | Sửa kích thước rồi bấm dựng | Chỉ lúc này mới gửi lệnh sang SketchUp; trước khi chọn không có lệnh dựng nào được gửi |
+| AS-6.5 | Kích thước phòng quá nhỏ cho loại đồ (vd tường 300 cho tủ áo) | Xin phương án | Báo rõ vì sao không gợi ý được, không treo giao diện |
+
 ## 3. Yêu cầu chức năng
 
 **Kiểm chứng lệnh dựng (US-0)**
@@ -113,15 +124,15 @@ Phạm vi kiểm chứng gồm hai lớp: (1) **lệnh cầu nối** backend g�
 * **FR-07** Quy ước chiều: "dài" là chiều lớn hơn của tấm, cắt theo **chiều dọc khổ ván** của vật liệu. Tấm vượt khổ ván được cảnh báo. (Ván phổ biến cho CNC là MDF, không có vân gỗ thật nên không cần quy tắc vân theo từng tấm.)
 * **FR-08** Tổng hợp: m² ván theo vật liệu + độ dày, mét dài chỉ dán cạnh.
 * **FR-09** Xuất **CSV (UTF-8)** và **Excel (.xlsx)**, cột chuẩn, chưa theo phần mềm xếp tấm nào.
-* **FR-10** Không đưa vào bảng cắt: khối chỉ để xem (nệm), mặt bàn (ghi riêng ở vật tư), phụ kiện.
+* **FR-10** Không đưa vào bảng cắt: khối chỉ để xem (nệm), mặt đá tủ bếp (ghi riêng ở vật tư), gỗ thanh của giường (thanh đỡ, nan, đà, chân — liệt kê riêng mục "Gỗ thanh"), phụ kiện. **Mặt bàn học bằng ván vẫn vào bảng cắt.**
 
 **Thông số riêng của từng xưởng (US-2)**
 * **FR-11** Quản lý **nhiều xưởng**: thêm, sửa, đổi tên, xoá (có ràng buộc AS-2.9), chọn xưởng đang dùng. Không có đăng nhập; chọn xưởng là chọn hồ sơ cấu hình.
-* **FR-12** Mỗi xưởng có: tên; danh sách vật liệu (tên, màu, độ dày, khổ ván dài × rộng, một vật liệu mặc định, ghi chú công dụng — vd "chống ẩm"); độ dày hậu mặc định; khe hở cánh; khe ray hộc kéo; quy ước dán cạnh.
+* **FR-12** Mỗi xưởng có: tên; danh sách vật liệu (tên, màu, độ dày, khổ ván dài × rộng, một vật liệu mặc định, ghi chú công dụng — vd "chống ẩm"); độ dày hậu mặc định; khe hở cánh; khe ray hộc kéo; chiều dài ray hộc kéo; quy ước dán cạnh.
 * **FR-13** Thông số của xưởng đang dùng là mặc định cho thiết kế mới, cho bảng cắt, và được đưa vào hướng dẫn cho AI (gồm danh sách vật liệu và công dụng).
 * **FR-14** Mỗi thiết kế ghi **thuộc xưởng nào** và **chép** các thông số ảnh hưởng tới kích thước và bảng cắt lúc tạo; sửa thông số xưởng hoặc đổi xưởng đang dùng không làm đổi thiết kế cũ.
 * **FR-15** Giá trị thông số được kiểm tra hợp lệ trước khi lưu; tên xưởng không trùng.
-* **FR-15b** Thiết kế lưu trước giai đoạn 2 (thiếu trường mới) được gán vào xưởng mặc định và vẫn mở, xem trước, dựng, ra bảng cắt bằng giá trị mặc định.
+* **FR-15b** Thiết kế lưu trước giai đoạn 2 (thiếu trường mới) được gán vào xưởng mặc định, nhận thông số của xưởng mặc định (khe hở cánh 3 mm như trước), và vẫn mở, xem trước, dựng, ra bảng cắt với kích thước không đổi.
 
 **Cấu tạo (US-3)**
 * **FR-16** Hộc kéo sinh đủ mặt, 2 thành, hậu, đáy.
@@ -135,6 +146,11 @@ Phạm vi kiểm chứng gồm hai lớp: (1) **lệnh cầu nối** backend g�
 * **FR-20** Thêm 4 loại: tủ giày, bàn học (hông ván), tủ đầu giường, giường có 2 ngăn kéo hai bên phía chân giường — mỗi loại có mặc định, ràng buộc, xem trước, lệnh dựng, bảng cắt.
 * **FR-21** Danh sách loại trên giao diện tự cập nhật.
 
+**Gợi ý phương án (US-6)**
+* **FR-22** Nhập kích thước chỗ đặt: chiều dài tường (bắt buộc), chiều cao trần, chiều sâu tối đa (tuỳ chọn), kèm mô tả bằng lời.
+* **FR-23** AI trả về 2–3 phương án hợp lệ theo thông số xưởng đang dùng và nằm trong kích thước phòng; mỗi phương án có tên, lý do ngắn, hình chiếu và kích thước tổng.
+* **FR-24** Chọn một phương án thì nó thành thiết kế đang làm; chưa chọn thì không lưu và không gửi lệnh dựng.
+
 ## 4. Ngoài phạm vi (giai đoạn 2)
 
 **Chạy và kiểm tra trên SketchUp Pro thật** (để khi có máy; danh sách kiểm tra tay có sẵn theo FR-04) · xem trước 3D trên web · chụp viewport gửi lại AI · xuất .skp/.dae từ web · bản vẽ 2D LayOut · MCP server riêng · tối ưu xếp tấm trên khổ ván · báo giá tiền · sửa dán cạnh từng tấm · đăng nhập / phân quyền / chia sẻ xưởng giữa nhiều máy · ván có vân gỗ (MFC, veneer) và quy tắc vân theo từng tấm · triển khai lên server · Dynamic Components.
@@ -142,10 +158,11 @@ Phạm vi kiểm chứng gồm hai lớp: (1) **lệnh cầu nối** backend g�
 ## 5. Tiêu chí thành công (đo được)
 
 * 9 loại nội thất (5 cũ + 4 mới): đối chiếu tự động nhật ký lệnh ↔ bảng xem trước đạt 100%, sai lệch ≤ 0,5 mm, đúng một bước Undo mỗi lần dựng.
-* Bảng cắt của **tủ áo 3 cánh 2 hộc kéo** khớp 100% với file số liệu chuẩn đếm tay (số tấm, kích thước, m², mét chỉ); file này là test hồi quy.
+* Bảng cắt đúng theo kiểm tra tự động: số tấm, m², mét chỉ khớp với danh sách tấm; kích thước cánh và hộp hộc kéo đúng công thức khe hở / ray của xưởng. Chủ dự án duyệt bằng mắt bảng cắt của một tủ áo 3 cánh 2 hộc kéo trên giao diện. (Không có file số liệu chuẩn vì kích thước mỗi đơn theo phòng thực tế — chốt 2026-12-09.)
 * Từ câu mô tả đến file bảng cắt: ≤ 3 thao tác sau khi AI trả lời.
+* Nhập kích thước phòng → có 3 phương án hợp lệ để chọn trong một lần hỏi AI (US-6).
 * Hai xưởng khác khe hở cánh cho ra kích thước cánh khác nhau với cùng một mô tả; thiết kế cũ giữ nguyên khi sửa xưởng (AS-2.4, AS-2.7).
-* `make test` xanh; mỗi FR có ít nhất một test tự động.
+* `make test` xanh; mỗi FR có ít nhất một test tự động. Ngoại lệ: FR-04 là tài liệu (kiểm khi review PR); phần giao diện của FR-03 kiểm bằng playwright.
 
 ## 6. Đã làm rõ (2026-12-08)
 
@@ -153,7 +170,7 @@ Phạm vi kiểm chứng gồm hai lớp: (1) **lệnh cầu nối** backend g�
 * Định dạng xuất: **CSV UTF-8 + Excel (.xlsx)** cột chuẩn.
 * Dán cạnh mặc định: **cạnh lộ ra ngoài** — cạnh trước của hông, nóc, đáy, đợt, vách; 4 cạnh của cánh và mặt hộc kéo. Hậu, đáy và thành hộp hộc kéo không dán. Sửa được trong thông số xưởng, chưa sửa từng tấm.
 * **Mỗi xưởng một cấu hình riêng** (nhiều hồ sơ xưởng, chọn xưởng đang dùng; mẫu thuộc từng xưởng).
-* **Vật liệu mặc định của xưởng mới**: MDF thường 17 mm và **MDF lõi xanh chống ẩm** 17 mm (dùng cho tủ bếp, nơi ẩm), khổ 1220 × 2440; hậu MDF 6 mm; khe hở cánh 2 mm; khe ray 13 mm mỗi bên; dán cạnh lộ ra ngoài. **Cắt theo chiều dọc khổ ván.**
+* **Vật liệu mặc định của xưởng mới**: MDF thường 17 mm và **MDF lõi xanh chống ẩm** 17 mm (dùng cho tủ bếp, nơi ẩm), khổ 1220 × 2440; hậu MDF 6 mm; khe hở cánh **3 mm** (như code hiện tại, sửa được theo từng xưởng — chốt 2026-12-09); khe ray 13 mm mỗi bên; **chiều dài ray 350 mm** (sửa được theo từng xưởng — chốt 2026-12-09); dán cạnh lộ ra ngoài. **Cắt theo chiều dọc khổ ván.**
 * **Chưa có SketchUp Pro**: vẫn làm đủ tính năng; kiểm chứng bằng nhật ký lệnh của cầu nối giả lập (US-0). Chạy thật để sau.
 
 ## 7. Kết quả ba-spec-review lượt 1
@@ -176,7 +193,7 @@ Phạm vi kiểm chứng gồm hai lớp: (1) **lệnh cầu nối** backend g�
 *Ghi chú kỹ thuật — cho dev:*
 - Đã có sẵn: `Core::Panel#cut_size`, bảng danh sách tấm trong `ui/src/components/PreviewPanel.tsx`, cột `designs.is_template` (chưa có giao diện), bảng `design_revisions`, `bin/fake_bridge.rb` (dùng đúng `CommandRouter` + `Server` của extension trên `extension/test/support/fake_sketchup.rb`).
 - US-0: cho `fake_sketchup.rb` ghi lại lời gọi API (add_group, definitions.add, add_face, pushpull, add_instance + transformation, material, start/commit/abort_operation); `fake_bridge.rb` lưu nhật ký JSON + bản dễ đọc. Đối chiếu nên là test Ruby chạy builder thật trên SketchUp giả lập rồi so với `FurnitureFactory` (không cần mạng).
-- Cut list là module Ruby thuần trong `extension/ai_cabinet/core/` để server và extension dùng chung. Panel cần thêm: cạnh lộ (dán chỉ), hướng (đứng/nằm, cho vân), cờ "không cắt". Phụ kiện là danh sách riêng.
+- Cut list là module Ruby thuần trong `extension/ai_cabinet/core/` để server và extension dùng chung. Panel cần thêm: cạnh lộ (dán chỉ), cờ "không cắt" (không cần hướng/vân — FR-07). Phụ kiện là danh sách riêng.
 - Xưởng: bảng `workshops` mới (vật liệu lưu jsonb hoặc bảng con), `designs.workshop_id`; xưởng đang dùng lưu phía server (một máy, không đăng nhập). Spec thiết kế thêm phần thông số sản xuất (khe hở, khe ray, quy ước dán cạnh, khổ ván) — mở rộng `shared/schema`, Defaults, SpecValidator. Migration gán thiết kế cũ vào xưởng mặc định.
 - Xuất .xlsx ở server (gem được phép trong `server/`, extension không dùng gem).
 - Loại mới theo quy trình "Thêm loại nội thất" trong README.
