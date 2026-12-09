@@ -4,14 +4,16 @@
 
 ## Giả lập chứng minh được
 
-- Đúng tên hàm API được gọi và đúng thứ tự.
+- Extension gọi các hàm này của giả lập, theo thứ tự này; mọi lời gọi nằm trong đúng một cặp `start_operation` / `commit_operation`.
 - Kích thước và vị trí từng tấm đúng theo mm (sai lệch ≤ 0,5 mm).
 - Đúng một bước Undo: một `start_operation`, một `commit_operation`.
 - Vật liệu và vai trò của từng tấm.
-- Lỗi giữa chừng thì hủy thao tác, không để model dở dang.
+- Lỗi giữa chừng thì extension gọi `abort_operation`.
 
 ## Giả lập không chứng minh được
 
+- SketchUp thật có đúng các tên hàm và chữ ký tham số như giả lập hay không (giả lập do ta viết, không phải API gốc).
+- Hủy thao tác có thực sự hoàn tác model hay không: giả lập chỉ chứng minh `abort_operation` được gọi, không chứng minh model được khôi phục.
 - Hướng mặt và pháp tuyến thật của face (mặt trước / sau có thể bị lật).
 - Đơn vị nội bộ của SketchUp (inch) khi làm tròn: mm → inch → mm có thể lệch.
 - Khác biệt giữa các phiên bản SketchUp.
