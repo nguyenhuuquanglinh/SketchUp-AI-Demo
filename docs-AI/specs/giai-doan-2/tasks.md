@@ -25,7 +25,7 @@
 - [x] T005 [US-0] Lệnh đối chiếu một file nhật ký: `bin/verify_build_log.rb` + target `make verify-log FILE=…` (lấy spec từ params trong log, in đạt/không đạt từng tấm) — `bin/verify_build_log.rb`, `Makefile` (AS-0.1, AS-0.3)
 - [x] T006 [P] [US-0] Thông báo lỗi tiếng Việt cho 3 ca (cầu nối tắt, sai token, không có model) ở server; UI hiện lỗi và không treo nút dựng; test route: spec gửi cho `SketchupClient` khi dựng = spec `/preview` trả về cho cùng đầu vào — `server/lib/ai_furniture/services/sketchup_client.rb`, `server/lib/ai_furniture/routes/sketchup.rb`, `ui/src/components/BuiltFurniture.tsx`, test `server/test/sketchup_client_test.rb`, `server/test/routes/sketchup_routes_test.rb` (FR-03, AS-0.1, AS-0.6)
 - [x] T007 [P] [US-0] Tài liệu giới hạn của giả lập + danh sách kiểm tra tay khi có SketchUp Pro; README thêm mục "Kiểm chứng lệnh dựng" — `docs-AI/kiem-tra-tay-sketchup-pro.md`, `README.md` (FR-04)
-- [ ] T008 [P] [US-0] Chặn cú pháp Ruby mới trong lõi: target `make check-core-syntax` chạy `/usr/bin/ruby -c` (Ruby hệ thống) trên `extension/ai_cabinet/core/**/*.rb` và `bin/*.rb`; không có `/usr/bin/ruby` thì in cảnh báo và bỏ qua — `Makefile` (rủi ro R5)
+- [x] T008 [P] [US-0] Chặn cú pháp Ruby mới trong lõi: target `make check-core-syntax` chạy `/usr/bin/ruby -c` (Ruby hệ thống) trên `extension/ai_cabinet/core/**/*.rb` và `bin/*.rb`; không có `/usr/bin/ruby` thì in cảnh báo và bỏ qua — `Makefile` (rủi ro R5)
 
 **Checkpoint:** đối chiếu xanh cho 5 loại cũ; từ đây mọi thay đổi generator đều được bộ đối chiếu canh.
 

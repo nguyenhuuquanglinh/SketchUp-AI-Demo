@@ -5,7 +5,7 @@ SKETCHUP_VERSION ?= 2026
 EXT_VERSION := $(shell sed -n "s/.*VERSION = '\(.*\)'.*/\1/p" extension/ai_cabinet/version.rb)
 
 .PHONY: help setup up down restart build logs api-connect web-connect db-connect \
-        db-migrate db-reset test package link bridge-fake verify-log token
+        db-migrate db-reset test package link bridge-fake verify-log check-core-syntax token
 
 help:
 	@grep -E '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  make %-12s %s\n", $$1, $$2}'
@@ -89,3 +89,12 @@ verify-log: ## Đối chiếu nhật ký dựng với kích thước kỳ vọng
 	  echo "Chưa có nhật ký nào trong tmp/bridge-logs/. Chạy make bridge-fake và dựng một món trước, hoặc truyền FILE=..."; exit 2; \
 	fi; \
 	ruby bin/verify_build_log.rb "$$file"
+
+check-core-syntax: ## Kiểm cú pháp lõi + test support + bin bằng Ruby hệ thống 2.6 (không nằm trong make test)
+	@if [ ! -x /usr/bin/ruby ]; then echo "Bỏ qua: không có Ruby hệ thống"; exit 0; fi; \
+	fail=0; \
+	for f in $$(find extension/ai_cabinet/core extension/test/support bin -name '*.rb' | sort); do \
+	  /usr/bin/ruby -c "$$f" >/dev/null 2>&1 || { echo "Lỗi cú pháp Ruby 2.6: $$f"; fail=1; }; \
+	done; \
+	if [ $$fail -ne 0 ]; then exit 1; fi; \
+	echo "Cú pháp lõi hợp lệ trên Ruby $$(/usr/bin/ruby -e 'print RUBY_VERSION')"
