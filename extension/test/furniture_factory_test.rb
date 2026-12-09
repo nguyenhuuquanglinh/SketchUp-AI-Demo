@@ -105,7 +105,7 @@ class FurnitureFactoryTest < Minitest::Test
     assert result.ok?, result.errors.inspect
     doors = result.panels.select { |p| p.role == :door }.sort_by(&:x)
     assert_equal 2, doors.size
-    doors.each { |d| assert_in_delta (1200 / 2) - 4, d.size_x, EPS }
+    doors.each { |d| assert_in_delta 596, d.size_x, EPS }
     assert_in_delta 4, doors[1].x - doors[0].max_x, EPS
   end
 

@@ -40,7 +40,7 @@ export function CutListPanel({ cutList, spec }: Props) {
     document.body.appendChild(a)
     a.click()
     a.remove()
-    URL.revokeObjectURL(url)
+    setTimeout(() => URL.revokeObjectURL(url), 0)
   }
 
   const totalEdge = cutList.summary.reduce((s, x) => s + x.edge_banding_m, 0)

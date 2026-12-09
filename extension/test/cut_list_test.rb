@@ -149,4 +149,15 @@ class CutListTest < Minitest::Test
     assert_equal 'Cánh × 2', list[:rows][0][:name]
     assert_equal 2, list[:rows][0][:quantity]
   end
+
+  # Tủ dưới rộng 400: đáy và nóc chỉ dán cạnh ngắn (rộng), nên mét cạnh phải theo chiều rộng.
+  def test_kitchen_base_narrow_top_and_bottom_edge_short_side
+    list, = cut_list_of('type' => 'kitchen_base', 'cabinet' => { 'width' => 400, 'sections' => [{ 'doors' => 1 }] })
+    ['Đáy', 'Nóc'].each do |name|
+      r = row(list, name)
+      assert_equal '1 ngắn', r[:edges], name
+      assert_in_delta r[:width], r[:edge_length_mm], 0.5, name
+      assert_in_delta 366, r[:edge_length_mm], 0.5, name
+    end
+  end
 end
