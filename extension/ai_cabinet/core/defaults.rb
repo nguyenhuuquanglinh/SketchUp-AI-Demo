@@ -1,17 +1,13 @@
 # frozen_string_literal: true
 
+require_relative 'production_defaults'
+
 module AICabinet
   module Core
     # Thông số mặc định cho từng loại nội thất. Spec người dùng / AI gửi lên
     # được trộn (deep merge) lên trên mặc định, nên có thể gửi spec thiếu trường.
     module Defaults
-      MATERIAL = {
-        'name' => 'MDF trắng',
-        'color' => '#F2F0EB',
-        'thickness' => 18,
-        'back_thickness' => 6,
-        'door_thickness' => 18
-      }.freeze
+      MATERIAL = ProductionDefaults.material.freeze
 
       SECTION = {
         'width_ratio' => 1,
@@ -81,6 +77,8 @@ module AICabinet
         merged = deep_merge(deep_dup(base), spec)
         merged['type'] = type
         merged['material'] = MATERIAL.merge(merged['material'] || {})
+        merged['production'] = ProductionDefaults::PRODUCTION.merge(merged['production'] || {})
+        merged['notes'] = Array(spec['notes'])
         if merged['cabinet']
           merged['cabinet'] = deep_merge(deep_dup(base['cabinet'] || {}), merged['cabinet'])
           merged['cabinet']['sections'] = Array(merged['cabinet']['sections']).map { |s| SECTION.merge(s || {}) }

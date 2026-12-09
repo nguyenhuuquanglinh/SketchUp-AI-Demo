@@ -1,0 +1,553 @@
+[
+  {
+    "spec": {
+      "name": "Tủ quần áo",
+      "cabinet": {
+        "width": 1200,
+        "height": 2000,
+        "depth": 580,
+        "plinth_height": 80,
+        "countertop": false,
+        "sections": [
+          {
+            "width_ratio": 1,
+            "shelves": 3,
+            "doors": 2,
+            "drawers": 0,
+            "drawer_height": 180
+          }
+        ]
+      },
+      "bed": null,
+      "type": "wardrobe",
+      "material": {
+        "name": "MDF trắng",
+        "color": "#F2F0EB",
+        "thickness": 18,
+        "back_thickness": 6,
+        "door_thickness": 18
+      }
+    },
+    "panels": [
+      {
+        "name": "Hông trái",
+        "role": "side",
+        "material": "carcass",
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "size_x": 18.0,
+        "size_y": 580.0,
+        "size_z": 2000.0
+      },
+      {
+        "name": "Hông phải",
+        "role": "side",
+        "material": "carcass",
+        "x": 1182.0,
+        "y": 0,
+        "z": 0,
+        "size_x": 18.0,
+        "size_y": 580.0,
+        "size_z": 2000.0
+      },
+      {
+        "name": "Đáy",
+        "role": "bottom",
+        "material": "carcass",
+        "x": 18.0,
+        "y": 0,
+        "z": 80.0,
+        "size_x": 1164.0,
+        "size_y": 580.0,
+        "size_z": 18.0
+      },
+      {
+        "name": "Nóc",
+        "role": "top",
+        "material": "carcass",
+        "x": 18.0,
+        "y": 0,
+        "z": 1982.0,
+        "size_x": 1164.0,
+        "size_y": 580.0,
+        "size_z": 18.0
+      },
+      {
+        "name": "Hậu",
+        "role": "back",
+        "material": "back",
+        "x": 18.0,
+        "y": 574.0,
+        "z": 98.0,
+        "size_x": 1164.0,
+        "size_y": 6.0,
+        "size_z": 1884.0
+      },
+      {
+        "name": "Len chân",
+        "role": "plinth",
+        "material": "carcass",
+        "x": 18.0,
+        "y": 40.0,
+        "z": 0,
+        "size_x": 1164.0,
+        "size_y": 18.0,
+        "size_z": 80.0
+      },
+      {
+        "name": "Đợt K1-1",
+        "role": "shelf",
+        "material": "carcass",
+        "x": 18.0,
+        "y": 20.0,
+        "z": 555.5,
+        "size_x": 1164.0,
+        "size_y": 554.0,
+        "size_z": 18.0
+      },
+      {
+        "name": "Đợt K1-2",
+        "role": "shelf",
+        "material": "carcass",
+        "x": 18.0,
+        "y": 20.0,
+        "z": 1031.0,
+        "size_x": 1164.0,
+        "size_y": 554.0,
+        "size_z": 18.0
+      },
+      {
+        "name": "Đợt K1-3",
+        "role": "shelf",
+        "material": "carcass",
+        "x": 18.0,
+        "y": 20.0,
+        "z": 1506.5,
+        "size_x": 1164.0,
+        "size_y": 554.0,
+        "size_z": 18.0
+      },
+      {
+        "name": "Cánh K1-1",
+        "role": "door",
+        "material": "door",
+        "x": 1.5,
+        "y": -18.0,
+        "z": 81.5,
+        "size_x": 597.0,
+        "size_y": 18.0,
+        "size_z": 1917.0
+      },
+      {
+        "name": "Cánh K1-2",
+        "role": "door",
+        "material": "door",
+        "x": 601.5,
+        "y": -18.0,
+        "z": 81.5,
+        "size_x": 597.0,
+        "size_y": 18.0,
+        "size_z": 1917.0
+      }
+    ]
+  },
+  {
+    "spec": {
+      "name": "Tủ bếp dưới",
+      "cabinet": {
+        "width": 800,
+        "height": 720,
+        "depth": 560,
+        "plinth_height": 100,
+        "countertop": true,
+        "sections": [
+          {
+            "width_ratio": 1,
+            "shelves": 1,
+            "doors": 2,
+            "drawers": 0,
+            "drawer_height": 180
+          }
+        ]
+      },
+      "bed": null,
+      "type": "kitchen_base",
+      "material": {
+        "name": "MDF trắng",
+        "color": "#F2F0EB",
+        "thickness": 18,
+        "back_thickness": 6,
+        "door_thickness": 18
+      }
+    },
+    "panels": [
+      {
+        "name": "Hông trái",
+        "role": "side",
+        "material": "carcass",
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "size_x": 18.0,
+        "size_y": 560.0,
+        "size_z": 720.0
+      },
+      {
+        "name": "Hông phải",
+        "role": "side",
+        "material": "carcass",
+        "x": 782.0,
+        "y": 0,
+        "z": 0,
+        "size_x": 18.0,
+        "size_y": 560.0,
+        "size_z": 720.0
+      },
+      {
+        "name": "Đáy",
+        "role": "bottom",
+        "material": "carcass",
+        "x": 18.0,
+        "y": 0,
+        "z": 100.0,
+        "size_x": 764.0,
+        "size_y": 560.0,
+        "size_z": 18.0
+      },
+      {
+        "name": "Nóc",
+        "role": "top",
+        "material": "carcass",
+        "x": 18.0,
+        "y": 0,
+        "z": 702.0,
+        "size_x": 764.0,
+        "size_y": 560.0,
+        "size_z": 18.0
+      },
+      {
+        "name": "Hậu",
+        "role": "back",
+        "material": "back",
+        "x": 18.0,
+        "y": 554.0,
+        "z": 118.0,
+        "size_x": 764.0,
+        "size_y": 6.0,
+        "size_z": 584.0
+      },
+      {
+        "name": "Len chân",
+        "role": "plinth",
+        "material": "carcass",
+        "x": 18.0,
+        "y": 40.0,
+        "z": 0,
+        "size_x": 764.0,
+        "size_y": 18.0,
+        "size_z": 100.0
+      },
+      {
+        "name": "Đợt K1-1",
+        "role": "shelf",
+        "material": "carcass",
+        "x": 18.0,
+        "y": 20.0,
+        "z": 401.0,
+        "size_x": 764.0,
+        "size_y": 534.0,
+        "size_z": 18.0
+      },
+      {
+        "name": "Cánh K1-1",
+        "role": "door",
+        "material": "door",
+        "x": 1.5,
+        "y": -18.0,
+        "z": 101.5,
+        "size_x": 397.0,
+        "size_y": 18.0,
+        "size_z": 617.0
+      },
+      {
+        "name": "Cánh K1-2",
+        "role": "door",
+        "material": "door",
+        "x": 401.5,
+        "y": -18.0,
+        "z": 101.5,
+        "size_x": 397.0,
+        "size_y": 18.0,
+        "size_z": 617.0
+      },
+      {
+        "name": "Mặt bàn",
+        "role": "countertop",
+        "material": "countertop",
+        "x": 0,
+        "y": -38.0,
+        "z": 720.0,
+        "size_x": 800.0,
+        "size_y": 598.0,
+        "size_z": 30.0
+      }
+    ]
+  },
+  {
+    "spec": {
+      "name": "Giường",
+      "cabinet": null,
+      "bed": {
+        "mattress_width": 1600,
+        "mattress_length": 2000,
+        "frame_height": 350,
+        "headboard_height": 1000,
+        "footboard_height": 350,
+        "slat_count": 12,
+        "show_mattress": true
+      },
+      "type": "bed",
+      "material": {
+        "name": "MDF trắng",
+        "color": "#F2F0EB",
+        "thickness": 18,
+        "back_thickness": 6,
+        "door_thickness": 18
+      }
+    },
+    "panels": [
+      {
+        "name": "Đầu giường",
+        "role": "headboard",
+        "material": "carcass",
+        "x": 0,
+        "y": 2038.0,
+        "z": 0,
+        "size_x": 1656.0,
+        "size_y": 18.0,
+        "size_z": 1000.0
+      },
+      {
+        "name": "Cuối giường",
+        "role": "footboard",
+        "material": "carcass",
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "size_x": 1656.0,
+        "size_y": 18.0,
+        "size_z": 350.0
+      },
+      {
+        "name": "Thành trái",
+        "role": "side_rail",
+        "material": "carcass",
+        "x": 0,
+        "y": 18.0,
+        "z": 150.0,
+        "size_x": 18.0,
+        "size_y": 2020.0,
+        "size_z": 200.0
+      },
+      {
+        "name": "Thành phải",
+        "role": "side_rail",
+        "material": "carcass",
+        "x": 1638.0,
+        "y": 18.0,
+        "z": 150.0,
+        "size_x": 18.0,
+        "size_y": 2020.0,
+        "size_z": 200.0
+      },
+      {
+        "name": "Thanh đỡ trái",
+        "role": "ledger",
+        "material": "solid_wood",
+        "x": 18.0,
+        "y": 18.0,
+        "z": 190.0,
+        "size_x": 30.0,
+        "size_y": 2020.0,
+        "size_z": 30.0
+      },
+      {
+        "name": "Thanh đỡ phải",
+        "role": "ledger",
+        "material": "solid_wood",
+        "x": 1608.0,
+        "y": 18.0,
+        "z": 190.0,
+        "size_x": 30.0,
+        "size_y": 2020.0,
+        "size_z": 30.0
+      },
+      {
+        "name": "Đà giữa",
+        "role": "center_beam",
+        "material": "solid_wood",
+        "x": 813.0,
+        "y": 18.0,
+        "z": 160.0,
+        "size_x": 30.0,
+        "size_y": 2020.0,
+        "size_z": 60.0
+      },
+      {
+        "name": "Chân giữa",
+        "role": "leg",
+        "material": "solid_wood",
+        "x": 808.0,
+        "y": 1008.0,
+        "z": 0,
+        "size_x": 40,
+        "size_y": 40,
+        "size_z": 160.0
+      },
+      {
+        "name": "Nan 1",
+        "role": "slat",
+        "material": "solid_wood",
+        "x": 18.0,
+        "y": 108.77,
+        "z": 220.0,
+        "size_x": 1620.0,
+        "size_y": 70.0,
+        "size_z": 15.0
+      },
+      {
+        "name": "Nan 2",
+        "role": "slat",
+        "material": "solid_wood",
+        "x": 18.0,
+        "y": 269.54,
+        "z": 220.0,
+        "size_x": 1620.0,
+        "size_y": 70.0,
+        "size_z": 15.0
+      },
+      {
+        "name": "Nan 3",
+        "role": "slat",
+        "material": "solid_wood",
+        "x": 18.0,
+        "y": 430.31,
+        "z": 220.0,
+        "size_x": 1620.0,
+        "size_y": 70.0,
+        "size_z": 15.0
+      },
+      {
+        "name": "Nan 4",
+        "role": "slat",
+        "material": "solid_wood",
+        "x": 18.0,
+        "y": 591.08,
+        "z": 220.0,
+        "size_x": 1620.0,
+        "size_y": 70.0,
+        "size_z": 15.0
+      },
+      {
+        "name": "Nan 5",
+        "role": "slat",
+        "material": "solid_wood",
+        "x": 18.0,
+        "y": 751.85,
+        "z": 220.0,
+        "size_x": 1620.0,
+        "size_y": 70.0,
+        "size_z": 15.0
+      },
+      {
+        "name": "Nan 6",
+        "role": "slat",
+        "material": "solid_wood",
+        "x": 18.0,
+        "y": 912.62,
+        "z": 220.0,
+        "size_x": 1620.0,
+        "size_y": 70.0,
+        "size_z": 15.0
+      },
+      {
+        "name": "Nan 7",
+        "role": "slat",
+        "material": "solid_wood",
+        "x": 18.0,
+        "y": 1073.38,
+        "z": 220.0,
+        "size_x": 1620.0,
+        "size_y": 70.0,
+        "size_z": 15.0
+      },
+      {
+        "name": "Nan 8",
+        "role": "slat",
+        "material": "solid_wood",
+        "x": 18.0,
+        "y": 1234.15,
+        "z": 220.0,
+        "size_x": 1620.0,
+        "size_y": 70.0,
+        "size_z": 15.0
+      },
+      {
+        "name": "Nan 9",
+        "role": "slat",
+        "material": "solid_wood",
+        "x": 18.0,
+        "y": 1394.92,
+        "z": 220.0,
+        "size_x": 1620.0,
+        "size_y": 70.0,
+        "size_z": 15.0
+      },
+      {
+        "name": "Nan 10",
+        "role": "slat",
+        "material": "solid_wood",
+        "x": 18.0,
+        "y": 1555.69,
+        "z": 220.0,
+        "size_x": 1620.0,
+        "size_y": 70.0,
+        "size_z": 15.0
+      },
+      {
+        "name": "Nan 11",
+        "role": "slat",
+        "material": "solid_wood",
+        "x": 18.0,
+        "y": 1716.46,
+        "z": 220.0,
+        "size_x": 1620.0,
+        "size_y": 70.0,
+        "size_z": 15.0
+      },
+      {
+        "name": "Nan 12",
+        "role": "slat",
+        "material": "solid_wood",
+        "x": 18.0,
+        "y": 1877.23,
+        "z": 220.0,
+        "size_x": 1620.0,
+        "size_y": 70.0,
+        "size_z": 15.0
+      },
+      {
+        "name": "Nệm",
+        "role": "mattress",
+        "material": "mattress",
+        "x": 28.0,
+        "y": 28.0,
+        "z": 235.0,
+        "size_x": 1600.0,
+        "size_y": 2000.0,
+        "size_z": 200.0
+      }
+    ]
+  }
+]
