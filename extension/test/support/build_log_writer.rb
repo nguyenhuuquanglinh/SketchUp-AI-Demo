@@ -130,11 +130,19 @@ module AICabinet
         request = parse(line)
         mark = @model.call_log.mark
         response_line = @router.handle(line)
-        log_build(request, response_line, mark) if request && request['command'] == 'build_furniture'
+        log_build(request, response_line, mark) if loggable?(request, response_line)
         response_line
       end
 
       private
+
+      # Chỉ ghi lần dựng thật; token sai (unauthorized) chưa chạm tới SketchUp nên không ghi.
+      def loggable?(request, response_line)
+        return false unless request && request['command'] == 'build_furniture'
+
+        error = parse_response(response_line)['error']
+        !(error.is_a?(Hash) && error['code'] == 'unauthorized')
+      end
 
       def parse(line)
         data = JSON.parse(line)

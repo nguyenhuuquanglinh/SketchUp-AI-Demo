@@ -86,6 +86,14 @@ class BuildLogWriterTest < Minitest::Test
     assert_empty files('txt')
   end
 
+  def test_wrong_token_build_is_not_logged
+    @token = 'sai'
+    response = send_command('build_furniture', 'spec' => { 'type' => 'wardrobe' })
+    assert_equal 'unauthorized', response['error']['code']
+    assert_empty files('json')
+    assert_empty files('txt')
+  end
+
   def test_txt_lists_panels_in_mm
     send_command('build_furniture', 'spec' => { 'type' => 'wardrobe' })
     lines = File.read(files('txt').first).lines
