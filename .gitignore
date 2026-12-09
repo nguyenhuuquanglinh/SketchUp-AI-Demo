@@ -22,3 +22,6 @@ server/.bundle/
 # Docker
 .env
 containers/postgres/data/
+
+# Nhật ký cầu nối giả lập
+tmp/

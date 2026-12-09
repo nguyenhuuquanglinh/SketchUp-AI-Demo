@@ -23,6 +23,7 @@ Code chỉ gọi được API này khi chạy **trong SketchUp**. Vì vậy:
 | [02-dung-mo-hinh.md](02-dung-mo-hinh.md) | Dựng tấm ván: group, component, face, pushpull, vật liệu, attribute, undo |
 | [03-cau-noi-va-luong-chinh.md](03-cau-noi-va-luong-chinh.md) | Vì sao cầu nối TCP chạy bằng `UI.start_timer` |
 | [04-huong-mo-rong.md](04-huong-mo-rong.md) | Phần API sẽ cần cho bảng cắt ván, chụp viewport, xuất file, LayOut |
+| [../kiem-tra-tay-sketchup-pro.md](../kiem-tra-tay-sketchup-pro.md) | Giả lập chứng minh được gì, và checklist kiểm tra tay trên SketchUp Pro |
 
 ## Quy ước khi viết code dùng API
 

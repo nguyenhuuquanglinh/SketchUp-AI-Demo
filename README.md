@@ -63,12 +63,25 @@ Trong SketchUp, vào **Extensions → AI Furniture → Cài đặt kết nối�
 | `make package` | Đóng gói `dist/ai_cabinet-<version>.rbz` |
 | `make link SKETCHUP_VERSION=2026` | Symlink extension vào thư mục Plugins |
 | `make bridge-fake` | Cầu nối giả lập trên máy thật, thay SketchUp khi thử (dùng Ruby của máy) |
+| `make verify-log` | Đối chiếu nhật ký dựng trong `tmp/bridge-logs/` với kích thước kỳ vọng |
+| `make check-core-syntax` | Kiểm cú pháp lõi bằng Ruby 2.6 hệ thống (chạy riêng, không nằm trong `make test`) |
 
 Kiểm tra nhanh:
 
 ```bash
 curl -s localhost:4567/api/v1/health    # sketchup.connected, db.connected
 ```
+
+## Kiểm chứng lệnh dựng
+
+Chưa có SketchUp vẫn kiểm được lệnh dựng:
+
+1. `make bridge-fake` chạy cầu nối giả lập.
+2. Dựng món từ web như bình thường.
+3. Xem `tmp/bridge-logs/*.txt` (bảng tấm ván và các lời gọi API theo thứ tự).
+4. `make verify-log` đối chiếu nhật ký mới nhất với kích thước kỳ vọng (`FILE=...` để chọn file khác).
+
+Giả lập không thay được SketchUp thật: xem [giới hạn và checklist kiểm tra tay](docs-AI/kiem-tra-tay-sketchup-pro.md).
 
 ## Phát triển
 
