@@ -147,6 +147,9 @@ module AICabinet
         paths = @writer.write(BuildLogWriter.strip_token(request), parse_response(response_line),
                               @model.call_log.since(mark))
         @on_write&.call(paths)
+      rescue StandardError => e
+        # Ghi nhật ký hỏng không được làm hỏng phản hồi của lệnh dựng.
+        warn "Không ghi được nhật ký dựng: #{e.class}"
       end
 
       def parse_response(line)

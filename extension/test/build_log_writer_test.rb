@@ -113,4 +113,22 @@ class BuildLogWriterTest < Minitest::Test
     assert File.exist?(json_path)
     assert File.exist?(txt_path)
   end
+
+  class BoomWriter
+    def write(*)
+      raise Errno::ENOSPC, 'đầy đĩa'
+    end
+  end
+
+  def test_writer_failure_does_not_break_response
+    router = AICabinet::Bridge::CommandRouter.new(token: 't', model_provider: -> { @model })
+    logging = Testing::LoggingRouter.new(router, model: @model, writer: BoomWriter.new)
+    line = JSON.generate('id' => 'x', 'token' => 't', 'command' => 'build_furniture',
+                         'params' => { 'spec' => { 'type' => 'bed' } }) + "\n"
+    response = nil
+    _out, err = capture_io { response = logging.handle(line) }
+    assert JSON.parse(response)['ok']
+    assert_includes err, 'Không ghi được nhật ký'
+    refute_includes err, 't"'
+  end
 end
