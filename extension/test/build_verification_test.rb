@@ -60,7 +60,7 @@ class BuildVerificationTest < Minitest::Test
   Catalog.types.each do |type|
     %i[default edge].each do |kind|
       define_method("test_#{type}_#{kind}") do
-        skip "thêm spec biên cho #{type}" if kind == :edge && !EDGE_SPECS.key?(type)
+        flunk "thêm spec biên cho #{type}" if kind == :edge && !EDGE_SPECS.key?(type)
         result = verify_build(spec_for(type, kind))
         assert result.ok, result.errors.join("\n")
       end
