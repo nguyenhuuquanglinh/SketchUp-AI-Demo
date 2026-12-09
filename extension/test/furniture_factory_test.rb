@@ -95,6 +95,20 @@ class FurnitureFactoryTest < Minitest::Test
     gaps.each { |g| assert_in_delta gaps.first, g, EPS }
   end
 
+  def test_door_gap_comes_from_production_settings
+    spec = { 'type' => 'wardrobe',
+             'material' => { 'thickness' => 17, 'door_thickness' => 17 },
+             'cabinet' => { 'width' => 1200,
+                            'sections' => [{ 'width_ratio' => 1, 'shelves' => 0, 'doors' => 2 }] },
+             'production' => { 'door_gap' => 4 } }
+    result = FurnitureFactory.build(spec)
+    assert result.ok?, result.errors.inspect
+    doors = result.panels.select { |p| p.role == :door }.sort_by(&:x)
+    assert_equal 2, doors.size
+    doors.each { |d| assert_in_delta (1200 / 2) - 4, d.size_x, EPS }
+    assert_in_delta 4, doors[1].x - doors[0].max_x, EPS
+  end
+
   # ---------- Tủ bếp ----------
 
   def test_kitchen_base_has_countertop_and_plinth

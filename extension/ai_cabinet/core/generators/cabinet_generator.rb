@@ -14,7 +14,6 @@ module AICabinet
       #   - Cánh và mặt hộc kéo phủ ngoài (full overlay) phía trước (y < 0).
       #   - Đợt lùi vào 20 mm so với mép trước.
       class CabinetGenerator
-        DOOR_GAP = 3.0          # khe hở giữa các cánh (mm)
         SHELF_SETBACK = 20.0    # đợt lùi so với mép trước (mm)
         PLINTH_SETBACK = 40.0   # len chân lùi so với mép trước (mm)
         COUNTERTOP_THICKNESS = 30.0
@@ -35,6 +34,7 @@ module AICabinet
           @h = @cab['height'].to_f
           @d = @cab['depth'].to_f
           @p = @cab['plinth_height'].to_f
+          @gap = spec['production']['door_gap'].to_f # khe hở giữa các cánh (mm)
           @panels = []
         end
 
@@ -144,8 +144,8 @@ module AICabinet
           count.times do |i|
             z = z0 + i * height
             add("Mặt hộc #{tag}-#{i + 1}", :drawer_front,
-                fx0 + DOOR_GAP / 2, -@dt, z + DOOR_GAP / 2,
-                fx1 - fx0 - DOOR_GAP, @dt, height - DOOR_GAP, 'door')
+                fx0 + @gap / 2, -@dt, z + @gap / 2,
+                fx1 - fx0 - @gap, @dt, height - @gap, 'door')
           end
         end
 
@@ -155,8 +155,8 @@ module AICabinet
           door_w = (fx1 - fx0) / count
           count.times do |i|
             add("Cánh #{tag}-#{i + 1}", :door,
-                fx0 + i * door_w + DOOR_GAP / 2, -@dt, z0 + DOOR_GAP / 2,
-                door_w - DOOR_GAP, @dt, z1 - z0 - DOOR_GAP, 'door')
+                fx0 + i * door_w + @gap / 2, -@dt, z0 + @gap / 2,
+                door_w - @gap, @dt, z1 - z0 - @gap, 'door')
           end
         end
 
