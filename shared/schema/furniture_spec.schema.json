@@ -5,7 +5,7 @@
   "description": "Thông số một món nội thất. Mọi kích thước tính bằng mm. Giới hạn giá trị được kiểm tra ở SpecValidator (Ruby), không đặt trong schema để tương thích structured outputs.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["type", "name", "material", "cabinet", "bed"],
+  "required": ["type", "name", "material", "production", "notes", "cabinet", "bed"],
   "properties": {
     "type": {
       "type": "string",
@@ -16,14 +16,33 @@
     "material": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["name", "color", "thickness", "back_thickness", "door_thickness"],
+      "required": ["name", "color", "thickness", "back_thickness", "door_thickness", "sheet_length", "sheet_width"],
       "properties": {
         "name": { "type": "string", "description": "Tên vật liệu, ví dụ 'MDF trắng', 'Gỗ sồi'" },
         "color": { "type": "string", "description": "Mã màu hex, ví dụ '#F5F5F0'" },
         "thickness": { "type": "number", "description": "Độ dày ván thùng (mm), thường 17-18" },
         "back_thickness": { "type": "number", "description": "Độ dày tấm hậu (mm), thường 3-9" },
-        "door_thickness": { "type": "number", "description": "Độ dày cánh / mặt hộc kéo (mm), thường 17-18" }
+        "door_thickness": { "type": "number", "description": "Độ dày cánh / mặt hộc kéo (mm), thường 17-18" },
+        "sheet_length": { "type": "number", "description": "Chiều dài khổ ván (mm), thường 2440" },
+        "sheet_width": { "type": "number", "description": "Chiều rộng khổ ván (mm), thường 1220, không lớn hơn chiều dài" }
       }
+    },
+    "production": {
+      "type": "object",
+      "description": "Thông số sản xuất của xưởng: khe hở cánh, ray hộc kéo, dán cạnh.",
+      "additionalProperties": false,
+      "required": ["door_gap", "drawer_slide_gap", "drawer_slide_length", "edge_banding"],
+      "properties": {
+        "door_gap": { "type": "number", "description": "Khe hở quanh cánh tủ (mm), thường 3" },
+        "drawer_slide_gap": { "type": "number", "description": "Khe hở mỗi bên cho ray hộc kéo (mm), thường 13" },
+        "drawer_slide_length": { "type": "number", "description": "Chiều dài ray hộc kéo (mm), bội của 50, thường 350" },
+        "edge_banding": { "type": "string", "enum": ["exposed"], "description": "Kiểu dán cạnh: exposed = chỉ dán các cạnh lộ ra ngoài" }
+      }
+    },
+    "notes": {
+      "type": "array",
+      "description": "Ghi chú cho xưởng, mỗi dòng một chuỗi. Mảng rỗng nếu không có.",
+      "items": { "type": "string" }
     },
     "cabinet": {
       "description": "Bắt buộc với wardrobe, kitchen_base, kitchen_wall, bookshelf. null với bed.",

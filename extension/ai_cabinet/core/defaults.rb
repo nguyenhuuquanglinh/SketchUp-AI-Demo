@@ -77,8 +77,10 @@ module AICabinet
         merged = deep_merge(deep_dup(base), spec)
         merged['type'] = type
         merged['material'] = MATERIAL.merge(merged['material'] || {})
-        merged['production'] = ProductionDefaults::PRODUCTION.merge(merged['production'] || {})
-        merged['notes'] = Array(spec['notes'])
+        # Sai kiểu (vd production là chuỗi): giữ nguyên để SpecValidator báo lỗi.
+        prod = merged['production']
+        merged['production'] = prod.nil? || prod.is_a?(Hash) ? ProductionDefaults::PRODUCTION.merge(prod || {}) : prod
+        merged['notes'] = spec['notes'].nil? ? [] : spec['notes']
         if merged['cabinet']
           merged['cabinet'] = deep_merge(deep_dup(base['cabinet'] || {}), merged['cabinet'])
           merged['cabinet']['sections'] = Array(merged['cabinet']['sections']).map { |s| SECTION.merge(s || {}) }
