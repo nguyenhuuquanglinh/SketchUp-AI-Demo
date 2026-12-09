@@ -1,0 +1,55 @@
+# frozen_string_literal: true
+
+require 'erb'
+
+module AIFurniture
+  module Routes
+    # Xuất bảng cắt: từ spec gửi lên, hoặc từ thiết kế đã lưu.
+    module CutList
+      XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      FORMATS = { 'csv' => 'text/csv; charset=utf-8', 'xlsx' => XLSX_TYPE }.freeze
+      FORMAT_ERROR = 'format phải là csv hoặc xlsx'
+
+      def self.registered(app)
+        app.helpers do
+          def build_cut_list(spec)
+            result = validated_spec!(spec)
+            [result.spec, AICabinet::Core::CutList.call(result.spec, result.panels)]
+          end
+
+          def send_cut_list(spec, cut_list, format)
+            title = spec['name'].to_s
+            body = format == 'csv' ? Services::CutListExport.to_csv(cut_list) : Services::CutListExport.to_xlsx(cut_list, title: title)
+            content_type FORMATS[format]
+            headers 'Content-Disposition' => cut_list_disposition(title, format)
+            body
+          end
+
+          def cut_list_disposition(title, format)
+            safe = title.gsub(%r{["/\\]}, '-')
+            safe = 'Thiết kế' if safe.strip.empty?
+            encoded = ERB::Util.url_encode("#{safe} - bảng cắt.#{format}")
+            %(attachment; filename="bang-cat.#{format}"; filename*=UTF-8''#{encoded})
+          end
+        end
+
+        app.post '/api/v1/cut-list/export' do
+          format = params['format']
+          error_json(422, FORMAT_ERROR) unless FORMATS.key?(format)
+          spec, cut_list = build_cut_list(require_param('spec', Hash))
+          send_cut_list(spec, cut_list, format)
+        end
+
+        app.get '/api/v1/designs/:id/cut-list' do
+          design = find_design!(params['id'])
+          format = params['format'] || 'json'
+          error_json(422, FORMAT_ERROR) unless format == 'json' || FORMATS.key?(format)
+          spec, cut_list = build_cut_list(design[:spec])
+          return json(ok: true, cut_list: cut_list) if format == 'json'
+
+          send_cut_list(spec, cut_list, format)
+        end
+      end
+    end
+  end
+end

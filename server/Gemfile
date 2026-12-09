@@ -5,6 +5,7 @@ source 'https://rubygems.org'
 ruby '>= 3.2'
 
 gem 'anthropic', '~> 2.18'
+gem 'caxlsx', '~> 4.1'
 gem 'pg', '~> 1.5'
 gem 'puma', '~> 6.4'
 gem 'rackup', '~> 2.1'
