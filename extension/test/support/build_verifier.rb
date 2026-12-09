@@ -22,7 +22,7 @@ module AICabinet
         return Result.new(false, expected.errors.map(&:to_s), []) unless expected.ok?
 
         panels = rebuild_panels(entries)
-        errors = operation_errors(entries) + compare(panels, expected, tolerance_mm)
+        errors = operation_errors(entries) + group_errors(entries) + compare(panels, expected, tolerance_mm)
         Result.new(errors.empty?, errors, panels)
       end
 
@@ -33,24 +33,65 @@ module AICabinet
         errors = []
         errors << "Cần đúng 1 lần start/commit, có #{starts} start, #{commits} commit" unless starts == 1 && commits == 1
         errors << 'Có abort_operation' if ops.include?('abort_operation')
+        errors.concat(outside_undo_errors(ops)) if starts == 1 && commits == 1
+        errors
+      end
+
+      # Mọi tấm phải nằm trong đúng nhóm (group) duy nhất của món.
+      def group_errors(entries)
+        group_ids = entries.select { |e| e['op'] == 'add_group' }.map { |e| e['group_id'] }
+        errors = group_ids.size == 1 ? [] : ["Cần đúng 1 add_group, có #{group_ids.size}"]
+        entries.each do |e|
+          next unless e['op'] == 'add_instance' && !group_ids.include?(e['group_id'])
+
+          name = instance_value(entries, 'instance.name=', e['instance'], 'name')
+          errors << "#{name}: không nằm trong nhóm của món"
+        end
+        errors
+      end
+
+      # Mọi lời gọi khác phải nằm giữa start_operation và commit_operation.
+      def outside_undo_errors(ops)
+        first = ops.index('start_operation')
+        last = ops.index('commit_operation')
+        errors = []
+        ops.each_with_index do |op, i|
+          next if %w[start_operation commit_operation].include?(op) || (i > first && i < last)
+
+          errors << "Lời gọi #{op} nằm ngoài bước Undo"
+        end
         errors
       end
 
       # Dựng lại danh sách tấm (theo thứ tự add_instance) từ các entry của log.
       def rebuild_panels(entries)
         sizes = definition_sizes(entries)
+        offsets = definition_offsets(entries)
         entries.select { |e| e['op'] == 'add_instance' }.map do |inst|
           n = inst['instance']
           size = sizes[inst['definition']] || [nil, nil, nil]
           origin = inst['origin_mm']
+          offset = offsets[inst['definition']] || [0.0, 0.0, 0.0]
           {
             'name' => instance_value(entries, 'instance.name=', n, 'name'),
             'role' => role_of(entries, n),
-            'x' => origin[0], 'y' => origin[1], 'z' => origin[2],
+            'x' => origin[0] + offset[0], 'y' => origin[1] + offset[1], 'z' => origin[2] + offset[2],
             'size_x' => size[0], 'size_y' => size[1], 'size_z' => size[2],
             'material' => instance_value(entries, 'instance.material=', n, 'material')
           }
         end
+      end
+
+      # Vị trí mặt đáy trong định nghĩa (min x, min y, z): cộng vào vị trí thật của tấm.
+      def definition_offsets(entries)
+        offsets = {}
+        entries.each do |e|
+          next unless e['op'] == 'add_face'
+
+          pts = e['points_mm']
+          offsets[e['definition']] = [pts.map { |p| p[0] }.min, pts.map { |p| p[1] }.min, pts.first[2]]
+        end
+        offsets
       end
 
       def definition_sizes(entries)

@@ -96,6 +96,40 @@ class BuildVerifierTest < Minitest::Test
     assert(Verifier.verify(aborted, SPEC).errors.any? { |e| e.include?('abort') })
   end
 
+  def test_call_before_start_operation_fails
+    entries = built_entries
+    group = entries.find { |e| e['op'] == 'add_group' }
+    entries.delete(group)
+    entries.insert(0, group)
+    assert(Verifier.verify(entries, SPEC).errors.any? { |e| e.include?('add_group') && e.include?('ngoài bước Undo') })
+  end
+
+  def test_call_after_commit_fails
+    entries = built_entries
+    entries << { 'op' => 'group.transform!', 'group_id' => 1001, 'origin_mm' => [0, 0, 0] }
+    assert(Verifier.verify(entries, SPEC).errors.any? { |e| e.include?('group.transform!') && e.include?('ngoài bước Undo') })
+  end
+
+  def test_face_offset_in_x_reported
+    entries = built_entries
+    defn = add_instance_of(entries, 'Hông phải')['definition']
+    entries.find { |e| e['op'] == 'add_face' && e['definition'] == defn }['points_mm'].each { |pt| pt[0] += 5.0 }
+    assert(Verifier.verify(entries, SPEC).errors.any? { |e| e.include?('Hông phải') && e.include?('lệch x') })
+  end
+
+  def test_face_offset_in_z_reported
+    entries = built_entries
+    defn = add_instance_of(entries, 'Hông phải')['definition']
+    entries.find { |e| e['op'] == 'add_face' && e['definition'] == defn }['points_mm'].each { |pt| pt[2] += 5.0 }
+    assert(Verifier.verify(entries, SPEC).errors.any? { |e| e.include?('Hông phải') && e.include?('lệch z') })
+  end
+
+  def test_instance_outside_group_fails
+    entries = built_entries
+    add_instance_of(entries, 'Nóc')['group_id'] = 4242
+    assert(Verifier.verify(entries, SPEC).errors.any? { |e| e.include?('Nóc: không nằm trong nhóm của món') })
+  end
+
   def test_invalid_spec_reports_factory_errors
     result = Verifier.verify(built_entries, { 'type' => 'khong_co' })
     refute result.ok
