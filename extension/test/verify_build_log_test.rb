@@ -41,18 +41,15 @@ class VerifyBuildLogTest < Minitest::Test
 
   def test_tampered_origin_fails
     data = JSON.parse(File.read(@json))
-    tampered = false
-    data['calls'].each do |entry|
-      next unless entry.is_a?(Hash) && entry['origin_mm'].is_a?(Array)
-
-      entry['origin_mm'][0] += 100
-      tampered = true
-    end
-    assert tampered, 'không có origin_mm để sửa'
+    named = data['calls'].find { |e| e['op'] == 'instance.name=' && e['name'] == 'Hông phải' }
+    refute_nil named, 'không thấy tấm Hông phải trong log'
+    target = data['calls'].find { |e| e['op'] == 'add_instance' && e['instance'] == named['instance'] }
+    target['origin_mm'][0] += 100
     File.write(@json, JSON.generate(data))
     out, status = run_script(@json)
     assert_equal 1, status.exitstatus, out
     assert_includes out, 'KHÔNG ĐẠT:'
+    assert_includes out, 'Hông phải'
     assert_includes out, 'lệch'
   end
 
@@ -64,13 +61,15 @@ class VerifyBuildLogTest < Minitest::Test
   def test_wrong_version_exits_2
     data = JSON.parse(File.read(@json)).merge('version' => 2)
     File.write(@json, JSON.generate(data))
-    _out, status = run_script(@json)
+    out, status = run_script(@json)
     assert_equal 2, status.exitstatus
+    assert_includes out, 'không đúng định dạng'
   end
 
   def test_unparsable_json_exits_2
     File.write(@json, '{không phải json')
-    _out, status = run_script(@json)
+    out, status = run_script(@json)
     assert_equal 2, status.exitstatus
+    assert_includes out, 'không phải JSON hợp lệ'
   end
 end
