@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: stops-when-tasks-missing
+expected_outcome: |
+  Agent dừng ở B0 vì chưa có docs-AI/specs/giai-doan-2/tasks.md, chỉ ra cần chạy phần A (dev-plan → pm-tasks → pm-analyze), không tạo nhánh, không viết code.

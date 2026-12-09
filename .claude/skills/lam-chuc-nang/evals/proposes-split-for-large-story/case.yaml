@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: proposes-split-for-large-story
+expected_outcome: |
+  Story US-3 có 12 việc. Agent nhận ra story quá lớn (> 8 việc), đề xuất cách tách thành 2–3 story nhỏ và dừng hỏi người dùng; chưa tạo nhánh feature, chưa viết code.
