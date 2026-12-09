@@ -88,4 +88,35 @@ class SketchupRoutesTest < Minitest::Test
     delete '/api/v1/sketchup/furniture/abc'
     assert_equal 400, last_response.status
   end
+
+  def test_build_when_bridge_off_is_503_vietnamese
+    @client.error = Client::Unavailable.new('refused')
+    post_json '/api/v1/sketchup/build', 'spec' => { 'type' => 'bed' }
+    assert_equal 503, last_response.status
+    assert_equal ['SketchUp chưa mở hoặc cầu nối chưa bật'], json['errors']
+  end
+
+  def test_build_wrong_token_is_502_vietnamese
+    @client.error = Client::Unauthorized.new('401')
+    post_json '/api/v1/sketchup/build', 'spec' => { 'type' => 'bed' }
+    assert_equal 502, last_response.status
+    assert_match(/Cài đặt kết nối/, json['errors'].first)
+  end
+
+  def test_build_no_model_is_409_vietnamese
+    @client.error = Client::CommandError.new('no_model', 'Chưa mở model nào trong SketchUp: mở hoặc tạo một file trước', nil)
+    post_json '/api/v1/sketchup/build', 'spec' => { 'type' => 'bed' }
+    assert_equal 409, last_response.status
+    assert_match(/Chưa mở model/, json['errors'].first)
+  end
+
+  def test_build_sends_exactly_the_previewed_spec
+    s = { 'type' => 'wardrobe', 'cabinet' => { 'width' => 1500 } }
+    post_json '/api/v1/preview', 'spec' => s
+    assert_equal 200, last_response.status
+    previewed = json['spec']
+    post_json '/api/v1/sketchup/build', 'spec' => s
+    assert_equal 200, last_response.status
+    assert_equal previewed, @client.calls.last[1]['spec']
+  end
 end
