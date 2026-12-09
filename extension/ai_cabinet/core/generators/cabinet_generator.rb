@@ -48,10 +48,10 @@ module AICabinet
 
         private
 
-        def add(name, role, x, y, z, sx, sy, sz, material = 'carcass')
+        def add(name, role, x, y, z, sx, sy, sz, material = 'carcass', edges: nil)
           return if sx <= 0 || sy <= 0 || sz <= 0
 
-          @panels << Panel.new(name, role, x, y, z, sx, sy, sz, material)
+          @panels << Panel.new(name, role, x, y, z, sx, sy, sz, material, edges)
         end
 
         # Lòng tủ (phần bên trong thùng)
@@ -68,14 +68,14 @@ module AICabinet
         end
 
         def build_carcass
-          add('Hông trái', :side, 0, 0, 0, @t, @d, @h)
-          add('Hông phải', :side, @w - @t, 0, 0, @t, @d, @h)
-          add('Đáy', :bottom, @t, 0, @p, @w - 2 * @t, @d, @t)
-          add('Nóc', :top, @t, 0, @h - @t, @w - 2 * @t, @d, @t)
+          add('Hông trái', :side, 0, 0, 0, @t, @d, @h, edges: :front)
+          add('Hông phải', :side, @w - @t, 0, 0, @t, @d, @h, edges: :front)
+          add('Đáy', :bottom, @t, 0, @p, @w - 2 * @t, @d, @t, edges: :front)
+          add('Nóc', :top, @t, 0, @h - @t, @w - 2 * @t, @d, @t, edges: :front)
           add('Hậu', :back, @t, @d - @bt, inner_z0, @w - 2 * @t, @bt, inner_z1 - inner_z0, 'back')
           return unless @p.positive?
 
-          add('Len chân', :plinth, @t, PLINTH_SETBACK, 0, @w - 2 * @t, @t, @p)
+          add('Len chân', :plinth, @t, PLINTH_SETBACK, 0, @w - 2 * @t, @t, @p, edges: :front)
         end
 
         # Trả về [{x:, width:, spec:, left_outer:, right_outer:}] theo thứ tự trái → phải.
@@ -98,7 +98,7 @@ module AICabinet
         def build_dividers
           sections_layout[0..-2].each_with_index do |sec, i|
             add("Vách #{i + 1}", :divider, sec[:x] + sec[:width], 0, inner_z0,
-                @t, inner_depth, inner_z1 - inner_z0)
+                @t, inner_depth, inner_z1 - inner_z0, edges: :front)
           end
         end
 
@@ -121,7 +121,7 @@ module AICabinet
           shelves_z0 = inner_z0
           if drawers.positive? && drawer_zone_top < inner_z1 - @t
             fixed_z = [drawer_zone_top - @t / 2, inner_z0].max
-            add("Đợt cố định #{tag}", :shelf, sec[:x], 0, fixed_z, sec[:width], inner_depth, @t)
+            add("Đợt cố định #{tag}", :shelf, sec[:x], 0, fixed_z, sec[:width], inner_depth, @t, edges: :front)
             shelves_z0 = fixed_z + @t
           end
 
@@ -136,7 +136,7 @@ module AICabinet
           count.times do |i|
             z = z0 + (i + 1) * gap + i * @t
             add("Đợt #{tag}-#{i + 1}", :shelf, sec[:x], SHELF_SETBACK, z,
-                sec[:width], inner_depth - SHELF_SETBACK, @t)
+                sec[:width], inner_depth - SHELF_SETBACK, @t, edges: :front)
           end
         end
 
@@ -145,7 +145,7 @@ module AICabinet
             z = z0 + i * height
             add("Mặt hộc #{tag}-#{i + 1}", :drawer_front,
                 fx0 + @gap / 2, -@dt, z + @gap / 2,
-                fx1 - fx0 - @gap, @dt, height - @gap, 'door')
+                fx1 - fx0 - @gap, @dt, height - @gap, 'door', edges: :all)
           end
         end
 
@@ -156,7 +156,7 @@ module AICabinet
           count.times do |i|
             add("Cánh #{tag}-#{i + 1}", :door,
                 fx0 + i * door_w + @gap / 2, -@dt, z0 + @gap / 2,
-                door_w - @gap, @dt, z1 - z0 - @gap, 'door')
+                door_w - @gap, @dt, z1 - z0 - @gap, 'door', edges: :all)
           end
         end
 

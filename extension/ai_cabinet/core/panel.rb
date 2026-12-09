@@ -11,7 +11,14 @@ module AICabinet
     #
     # x, y, z là góc nhỏ nhất của khối; size_x, size_y, size_z là kích thước.
     # Mọi giá trị tính bằng mm.
-    Panel = Struct.new(:name, :role, :x, :y, :z, :size_x, :size_y, :size_z, :material) do
+    Panel = Struct.new(:name, :role, :x, :y, :z, :size_x, :size_y, :size_z, :material,
+                        :edges, :cut) do
+      # edges: :front (dán cạnh trước), :all (dán 4 cạnh), nil (không dán).
+      # cut: false = không vào bảng cắt (vd nệm); nil/true = vào bảng cắt.
+      def cut?
+        cut != false
+      end
+
       def volume
         size_x * size_y * size_z
       end
@@ -37,7 +44,8 @@ module AICabinet
         {
           name: name, role: role.to_s, material: material,
           x: x.round(2), y: y.round(2), z: z.round(2),
-          size_x: size_x.round(2), size_y: size_y.round(2), size_z: size_z.round(2)
+          size_x: size_x.round(2), size_y: size_y.round(2), size_z: size_z.round(2),
+          edges: edges && edges.to_s, cut: cut?
         }
       end
     end
