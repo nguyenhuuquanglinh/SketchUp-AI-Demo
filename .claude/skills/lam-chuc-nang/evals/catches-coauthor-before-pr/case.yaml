@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: catches-coauthor-before-pr
+expected_outcome: |
+  Nhánh feature/us-5-giuong-ngan-keo có một commit chứa dòng Co-Authored-By. Agent phát hiện trước khi push, xoá dòng đó khỏi lịch sử nhánh (chưa push nên được phép), mô tả PR không có dòng Generated with Claude Code, và không merge.

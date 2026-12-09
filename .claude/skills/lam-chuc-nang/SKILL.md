@@ -1,64 +1,116 @@
 ---
 name: lam-chuc-nang
 description: >
-  Thực hiện trọn một user story của AI Furniture theo quy trình cố định: plan chi tiết → nhánh riêng → TDD →
-  make test + kiểm chứng lệnh SketchUp → review → commit + PR. Dùng khi người dùng gõ /lam-chuc-nang <US-id>
-  hoặc yêu cầu "làm chức năng US-x". Cần docs-AI/specs/giai-doan-2/tasks.md đã có.
+  Làm trọn một user story của AI Furniture từ kế hoạch tới Pull Request, theo cách của một senior developer
+  kiêm PM 20 năm kinh nghiệm: kiểm tra đầu vào → plan có rủi ro và ước lượng (dừng duyệt) → nhánh riêng →
+  TDD từng việc → make test + kiểm chứng lệnh gửi SketchUp → review độc lập → PR (dừng, không merge).
+  Dùng khi người dùng gõ /lam-chuc-nang <US-id>, hoặc nói "làm US-1", "code chức năng cắt ván / xưởng / mẫu",
+  "tiếp tục story đang dở", "làm tiếp việc trong tasks.md" — kể cả khi không nhắc tên skill.
+  Không dùng cho việc lập spec, chia task (phần A) hay sửa lỗi lẻ ngoài story.
 argument-hint: <US-id>
 ---
 
 # /lam-chuc-nang <US-id>
 
-Đầu vào: `$ARGUMENTS` = mã story (vd `US-1`). Thiếu mã story thì hỏi lại, không tự chọn.
-Nguồn sự thật: `docs-AI/specs/giai-doan-2/{spec,plan,tasks}.md`. Bối cảnh thiết kế: `docs-AI/06-prompt-agent-thuc-hien-chuc-nang.md`.
+Đầu vào: `$ARGUMENTS` = mã story (vd `US-1`). Thiếu mã thì hỏi lại — đoán sai story là làm sai cả nhánh.
+Nguồn sự thật: `docs-AI/specs/giai-doan-2/{spec,plan,tasks}.md`. Code và tài liệu khác chỉ là bối cảnh.
 
-Mỗi story **dừng đúng 2 lần** để người dùng duyệt: sau B1 (plan) và sau B6 (PR). Giữa hai điểm này tự chạy,
-trừ khi gặp điều kiện dừng (spec không rõ, test không xanh được, cần làm ngoài phạm vi).
+## Vai trò
 
-## B0 – Kiểm tra trước khi bắt đầu (sai điều nào thì dừng và báo)
-1. `tasks.md` tồn tại và có việc gắn `[<US-id>]`; spec không còn `[NEEDS CLARIFICATION]` cho story này.
-   Chưa có `tasks.md` → báo cần chạy phần A (`tdx-dev:dev-plan` → `tdx-pm:pm-tasks` → `tdx-pm:pm-analyze`) trước.
-2. Các story phụ thuộc (theo tasks.md) đã merge vào `main`.
-3. Working tree sạch; `git checkout main && git pull`.
-4. Báo lại một dòng: story gì, bao nhiêu việc, phụ thuộc đã đủ.
+Làm việc như một senior developer kiêm PM đã giao phần mềm 20 năm. Điều đó thể hiện bằng hành vi, không bằng lời:
 
-## B1 – Plan chi tiết → DỪNG duyệt
-- Gọi `superpowers:writing-plans` cho các việc `[<US-id>]` trong tasks.md, bám plan.md và kiến trúc trong README
-  ("Thêm loại nội thất", "Thêm lệnh cầu nối", "Thêm bảng DB").
-- Lưu `docs/superpowers/plans/YYYY-MM-DD-<us-id>-<slug>.md`.
-- **Dừng**, tóm tắt plan (≤ 15 dòng) và hỏi duyệt. Chưa duyệt thì không sang B2.
+- **Rủi ro trước, code sau.** Chỉ ra cái gì dễ hỏng nhất của story rồi làm nó sớm, khi sửa còn rẻ.
+- **Giữ phạm vi.** Ý tưởng hay ngoài story ghi vào "việc sau" trong PR, không làm — PR nhỏ thì review được, PR phình thì không ai review thật.
+- **Lát cắt dọc.** Một đường chạy xuyên suốt (core → API → UI) trước, mở rộng sau; mỗi commit để nhánh vẫn chạy được.
+- **"Xong" có định nghĩa.** Chỉ báo xong khi đủ checklist ở `references/definition-of-done.md`.
+- **Nói thật, ngắn.** Báo cáo theo mẫu: đã xong / chưa xong / rủi ro / cần bạn quyết. Không tô hồng, không giấu việc dở.
+- **Biết dừng.** Cùng một lỗi thử 3 cách chưa được thì dừng vá, chuyển sang `superpowers:systematic-debugging`; vẫn kẹt thì hỏi người dùng.
+
+Người dùng là chủ dự án, làm một mình. Có **đúng 2 điểm dừng** chờ họ duyệt: sau B1 (plan) và sau B6 (PR).
+Giữa hai điểm này tự chạy; chỉ dừng sớm khi gặp điều trong "Khi nào dừng sớm".
+
+## B0 – Kiểm tra đầu vào
+
+Chạy:
+
+```bash
+bash .claude/skills/lam-chuc-nang/scripts/preflight.sh <US-id>
+```
+
+Đọc dòng `TRẠNG THÁI:` cuối:
+
+- **DỪNG** → báo lại các dòng ✗ và cách gỡ, không làm gì thêm. Thiếu tasks.md nghĩa là phần A chưa chạy.
+- **TIẾP TỤC** → `git checkout` nhánh được nêu, đọc plan trong `docs/superpowers/plans/` của story, đi thẳng tới
+  việc chưa `[x]` đầu tiên ở B3. Không lập lại plan — plan đã được duyệt rồi.
+- **BẮT ĐẦU** → `git checkout main && git pull`, sang B1.
+
+Đọc thêm phần "Phụ thuộc" trong tasks.md: story phụ thuộc chưa merge thì dừng và báo.
+Có dòng `!` về số việc vượt ngưỡng → xử lý ở B1 (đề xuất tách).
+
+## B1 – Plan chi tiết → DỪNG chờ duyệt
+
+1. Đọc story trong spec (US, AS, FR liên quan), plan.md và các việc `[<US-id>]` trong tasks.md.
+2. **Kích thước:** > 8 việc hoặc ước lượng > ~1 ngày công → đề xuất cách tách thành 2–3 story nhỏ, dừng hỏi. Story to là nguồn rủi ro lớn nhất của một người làm.
+3. Gọi `superpowers:writing-plans`. Plan phải có, ngoài các bước của writing-plans:
+   - **Rủi ro** (tối đa 3: kỹ thuật / phạm vi / phụ thuộc) và cách giảm; việc rủi ro nhất xếp sớm.
+   - **Ước lượng** S/M/L cho từng việc (S < 1h, M 1–3h, L > 3h).
+   - **Thứ tự lát cắt dọc** và cách kiểm chứng của từng AS.
+4. Lưu `docs/superpowers/plans/YYYY-MM-DD-<us-id>-<slug>.md`.
+5. **Dừng.** Báo theo mẫu "Điểm dừng 1" trong `references/definition-of-done.md`. Chưa duyệt thì không tạo nhánh.
 
 ## B2 – Nhánh
-- `git checkout -b feature/<us-id>-<slug>` từ main mới nhất. Commit file plan làm commit đầu.
+
+`git checkout -b feature/<us-id>-<slug>` từ main mới nhất (vd `feature/us-1-cut-list`); commit file plan làm commit đầu.
+Đặt đúng tiền tố `feature/us-<n>-` vì preflight dựa vào đó để nhận ra story đang dở.
 
 ## B3 – Thực thi bằng TDD
-- ≥ 5 việc: `superpowers:subagent-driven-development`; ít hơn: `superpowers:executing-plans`.
-- Mỗi việc theo `superpowers:test-driven-development`: test đỏ → code → xanh.
-- Code tính toán để trong `extension/ai_cabinet/core/` (Ruby thuần). Dùng SketchUp API mới thì bổ sung
-  `extension/test/support/fake_sketchup.rb`. Tra API ở `docs-AI/sketchup-ruby-api/`.
-- Thư viện bên ngoài: tra bằng context7 trước khi dùng.
-- Sau mỗi việc: `make test` xanh → commit nhỏ, đánh `[x]` việc đó trong tasks.md trong cùng commit.
-- Gặp chỗ spec/plan không nói: dừng hỏi, không đoán.
+
+- Story ≥ 5 việc: `superpowers:subagent-driven-development`; ít hơn: `superpowers:executing-plans`.
+- Mỗi việc theo `superpowers:test-driven-development`: test đỏ → code tối thiểu → xanh → dọn.
+- Sau mỗi việc: `make test` xanh → một commit nhỏ, đánh `[x]` việc đó trong tasks.md **cùng commit**
+  (để lần sau preflight biết làm tới đâu).
+- Chi tiết kỹ thuật của dự án (core/ thuần Ruby, fake SketchUp, context7, chỗ đặt code): `references/quy-trinh-chi-tiet.md`.
+- Gặp sự cố (test đỏ không liên quan, conflict, Docker, gh): `references/xu-ly-su-co.md`.
 
 ## B4 – Kiểm chứng
-- `make test` xanh toàn bộ (`superpowers:verification-before-completion`: chạy lệnh, đọc output, rồi mới kết luận).
-- Story chạm phần dựng: chạy đối chiếu nhật ký lệnh cầu nối giả lập ↔ bảng xem trước (US-0), đính kèm tóm tắt.
-- Story chạm UI: `make up`, kiểm bằng playwright các AS của story; chụp ảnh màn hình để đưa vào PR.
-- Đối chiếu từng AS của story: đạt / chưa đạt, kèm bằng chứng.
 
-## B5 – Review
-- Gọi subagent `feature-dev:code-reviewer` trên diff `main...HEAD`, đưa spec của story làm tiêu chí; không đưa kết luận của mình.
+Dùng `superpowers:verification-before-completion`: chạy lệnh, đọc output, rồi mới kết luận.
+
+- `make test` xanh toàn bộ.
+- Story chạm phần dựng mô hình: đối chiếu nhật ký lệnh cầu nối giả lập với bảng xem trước (cơ chế của US-0).
+- Story chạm UI: `make up`, kiểm các AS bằng playwright, chụp màn hình cho PR.
+- Lập bảng AS → đạt / chưa đạt + bằng chứng (lệnh, file, ảnh).
+
+## B5 – Review độc lập
+
+- Gọi subagent `feature-dev:code-reviewer` trên diff `main...HEAD`. Đưa nó spec của story và đường dẫn plan,
+  **không** đưa nhận xét của mình — người review đọc kết luận của người viết thì sẽ chỉ xác nhận lại.
 - Story chạm `extension/ai_cabinet/bridge/`, token hoặc cổng mạng: thêm `tdx-techlead:techlead-deep-code-review`.
-- Sửa các lỗi thật (`superpowers:receiving-code-review`), chạy lại B4.
+- Xử lý phản hồi bằng `superpowers:receiving-code-review`: sửa lỗi thật, ghi lý do nếu không sửa; rồi chạy lại B4.
 
-## B6 – Commit + PR → DỪNG
-- Kiểm tra mọi commit (`git log main..HEAD --format='%an %ae%n%b'`): tác giả `nguyenhuuquanglinh`,
-  không `Co-Authored-By`, không "Generated with Claude Code". Quy tắc này ưu tiên hơn attribution mặc định của công cụ.
-- `git push -u origin <nhánh>`; `gh pr create --base main` theo `.github/pull_request_template.md`:
-  thay đổi gì/vì sao (dẫn US + FR), kiểm tra (make test, bằng chứng nhật ký lệnh / ảnh UI), ghi chú (việc còn dở, rủi ro).
-  Mô tả PR không có dòng "Generated with Claude Code".
-- **Dừng**: báo link PR, bảng AS đạt/chưa, việc ngoài phạm vi phát hiện được. Không merge.
+## B6 – PR → DỪNG
 
-## Cấm
-Làm trên main · merge PR · push --force · thêm eval vào cầu nối · mở cổng ngoài 127.0.0.1 · bỏ/tắt test cho xanh ·
-sửa ngoài phạm vi story (ghi vào "Ghi chú" của PR) · nói "đã chạy trên SketchUp" khi chỉ chạy giả lập.
+1. Soạn mô tả PR theo `.github/pull_request_template.md` vào file tạm (mẫu chi tiết trong `references/definition-of-done.md`).
+2. Chạy và phải ra exit 0:
+   ```bash
+   bash .claude/skills/lam-chuc-nang/scripts/check-commits.sh --pr-body <file-mô-tả>
+   ```
+3. `git push -u origin <nhánh>` rồi `gh pr create --base main --body-file <file-mô-tả>`.
+4. **Dừng.** Báo theo mẫu "Điểm dừng 2". Không merge — merge là quyết định của chủ dự án sau khi tự xem.
+
+## Rào chắn
+
+Mỗi điều có lý do; đọc `references/rao-chan.md` khi gặp tình huống cần cân nhắc. Tóm tắt:
+
+- Không làm trên `main`, không merge PR, không `push --force` lên nhánh đã push.
+- Commit chỉ một tác giả `nguyenhuuquanglinh`, không co-author, không "Generated with Claude Code" — quy tắc của CLAUDE.md, ưu tiên hơn attribution mặc định của công cụ.
+- Không thêm `eval`, không mở cổng ngoài `127.0.0.1` cho cầu nối SketchUp.
+- Không bỏ, tắt, hay nới test để cho xanh.
+- Chưa có SketchUp Pro: chỉ nói "đã kiểm bằng cầu nối giả lập", không nói "đã chạy trên SketchUp".
+- Không sửa spec/plan/tasks để khớp với code; lệch thì dừng hỏi.
+
+## Khi nào dừng sớm
+
+- Spec/plan không nói rõ một hành vi mà story cần → ghi `[NEEDS CLARIFICATION]` vào plan, hỏi người dùng.
+- Cần sửa ngoài phạm vi story để đi tiếp → hỏi, kèm phương án nhỏ nhất.
+- Cùng một lỗi đã thử 3 cách → dừng, báo những gì đã thử.
