@@ -1,0 +1,108 @@
+# frozen_string_literal: true
+
+require 'minitest/autorun'
+require_relative 'support/build_verifier'
+require_relative '../ai_cabinet/core/catalog'
+
+# Mọi loại nội thất phải dựng ra đúng các lệnh SketchUp mà spec yêu cầu,
+# cả với spec mặc định lẫn spec ở biên cho phép.
+class BuildVerificationTest < Minitest::Test
+  Verifier = AICabinet::Testing::BuildVerifier
+  Builder = AICabinet::SketchupBridge::FurnitureBuilder
+  Catalog = AICabinet::Core::Catalog
+
+  # Spec ở biên, khoá theo loại. Loại mới phải thêm spec biên vào đây.
+  EDGE_SPECS = {
+    'wardrobe' => {
+      'type' => 'wardrobe',
+      'cabinet' => {
+        'width' => 6000,
+        'sections' => Array.new(3) { { 'drawers' => 2, 'doors' => 2, 'shelves' => 1 } }
+      }
+    },
+    'kitchen_base' => {
+      'type' => 'kitchen_base',
+      'cabinet' => { 'width' => 150, 'sections' => [{ 'doors' => 1 }] }
+    },
+    'kitchen_wall' => {
+      'type' => 'kitchen_wall',
+      'cabinet' => { 'height' => 150, 'depth' => 150, 'sections' => [{ 'doors' => 2 }] }
+    },
+    'bookshelf' => {
+      'type' => 'bookshelf',
+      'cabinet' => {
+        'plinth_height' => 0,
+        'sections' => Array.new(4) { { 'shelves' => 6 } }
+      }
+    },
+    'bed' => {
+      'type' => 'bed',
+      'bed' => { 'mattress_width' => 2400, 'mattress_length' => 2400, 'slat_count' => 0 }
+    }
+  }.freeze
+
+  def build_on_fresh_model(spec)
+    model = Sketchup::Model.new
+    result = Builder.new(model).build(spec)
+    [model, result]
+  end
+
+  def verify_build(spec)
+    model, result = build_on_fresh_model(spec)
+    assert result[:ok], "Dựng thất bại: #{result[:errors].inspect}"
+    Verifier.verify(model.call_log.entries, spec)
+  end
+
+  def spec_for(type, kind)
+    kind == :default ? { 'type' => type } : EDGE_SPECS.fetch(type)
+  end
+
+  Catalog.types.each do |type|
+    %i[default edge].each do |kind|
+      define_method("test_#{type}_#{kind}") do
+        skip "thêm spec biên cho #{type}" if kind == :edge && !EDGE_SPECS.key?(type)
+        result = verify_build(spec_for(type, kind))
+        assert result.ok, result.errors.join("\n")
+      end
+    end
+  end
+
+  def test_every_type_has_edge_spec
+    missing = Catalog.types - EDGE_SPECS.keys
+    assert_empty missing, "thêm spec biên cho #{missing.join(', ')}"
+  end
+
+  def test_panel_names_unique_per_type
+    Catalog.types.each do |type|
+      %i[default edge].each do |kind|
+        next if kind == :edge && !EDGE_SPECS.key?(type)
+
+        names = verify_build(spec_for(type, kind)).panels.map { |p| p['name'] }
+        assert_equal names.uniq.size, names.size, "#{type}/#{kind} có tên tấm trùng"
+      end
+    end
+  end
+
+  def test_failure_midway_aborts
+    spec = { 'type' => 'wardrobe' }
+    calls = 0
+    original = Sketchup::Face.instance_method(:pushpull)
+    Sketchup::Face.send(:define_method, :pushpull) do |*args|
+      calls += 1
+      raise 'lỗi giả lập giữa chừng' if calls >= 3
+
+      original.bind(self).call(*args)
+    end
+    begin
+      model, result = build_on_fresh_model(spec)
+    ensure
+      Sketchup::Face.send(:define_method, :pushpull, original)
+    end
+
+    ops = model.call_log.entries.map { |e| e['op'] }
+    assert_includes ops, 'abort_operation'
+    refute_includes ops, 'commit_operation'
+    assert_equal false, result[:ok]
+    assert(Verifier.verify(model.call_log.entries, spec).errors.any? { |e| e.include?('abort') })
+  end
+end
