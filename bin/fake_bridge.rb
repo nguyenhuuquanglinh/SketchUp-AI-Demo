@@ -9,6 +9,7 @@
 
 root = File.expand_path('..', __dir__)
 require File.join(root, 'extension/test/support/fake_sketchup')
+require File.join(root, 'extension/test/support/build_log_writer')
 require File.join(root, 'extension/ai_cabinet/bridge/command_router')
 require File.join(root, 'extension/ai_cabinet/bridge/server')
 
@@ -25,6 +26,11 @@ port = (env['SKETCHUP_PORT'] || 9876).to_i
 
 model = Sketchup::Model.new
 router = AICabinet::Bridge::CommandRouter.new(token: token, model_provider: -> { model })
+writer = AICabinet::Testing::BuildLogWriter.new(File.join(root, 'tmp', 'bridge-logs'))
+router = AICabinet::Testing::LoggingRouter.new(
+  router, model: model, writer: writer,
+          on_write: ->(paths) { puts "Nhật ký: #{paths.last}" }
+)
 server = AICabinet::Bridge::Server.new(router: router, port: port)
 server.start
 puts "Cầu nối giả lập đang nghe 127.0.0.1:#{port} (Ctrl+C để dừng)"
