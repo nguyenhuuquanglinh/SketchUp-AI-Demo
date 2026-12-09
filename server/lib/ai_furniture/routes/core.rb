@@ -24,7 +24,9 @@ module AIFurniture
 
         app.post '/api/v1/preview' do
           result = validated_spec!(require_param('spec', Hash))
-          json(ok: true, spec: result.spec, panels: result.panels.map(&:to_h), bounds_mm: result.bounds)
+          json(ok: true, spec: result.spec, panels: result.panels.map(&:to_h), bounds_mm: result.bounds,
+               cut_list: AICabinet::Core::CutList.call(result.spec, result.panels),
+               notes: result.spec['notes'])
         end
       end
     end

@@ -30,6 +30,32 @@ class CoreRoutesTest < Minitest::Test
     assert json['bounds_mm']
   end
 
+  def test_preview_returns_cut_list_for_default_wardrobe
+    get '/api/v1/catalog'
+    default = json['types'].find { |t| t['type'] == 'wardrobe' }['default_spec']
+    post_json '/api/v1/preview', 'spec' => default
+    assert_equal 200, last_response.status
+    rows = json['cut_list']['rows']
+    refute_empty rows
+    assert(rows.any? { |r| r['name'] == 'Hông × 2' })
+    assert json['cut_list']['summary']
+    assert_equal [], json['notes']
+  end
+
+  def test_preview_cut_list_top_length_follows_width
+    lengths = [1200, 1500].map do |w|
+      post_json '/api/v1/preview', 'spec' => { 'type' => 'wardrobe', 'cabinet' => { 'width' => w } }
+      json['cut_list']['rows'].find { |r| r['name'] == 'Nóc' }['length']
+    end
+    refute_equal lengths[0], lengths[1]
+  end
+
+  def test_preview_invalid_spec_has_no_cut_list
+    post_json '/api/v1/preview', 'spec' => { 'type' => 'wardrobe', 'cabinet' => { 'width' => 50 } }
+    assert_equal 422, last_response.status
+    refute json.key?('cut_list')
+  end
+
   def test_preview_invalid_spec_is_422_with_errors
     post_json '/api/v1/preview', 'spec' => { 'type' => 'wardrobe', 'cabinet' => { 'width' => 50 } }
     assert_equal 422, last_response.status
