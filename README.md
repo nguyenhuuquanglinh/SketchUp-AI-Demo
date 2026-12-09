@@ -83,6 +83,34 @@ Chưa có SketchUp vẫn kiểm được lệnh dựng:
 
 Giả lập không thay được SketchUp thật: xem [giới hạn và checklist kiểm tra tay](docs-AI/kiem-tra-tay-sketchup-pro.md).
 
+## Bảng cắt ván
+
+Tab **Bảng cắt** trong khung xem trước liệt kê các tấm cần cắt, gộp tấm giống nhau, kèm tổng hợp theo vật liệu. Bảng đọc từ kết quả `/preview` nên tự cập nhật khi đổi thông số và có ngay khi mở thiết kế đã lưu.
+
+**Quy ước dài / rộng.** "Dài" là chiều lớn nhất của tấm, nằm dọc chiều dài khổ ván (`sheet_length`, mặc định 2440 mm); "Rộng" là chiều còn lại, "Dày" theo vật liệu. Kích thước gộp và hiển thị theo số làm tròn 0,1 mm. Tấm vượt khổ ván được tô đỏ kèm cảnh báo; US-1 chỉ cảnh báo, không tự chia tấm.
+
+**Quy ước dán cạnh lộ ra ngoài** (`production.edge_banding = "exposed"`):
+- dán cạnh trước của hông, nóc, đáy, đợt, vách;
+- dán cả 4 cạnh của cánh và mặt hộc kéo;
+- len chân dán 1 cạnh dài;
+- không dán hậu.
+
+Tổng m² và tổng mét chỉ tính trên số chưa làm tròn, hiển thị 2 chữ số thập phân.
+
+**Không vào bảng cắt:** nệm (`cut: false`); mặt bàn (`countertop`) có mục "Mặt bàn" riêng; vật liệu gỗ thanh (`solid_wood`) có mục "Gỗ thanh" riêng.
+
+**Xuất file.** Nút **Tải CSV** / **Tải Excel** gọi:
+
+```bash
+# spec gửi trong body
+curl -X POST 'localhost:4567/api/v1/cut-list/export?format=xlsx' \
+  -H 'Content-Type: application/json' -d '{"spec": {...}}' -o bang-cat.xlsx
+# thiết kế đã lưu (format=json|csv|xlsx, mặc định json)
+curl 'localhost:4567/api/v1/designs/1/cut-list?format=csv' -o bang-cat.csv
+```
+
+CSV dùng dấu chấm thập phân (để Excel và script đọc đúng số); giao diện web hiển thị dấu phẩy. Excel có các sheet "Bảng cắt", "Tổng hợp", "Gỗ thanh".
+
 ## Phát triển
 
 - Nạp lại code Ruby trong SketchUp mà không phải khởi động lại: gõ `AICabinet.reload` trong Ruby Console.
