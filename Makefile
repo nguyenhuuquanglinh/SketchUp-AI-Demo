@@ -5,7 +5,7 @@ SKETCHUP_VERSION ?= 2026
 EXT_VERSION := $(shell sed -n "s/.*VERSION = '\(.*\)'.*/\1/p" extension/ai_cabinet/version.rb)
 
 .PHONY: help setup up down restart build logs api-connect web-connect db-connect \
-        db-migrate db-reset test package link bridge-fake token
+        db-migrate db-reset test package link bridge-fake verify-log token
 
 help:
 	@grep -E '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  make %-12s %s\n", $$1, $$2}'
@@ -81,3 +81,11 @@ link: ## Symlink extension vào Plugins của SketchUp (chạy trên máy thật
 
 bridge-fake: ## Chạy cầu nối giả lập trên máy thật (thay SketchUp khi thử)
 	ruby bin/fake_bridge.rb
+
+verify-log: ## Đối chiếu nhật ký dựng với kích thước kỳ vọng: make verify-log [FILE=tmp/bridge-logs/x.json]
+	@file="$(FILE)"; \
+	if [ -z "$$file" ]; then file=$$(ls -t tmp/bridge-logs/*.json 2>/dev/null | head -n 1); fi; \
+	if [ -z "$$file" ]; then \
+	  echo "Chưa có nhật ký nào trong tmp/bridge-logs/. Chạy make bridge-fake và dựng một món trước, hoặc truyền FILE=..."; exit 2; \
+	fi; \
+	ruby bin/verify_build_log.rb "$$file"
