@@ -246,6 +246,30 @@ class DesignsRoutesTest < Minitest::Test
     post_json '/api/v1/design', 'prompt' => 'thêm đợt', 'design_id' => design_id
     assert_equal 200, last_response.status
     assert_equal 'Xưởng A', service.calls.first[:workshop][:name]
+    assert service.calls.first[:workshop][:locked]
+  end
+
+  # Thiết kế đã lưu giữ vật liệu + thông số lúc tạo: AI chỉ thấy bản đã khoá, không thấy danh sách hiện tại
+  # của xưởng (nếu không AI có thể đổi vật liệu / ghi chú "dùng Y" mà server lại trả về vật liệu cũ).
+  def test_ai_on_saved_design_sees_locked_material_and_settings
+    id = activate_workshop_a
+    post_json '/api/v1/designs', 'name' => 'Ở A', 'spec' => valid_spec
+    design_id = json['design']['id']
+    patch_json "/api/v1/workshops/#{id}", 'door_gap' => 6,
+               'materials' => [{ 'name' => 'MDF lõi xanh', 'color' => '#DDE5D8', 'thickness' => 17,
+                                 'sheet_length' => 2440, 'sheet_width' => 1220, 'is_default' => false, 'note' => '' },
+                               { 'name' => 'Gỗ sồi', 'color' => '#C8A165', 'thickness' => 18,
+                                 'sheet_length' => 2440, 'sheet_width' => 1220, 'is_default' => true, 'note' => '' }]
+    assert_equal 200, last_response.status
+    service = TestDoubles::FakeDesignService.new(ok: true, spec: valid_spec, errors: [], usage: {})
+    use_design_service(service)
+    post_json '/api/v1/design', 'prompt' => 'đổi sang gỗ sồi', 'design_id' => design_id
+    assert_equal 200, last_response.status
+    seen = service.calls.first[:workshop]
+    assert seen[:locked]
+    assert_equal 'Xưởng A', seen[:name]
+    assert_equal ['MDF lõi xanh'], seen[:materials].map { |m| m[:name] }
+    assert_in_delta 4.0, seen[:door_gap]
   end
 
   # AS-2.6: AI tự nói "xưởng không có X, dùng Y"; route giữ nguyên câu đó, không thêm câu thừa.

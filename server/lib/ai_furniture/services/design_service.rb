@@ -74,8 +74,14 @@ module AIFurniture
           "- #{m[:name]}#{default}: màu #{m[:color]} · dày #{mm(m[:thickness])} mm · " \
             "khổ #{mm(m[:sheet_length])} × #{mm(m[:sheet_width])} mm#{note}"
         end
+        header =
+          if workshop[:locked]
+            "Thiết kế đã lưu thuộc xưởng: #{workshop[:name]}. Vật liệu và thông số dưới đây cố định, không đổi được:"
+          else
+            "Xưởng đang dùng: #{workshop[:name]}"
+          end
         <<~TEXT.chomp
-          Xưởng đang dùng: #{workshop[:name]}
+          #{header}
           Vật liệu của xưởng:
           #{materials.join("\n")}
           Thông số xưởng: dày hậu #{mm(workshop[:back_thickness])} mm · khe cánh #{mm(workshop[:door_gap])} mm · \

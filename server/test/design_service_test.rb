@@ -117,6 +117,18 @@ class DesignServiceTest < Minitest::Test
     assert_includes system_text, 'chống ẩm'
   end
 
+  def test_locked_workshop_tells_ai_material_is_fixed
+    client = FakeClient.new([JSON.generate(VALID)])
+    locked = WORKSHOP_A.merge(locked: true, materials: [WORKSHOP_A[:materials].last.merge(is_default: true)])
+    AIFurniture::Services::DesignService.new(client: client).call(prompt: 'đổi gỗ sồi', workshop: locked)
+    message = client.calls.first[:messages].first[:content]
+    assert_includes message, 'Thiết kế đã lưu thuộc xưởng: Xưởng A'
+    assert_includes message, 'cố định'
+    assert_includes message, '- MDF lõi xanh (mặc định)'
+    refute_includes message, 'Xưởng đang dùng'
+    refute_includes message, 'MDF thường'
+  end
+
   def test_without_workshop_user_message_is_unchanged
     client = FakeClient.new([JSON.generate(VALID)])
     AIFurniture::Services::DesignService.new(client: client).call(prompt: 'tủ áo')

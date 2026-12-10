@@ -32,6 +32,21 @@ module AIFurniture
         result
       end
 
+      # Thiết kế đã lưu, cho AI: chỉ vật liệu + thông số đã khoá trong bản lưu (cùng dạng một xưởng,
+      # đánh dấu locked) — danh sách hiện tại của xưởng không đổi được kết quả nên không đưa cho AI.
+      def locked_workshop(saved_spec, workshop)
+        material = saved_spec['material'] || {}
+        production = saved_spec['production'] || {}
+        {
+          name: workshop[:name], locked: true,
+          materials: [{ name: material['name'], color: material['color'], thickness: material['thickness'],
+                        sheet_length: material['sheet_length'], sheet_width: material['sheet_width'],
+                        is_default: true, note: '' }],
+          back_thickness: material['back_thickness'],
+          **PRODUCTION_KEYS.to_h { |k| [k.to_sym, production[k]] }
+        }
+      end
+
       def requested_material_name(material)
         name = material.is_a?(Hash) ? material['name'] : nil
         name.is_a?(String) && !name.strip.empty? ? name : nil
