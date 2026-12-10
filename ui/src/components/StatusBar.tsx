@@ -1,12 +1,18 @@
 import type { SketchupStatus } from '../hooks/useSketchupStatus'
+import type { Workshop } from '../types'
+import { WorkshopSwitcher } from './WorkshopSwitcher'
 
 interface Props {
   status: SketchupStatus
   onRefresh: () => void
+  workshops: Workshop[]
+  activeWorkshop: Workshop | null
+  workshopError: string | null
+  onSwitchWorkshop: (id: number) => void
 }
 
 /** Dòng trạng thái trên cùng: SketchUp đã kết nối chưa. */
-export function StatusBar({ status, onRefresh }: Props) {
+export function StatusBar({ status, onRefresh, workshops, activeWorkshop, workshopError, onSwitchWorkshop }: Props) {
   const { connected } = status
   const text =
     connected === null
@@ -18,6 +24,7 @@ export function StatusBar({ status, onRefresh }: Props) {
   return (
     <header className="status-bar">
       <h1>AI Furniture</h1>
+      <WorkshopSwitcher workshops={workshops} active={activeWorkshop} error={workshopError} onSwitch={onSwitchWorkshop} />
       <span className={`dot ${connected ? 'on' : 'off'}`} aria-hidden />
       <span title={status.message}>{text}</span>
       {connected === false && status.message && <span className="muted">— {status.message}</span>}

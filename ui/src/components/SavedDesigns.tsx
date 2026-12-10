@@ -7,6 +7,8 @@ interface Props {
   current: Design | null
   /** Tăng lên để tải lại danh sách (sau khi lưu / AI tạo thiết kế). */
   reloadKey: number
+  /** Chỉ liệt kê thiết kế của xưởng này. */
+  workshopId?: number
   onOpen: (id: number) => void
   onDeleted: (id: number) => void
   onRestore: (revision: Revision) => void
@@ -16,14 +18,14 @@ type Filter = 'all' | 'templates'
 
 const formatTime = (iso: string) => new Date(iso).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })
 
-export function SavedDesigns({ catalog, current, reloadKey, onOpen, onDeleted, onRestore }: Props) {
+export function SavedDesigns({ catalog, current, reloadKey, workshopId, onOpen, onDeleted, onRestore }: Props) {
   const [filter, setFilter] = useState<Filter>('all')
   const [items, setItems] = useState<DesignSummary[]>([])
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
-    api.listDesigns(filter === 'templates' ? true : undefined).then((r) => {
+    api.listDesigns(filter === 'templates' ? true : undefined, workshopId).then((r) => {
       if (cancelled) return
       if (r.ok) {
         setItems(r.data)
@@ -35,7 +37,7 @@ export function SavedDesigns({ catalog, current, reloadKey, onOpen, onDeleted, o
     return () => {
       cancelled = true
     }
-  }, [filter, reloadKey])
+  }, [filter, reloadKey, workshopId])
 
   const label = (type: string) => catalog.find((c) => c.type === type)?.label ?? type
 

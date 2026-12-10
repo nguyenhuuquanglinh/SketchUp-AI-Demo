@@ -8,6 +8,7 @@ import type {
   FurnitureSpec,
   HealthResult,
   PreviewResult,
+  Workshop,
 } from '../types'
 
 /** Kết quả mọi lời gọi API: không bao giờ throw, lỗi mạng cũng trả về { ok: false }. */
@@ -68,13 +69,14 @@ function filenameFrom(res: Response, fallback: string): string {
 async function downloadCutList(
   spec: FurnitureSpec,
   format: 'csv' | 'xlsx',
+  designId?: number,
 ): Promise<ApiResult<{ blob: Blob; filename: string }>> {
   let res: Response
   try {
     res = await fetch(`${BASE}/cut-list/export?format=${format}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ spec }),
+      body: JSON.stringify({ spec, ...(designId === undefined ? {} : { design_id: designId }) }),
     })
   } catch {
     return {
@@ -121,7 +123,15 @@ export const api = {
 
   catalog: async () => unwrap(await request<{ types: CatalogEntry[] }>('GET', '/catalog'), 'types'),
 
-  preview: (spec: FurnitureSpec) => request<PreviewResult>('POST', '/preview', { spec }),
+  preview: (spec: FurnitureSpec, designId?: number) =>
+    request<PreviewResult>('POST', '/preview', { spec, ...(designId === undefined ? {} : { design_id: designId }) }),
+
+  listWorkshops: async () => unwrap(await request<{ workshops: Workshop[] }>('GET', '/workshops'), 'workshops'),
+
+  activeWorkshop: async () => unwrap(await request<{ workshop: Workshop }>('GET', '/workshops/active'), 'workshop'),
+
+  activateWorkshop: async (id: number) =>
+    unwrap(await request<{ workshop: Workshop }>('POST', `/workshops/${id}/activate`), 'workshop'),
 
   exportCutList: downloadCutList,
 
@@ -135,20 +145,20 @@ export const api = {
   sketchupStatus: () =>
     request<{ connected: true; version: string; sketchup_version: string }>('GET', '/sketchup/status'),
 
-  build: (spec: FurnitureSpec) => request<BuildResult>('POST', '/sketchup/build', { spec }),
+  build: (spec: FurnitureSpec, designId?: number) =>
+    request<BuildResult>('POST', '/sketchup/build', { spec, ...(designId === undefined ? {} : { design_id: designId }) }),
 
   listBuilt: async () => unwrap(await request<{ items: BuiltItem[] }>('GET', '/sketchup/furniture'), 'items'),
 
   deleteBuilt: (id: number) => request<unknown>('DELETE', `/sketchup/furniture/${id}`),
 
-  listDesigns: async (template?: boolean) =>
-    unwrap(
-      await request<{ designs: DesignSummary[] }>(
-        'GET',
-        template === undefined ? '/designs' : `/designs?template=${template}`,
-      ),
-      'designs',
-    ),
+  listDesigns: async (template?: boolean, workshopId?: number) => {
+    const query = new URLSearchParams()
+    if (template !== undefined) query.set('template', String(template))
+    if (workshopId !== undefined) query.set('workshop_id', String(workshopId))
+    const qs = query.toString()
+    return unwrap(await request<{ designs: DesignSummary[] }>('GET', qs ? `/designs?${qs}` : '/designs'), 'designs')
+  },
 
   getDesign: async (id: number) =>
     unwrap(await request<{ design: Design }>('GET', `/designs/${id}`), 'design'),

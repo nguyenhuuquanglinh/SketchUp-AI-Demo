@@ -5,6 +5,8 @@ import type { CutList, FurnitureSpec } from '../types'
 interface Props {
   cutList: CutList
   spec: FurnitureSpec
+  /** Thiết kế đã lưu: server giữ nguyên vật liệu và thông số xưởng đã lưu. */
+  designId?: number
 }
 
 /** Số hiển thị: dấu thập phân ",", bỏ ".0" thừa. */
@@ -20,14 +22,14 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   )
 }
 
-export function CutListPanel({ cutList, spec }: Props) {
+export function CutListPanel({ cutList, spec, designId }: Props) {
   const [busy, setBusy] = useState(false)
   const [errors, setErrors] = useState<string[]>([])
 
   async function download(format: 'csv' | 'xlsx') {
     setBusy(true)
     setErrors([])
-    const r = await api.exportCutList(spec, format)
+    const r = await api.exportCutList(spec, format, designId)
     setBusy(false)
     if (!r.ok) {
       setErrors(r.errors)

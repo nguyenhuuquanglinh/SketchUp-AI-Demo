@@ -101,9 +101,35 @@ export interface BuiltItem {
   size_mm: [number, number, number]
 }
 
+export interface WorkshopMaterial {
+  name: string
+  color: string
+  thickness: number
+  sheet_length: number
+  sheet_width: number
+  is_default: boolean
+  note: string | null
+}
+
+/** Xưởng (GET /api/v1/workshops). Đơn vị mm. */
+export interface Workshop {
+  id: number
+  name: string
+  is_active: boolean
+  design_count: number
+  materials: WorkshopMaterial[]
+  back_thickness: number
+  door_gap: number
+  drawer_slide_gap: number
+  drawer_slide_length: number
+  edge_banding: string
+}
+
 export interface DesignSummary {
   id: number
   name: string
+  workshop_id: number | null
+  workshop: { id: number; name: string } | null
   furniture_type: FurnitureType
   is_template: boolean
   spec: FurnitureSpec

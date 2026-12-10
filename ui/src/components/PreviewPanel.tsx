@@ -4,6 +4,7 @@ import { CutListPanel } from './CutListPanel'
 
 interface Props {
   result: PreviewResult | null
+  designId?: number
 }
 
 /**
@@ -47,7 +48,7 @@ function ElevationView({ panels, side }: { panels: PanelInfo[]; side: boolean })
   )
 }
 
-export function PreviewPanel({ result }: Props) {
+export function PreviewPanel({ result, designId }: Props) {
   const [tab, setTab] = useState<'view' | 'cut'>('view')
   if (!result) return null
 
@@ -72,6 +73,13 @@ export function PreviewPanel({ result }: Props) {
   return (
     <section className="card">
       <h2>Xem trước</h2>
+      {result.notes && result.notes.length > 0 && (
+        <ul className="notes">
+          {result.notes.map((n) => (
+            <li key={n}>{n}</li>
+          ))}
+        </ul>
+      )}
       <div className="tabs">
         <button className={tab === 'view' ? 'active' : ''} onClick={() => setTab('view')}>
           Hình chiếu &amp; chi tiết
@@ -82,7 +90,7 @@ export function PreviewPanel({ result }: Props) {
       </div>
       {tab === 'cut' ? (
         result.cut_list && result.spec ? (
-          <CutListPanel cutList={result.cut_list} spec={result.spec} />
+          <CutListPanel cutList={result.cut_list} spec={result.spec} designId={designId} />
         ) : (
           <p className="muted">Chưa có bảng cắt.</p>
         )

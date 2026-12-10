@@ -83,6 +83,12 @@ Chưa có SketchUp vẫn kiểm được lệnh dựng:
 
 Giả lập không thay được SketchUp thật: xem [giới hạn và checklist kiểm tra tay](docs-AI/kiem-tra-tay-sketchup-pro.md).
 
+## Xưởng đang dùng
+
+Thanh trên cùng luôn hiện "Xưởng: <tên>". Chọn xưởng khác ở đó: xem trước, bảng cắt và danh sách thiết kế đổi theo xưởng mới. Thiết kế mới dùng vật liệu và thông số của xưởng đang dùng. Thiết kế đã lưu giữ thông số lúc tạo, đổi xưởng không làm đổi kích thước hay bảng cắt của nó. Tạo hoặc sửa xưởng qua API (`/api/v1/workshops`) cho tới khi có trang quản lý.
+
+Trước khi chạy `make db-migrate` (hoặc khởi động lại api, vì api tự migrate) trên dữ liệu thật, sao lưu bằng `pg_dump`.
+
 ## Bảng cắt ván
 
 Tab **Bảng cắt** trong khung xem trước liệt kê các tấm cần cắt, gộp tấm giống nhau, kèm tổng hợp theo vật liệu. Bảng đọc từ kết quả `/preview` nên tự cập nhật khi đổi thông số và có ngay khi mở thiết kế đã lưu.

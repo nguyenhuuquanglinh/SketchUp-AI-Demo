@@ -7,7 +7,7 @@ import { SavedDesigns } from './components/SavedDesigns'
 import { SpecForm } from './components/SpecForm'
 import { StatusBar } from './components/StatusBar'
 import { useSketchupStatus } from './hooks/useSketchupStatus'
-import type { CatalogEntry, Design, FurnitureSpec, FurnitureType, PreviewResult, Revision } from './types'
+import type { CatalogEntry, Design, FurnitureSpec, FurnitureType, PreviewResult, Revision, Workshop } from './types'
 
 /** JSON với key sắp xếp: so sánh spec không phụ thuộc thứ tự key backend trả về. */
 const stableJson = (value: unknown): string =>
@@ -32,6 +32,37 @@ export default function App() {
   const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null)
   const [busy, setBusy] = useState(false)
   const previewSeq = useRef(0)
+  const [workshops, setWorkshops] = useState<Workshop[]>([])
+  const [workshop, setWorkshop] = useState<Workshop | null>(null)
+  const [workshopError, setWorkshopError] = useState<string | null>(null)
+
+  const loadWorkshops = async () => {
+    const [list, active] = await Promise.all([api.listWorkshops(), api.activeWorkshop()])
+    if (!list.ok) return setWorkshopError(list.errors.join('\n'))
+    if (!active.ok) return setWorkshopError(active.errors.join('\n'))
+    setWorkshopError(null)
+    setWorkshops(list.data)
+    setWorkshop(active.data)
+  }
+
+  useEffect(() => {
+    void loadWorkshops()
+  }, [])
+
+  const switchWorkshop = async (id: number) => {
+    const r = await api.activateWorkshop(id)
+    if (!r.ok) return setWorkshopError(r.errors.join('\n'))
+    // Xem trước và danh sách thiết kế tự chạy lại vì phụ thuộc xưởng đang dùng.
+    await loadWorkshops()
+  }
+
+  // Thiết kế mới chỉ dùng vật liệu của xưởng đang dùng; không có thì lấy vật liệu mặc định.
+  useEffect(() => {
+    if (!workshop || !spec || design) return
+    if (workshop.materials.some((m) => m.name === spec.material.name)) return
+    const fallback = workshop.materials.find((m) => m.is_default) ?? workshop.materials[0]
+    if (fallback) setSpec({ ...spec, material: { ...spec.material, name: fallback.name } })
+  }, [workshop, spec, design])
 
   const loadCatalog = () => {
     setCatalogError(null)
@@ -49,12 +80,12 @@ export default function App() {
     if (!spec) return
     const seq = ++previewSeq.current
     const timer = setTimeout(async () => {
-      const r = await api.preview(spec)
+      const r = await api.preview(spec, design?.id)
       if (seq !== previewSeq.current) return
       setPreview(r.ok ? r.data : { ok: false, errors: r.errors })
     }, 300)
     return () => clearTimeout(timer)
-  }, [spec])
+  }, [spec, design?.id, workshop?.id])
 
   const reloadDesigns = () => setDesignsKey((k) => k + 1)
   const unsaved = design !== null && stableJson(design.spec) !== stableJson(spec)
@@ -127,7 +158,7 @@ export default function App() {
     run(async () => {
       if (!spec) return null
       setNotice({ text: 'Đang dựng…' })
-      const r = await api.build(spec)
+      const r = await api.build(spec, design?.id)
       if (!r.ok) {
         status.refresh()
         return r.errors.join('\n')
@@ -174,7 +205,14 @@ export default function App() {
 
   return (
     <>
-      <StatusBar status={status} onRefresh={status.refresh} />
+      <StatusBar
+        status={status}
+        onRefresh={status.refresh}
+        workshops={workshops}
+        activeWorkshop={workshop}
+        workshopError={workshopError}
+        onSwitchWorkshop={switchWorkshop}
+      />
       <main className="layout">
         <aside>
           <button onClick={newDraft}>+ Thiết kế mới</button>
@@ -182,6 +220,7 @@ export default function App() {
             catalog={catalog}
             current={design}
             reloadKey={designsKey}
+            workshopId={workshop?.id}
             onOpen={openDesign}
             onDeleted={(id) => design?.id === id && setDesign(null)}
             onRestore={restoreRevision}
@@ -199,9 +238,16 @@ export default function App() {
 
           <ChatPanel messages={messages} busy={aiBusy} onSend={askAI} />
 
-          {spec && <SpecForm spec={spec} catalog={catalog} onChange={setSpec} onTypeChange={changeType} />}
+          {spec && (
+            <SpecForm
+              spec={spec} catalog={catalog} onChange={setSpec} onTypeChange={changeType}
+              workshop={workshop}
+              design={design}
+              appliedMaterial={preview?.ok ? preview.spec?.material : undefined}
+            />
+          )}
 
-          <PreviewPanel result={preview} />
+          <PreviewPanel result={preview} designId={design?.id} />
 
           <div className="actions">
             <p className="muted">
