@@ -34,7 +34,7 @@ module AIFurniture
         @db.transaction do
           id = @db[:designs].insert(
             name: name, furniture_type: spec['type'], spec: Sequel.pg_jsonb(spec), is_template: is_template,
-            workshop_id: workshop_id || WorkshopRepository.new(@db).active[:id]
+            workshop_id: workshop_id || WorkshopRepository.new(@db).active![:id]
           )
           add_revision(id, spec, revision)
           find(id)
