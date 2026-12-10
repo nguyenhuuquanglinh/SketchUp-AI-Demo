@@ -1,9 +1,10 @@
 # frozen_string_literal: true
 
-require_relative '../test_helper'
+require_relative '../db_test_helper'
 
 class SketchupRoutesTest < Minitest::Test
   include RouteTestHelpers
+  include DBTestHelpers
 
   Client = AIFurniture::Services::SketchupClient
 
@@ -118,5 +119,20 @@ class SketchupRoutesTest < Minitest::Test
     post_json '/api/v1/sketchup/build', 'spec' => s
     assert_equal 200, last_response.status
     assert_equal previewed, @client.calls.last[1]['spec']
+  end
+
+  def test_build_sends_spec_with_active_workshop_rules
+    post_json '/api/v1/workshops',
+              'name' => 'Xưởng A',
+              'materials' => [{ 'name' => 'MDF lõi xanh', 'color' => '#DDE5D8', 'thickness' => 17,
+                                'sheet_length' => 2440, 'sheet_width' => 1220, 'is_default' => true, 'note' => '' }],
+              'back_thickness' => 6, 'door_gap' => 4, 'drawer_slide_gap' => 13,
+              'drawer_slide_length' => 350, 'edge_banding' => 'exposed'
+    post "/api/v1/workshops/#{JSON.parse(last_response.body)['workshop']['id']}/activate"
+    post_json '/api/v1/sketchup/build', 'spec' => { 'type' => 'wardrobe' }
+    assert_equal 200, last_response.status
+    sent = @client.calls.find { |c| c[0] == 'build_furniture' }[1]['spec']
+    assert_equal 4, sent['production']['door_gap']
+    assert_equal 'MDF lõi xanh', sent['material']['name']
   end
 end

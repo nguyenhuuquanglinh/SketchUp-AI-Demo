@@ -48,11 +48,29 @@ module AIFurniture
       halt status_code, JSON.generate(ok: false, errors: Array(errors))
     end
 
+    # Lỗi kiểm tra xưởng: 422 với {tên trường => thông báo}.
+    def field_errors_json(errors)
+      halt 422, JSON.generate(ok: false, errors: errors)
+    end
+
     # Spec → kết quả lõi; spec sai thì dừng với 422.
     def validated_spec!(spec)
       result = AICabinet::Core::FurnitureFactory.build(spec)
       error_json(422, result.errors) unless result.ok?
       result
+    end
+
+    # Spec của request → kết quả lõi. Có `design_id` thì giữ vật liệu + production đã lưu của thiết kế;
+    # không thì áp xưởng đang dùng (`workshop:` nếu caller đã đọc sẵn, để cùng một xưởng với workshop_id lưu).
+    # Spec sau khi áp mà sai thì 422.
+    def spec_for_request!(spec, design_id = nil, workshop: nil)
+      profiled =
+        if design_id.nil?
+          Services::WorkshopProfile.apply(spec, workshop || workshops.active!(count: false))
+        else
+          Services::WorkshopProfile.keep_snapshot(spec, find_design!(design_id)[:spec])
+        end
+      validated_spec!(profiled)
     end
 
     # Gọi SketchUp, chuyển lỗi cầu nối thành mã HTTP.

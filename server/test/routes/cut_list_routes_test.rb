@@ -66,4 +66,23 @@ class CutListRoutesTest < Minitest::Test
     get '/api/v1/designs/999999/cut-list?format=json'
     assert_equal 404, last_response.status
   end
+
+  def test_post_export_applies_active_workshop_and_get_keeps_saved
+    id = repo.create(name: 'Tủ lưu', spec: valid_spec, revision: { source: 'manual' })[:id]
+    post_json '/api/v1/workshops',
+              'name' => 'Xưởng A',
+              'materials' => [{ 'name' => 'MDF lõi xanh', 'color' => '#DDE5D8', 'thickness' => 17,
+                                'sheet_length' => 2440, 'sheet_width' => 1220, 'is_default' => true, 'note' => '' }],
+              'back_thickness' => 6, 'door_gap' => 4, 'drawer_slide_gap' => 13,
+              'drawer_slide_length' => 350, 'edge_banding' => 'exposed'
+    post "/api/v1/workshops/#{json['workshop']['id']}/activate"
+    post_json '/api/v1/cut-list/export?format=csv', 'spec' => SPEC
+    assert_equal 200, last_response.status
+    post_json '/api/v1/cut-list/export?format=csv', 'spec' => SPEC, 'design_id' => id
+    assert_equal 200, last_response.status
+    post_json '/api/v1/cut-list/export?format=csv', 'spec' => SPEC, 'design_id' => 999_999
+    assert_equal 404, last_response.status
+    get "/api/v1/designs/#{id}/cut-list?format=json"
+    assert_equal 200, last_response.status
+  end
 end

@@ -3,6 +3,7 @@
 require 'json'
 require 'sequel'
 require 'time'
+require_relative 'workshop_repository'
 
 module AIFurniture
   module Repositories
@@ -15,24 +16,26 @@ module AIFurniture
         @db = db
       end
 
-      def list(template: nil)
-        dataset = @db[:designs].order(Sequel.desc(:updated_at), Sequel.desc(:id))
-        dataset = dataset.where(is_template: template) unless template.nil?
+      def list(template: nil, workshop_id: nil)
+        dataset = with_workshop.order(Sequel.desc(Sequel[:designs][:updated_at]), Sequel.desc(Sequel[:designs][:id]))
+        dataset = dataset.where(Sequel[:designs][:is_template] => template) unless template.nil?
+        dataset = dataset.where(Sequel[:designs][:workshop_id] => workshop_id) unless workshop_id.nil?
         dataset.all.map { |row| present(row) }
       end
 
       def find(id)
-        row = @db[:designs][id: id]
+        row = with_workshop.where(Sequel[:designs][:id] => id).first
         return nil unless row
 
         revisions = @db[:design_revisions].where(design_id: id).order(Sequel.desc(:id)).all
         present(row).merge(revisions: revisions.map { |r| present_revision(r) })
       end
 
-      def create(name:, spec:, revision:, is_template: false)
+      def create(name:, spec:, revision:, is_template: false, workshop_id: nil)
         @db.transaction do
           id = @db[:designs].insert(
-            name: name, furniture_type: spec['type'], spec: Sequel.pg_jsonb(spec), is_template: is_template
+            name: name, furniture_type: spec['type'], spec: Sequel.pg_jsonb(spec), is_template: is_template,
+            workshop_id: workshop_id || WorkshopRepository.new(@db).active![:id]
           )
           add_revision(id, spec, revision)
           find(id)
@@ -63,6 +66,12 @@ module AIFurniture
 
       private
 
+      # designs kèm tên xưởng (một truy vấn, không N+1).
+      def with_workshop
+        @db[:designs].join(:workshops, id: :workshop_id)
+                     .select_all(:designs).select_append(Sequel[:workshops][:name].as(:workshop_name))
+      end
+
       def add_revision(design_id, spec, revision)
         fields = revision.select { |k, _| REVISION_FIELDS.include?(k) }
         @db[:design_revisions].insert(fields.merge(design_id: design_id, spec: Sequel.pg_jsonb(spec)))
@@ -71,7 +80,8 @@ module AIFurniture
       def present(row)
         {
           id: row[:id], name: row[:name], furniture_type: row[:furniture_type],
-          is_template: row[:is_template], spec: plain(row[:spec]),
+          is_template: row[:is_template], workshop_id: row[:workshop_id],
+          workshop: { id: row[:workshop_id], name: row[:workshop_name] }, spec: plain(row[:spec]),
           created_at: iso(row[:created_at]), updated_at: iso(row[:updated_at])
         }
       end

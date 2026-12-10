@@ -1,10 +1,16 @@
-import type { BedSpec, CabinetSpec, CatalogEntry, FurnitureSpec, FurnitureType, SectionSpec } from '../types'
+import type { BedSpec, CabinetSpec, CatalogEntry, Design, FurnitureSpec, FurnitureType, SectionSpec, Workshop } from '../types'
 
 interface Props {
   spec: FurnitureSpec
   catalog: CatalogEntry[]
   onChange: (spec: FurnitureSpec) => void
   onTypeChange: (type: FurnitureType) => void
+  /** Xưởng đang dùng: nguồn các vật liệu để chọn cho thiết kế mới. */
+  workshop: Workshop | null
+  /** Thiết kế đã lưu đang mở (vật liệu chỉ đọc); null = thiết kế mới. */
+  design: Design | null
+  /** Vật liệu sau khi server áp thông số xưởng (từ /preview); chưa có thì dùng của spec. */
+  appliedMaterial?: FurnitureSpec['material']
 }
 
 function NumberField(props: { label: string; value: number; step?: number; onChange: (v: number) => void }) {
@@ -23,11 +29,10 @@ function NumberField(props: { label: string; value: number; step?: number; onCha
 
 const NEW_SECTION: SectionSpec = { width_ratio: 1, shelves: 2, doors: 1, drawers: 0, drawer_height: 180 }
 
-export function SpecForm({ spec, catalog, onChange, onTypeChange }: Props) {
+export function SpecForm({ spec, catalog, onChange, onTypeChange, workshop, design, appliedMaterial }: Props) {
   const setCabinet = (patch: Partial<CabinetSpec>) => onChange({ ...spec, cabinet: { ...spec.cabinet!, ...patch } })
   const setBed = (patch: Partial<BedSpec>) => onChange({ ...spec, bed: { ...spec.bed!, ...patch } })
-  const setMaterial = (patch: Partial<FurnitureSpec['material']>) =>
-    onChange({ ...spec, material: { ...spec.material, ...patch } })
+  const material = appliedMaterial ?? spec.material
 
   const setSection = (index: number, patch: Partial<SectionSpec>) => {
     const sections = spec.cabinet!.sections.map((s, i) => (i === index ? { ...s, ...patch } : s))
@@ -55,19 +60,28 @@ export function SpecForm({ spec, catalog, onChange, onTypeChange }: Props) {
       </div>
 
       <h3>Vật liệu</h3>
-      <div className="grid">
+      {design ? (
+        <p className="muted material-readonly">
+          Thông số lúc tạo, thuộc {design.workshop?.name ?? 'xưởng đã xóa'}
+        </p>
+      ) : (
         <label className="field">
-          <span>Tên vật liệu</span>
-          <input value={spec.material.name} onChange={(e) => setMaterial({ name: e.target.value })} />
+          <span>Vật liệu của xưởng</span>
+          <select value={spec.material.name} onChange={(e) => onChange({ ...spec, material: { ...spec.material, name: e.target.value } })}>
+            {(workshop?.materials ?? []).map((m) => (
+              <option key={m.name} value={m.name}>
+                {m.name}
+                {m.note ? ` (${m.note})` : ''}
+              </option>
+            ))}
+          </select>
         </label>
-        <label className="field">
-          <span>Màu</span>
-          <input type="color" value={spec.material.color} onChange={(e) => setMaterial({ color: e.target.value.toUpperCase() })} />
-        </label>
-        <NumberField label="Dày ván (mm)" value={spec.material.thickness} onChange={(v) => setMaterial({ thickness: v })} />
-        <NumberField label="Dày hậu (mm)" value={spec.material.back_thickness} onChange={(v) => setMaterial({ back_thickness: v })} />
-        <NumberField label="Dày cánh (mm)" value={spec.material.door_thickness} onChange={(v) => setMaterial({ door_thickness: v })} />
-      </div>
+      )}
+      <p className="muted material-readonly">
+        {design && `${material.name} · `}
+        <span style={{ color: material.color }}>■</span> {material.color} · dày ván {material.thickness} mm · dày hậu{' '}
+        {material.back_thickness} mm · dày cánh {material.door_thickness} mm · khổ {material.sheet_length} × {material.sheet_width} mm
+      </p>
 
       {spec.cabinet && (
         <>

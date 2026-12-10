@@ -25,16 +25,18 @@ module AIFurniture
           end
           error_json(422, result[:errors]) unless result[:ok]
 
+          workshop = existing ? nil : workshops.active!(count: false) # đọc một lần: spec và workshop_id cùng một xưởng
+          applied = spec_for_request!(result[:spec], design_id, workshop: workshop).spec
           usage = result[:usage] || {}
           revision = { source: 'ai', prompt: prompt, model: usage[:model],
                        input_tokens: usage[:input_tokens], output_tokens: usage[:output_tokens] }
           design =
             if existing
-              designs.update(existing[:id], spec: result[:spec], revision: revision)
+              designs.update(existing[:id], spec: applied, revision: revision)
             else
-              designs.create(name: result[:spec]['name'], spec: result[:spec], revision: revision)
+              designs.create(name: applied['name'], spec: applied, workshop_id: workshop[:id], revision: revision)
             end
-          json(ok: true, spec: result[:spec], usage: usage, design: design)
+          json(ok: true, spec: applied, usage: usage, design: design)
         end
       end
     end

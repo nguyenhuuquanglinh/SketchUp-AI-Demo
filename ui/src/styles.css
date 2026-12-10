@@ -369,3 +369,22 @@ td {
   display: block;
   font-size: 12px;
 }
+
+.workshop-switcher {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.notes {
+  margin: 0 0 8px;
+  padding: 8px 8px 8px 24px;
+  background: #fff8e1;
+  border: 1px solid #f0d98c;
+  border-radius: 4px;
+  font-size: 13px;
+}
+
+.material-readonly {
+  margin: 0 0 8px;
+}

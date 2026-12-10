@@ -12,8 +12,8 @@ module AIFurniture
 
       def self.registered(app)
         app.helpers do
-          def build_cut_list(spec)
-            result = validated_spec!(spec)
+          def build_cut_list(spec, design_id: nil, saved: false)
+            result = saved ? validated_spec!(spec) : spec_for_request!(spec, design_id)
             [result.spec, AICabinet::Core::CutList.call(result.spec, result.panels)]
           end
 
@@ -36,7 +36,7 @@ module AIFurniture
         app.post '/api/v1/cut-list/export' do
           format = params['format']
           error_json(422, FORMAT_ERROR) unless FORMATS.key?(format)
-          spec, cut_list = build_cut_list(require_param('spec', Hash))
+          spec, cut_list = build_cut_list(require_param('spec', Hash), design_id: json_body['design_id'])
           send_cut_list(spec, cut_list, format)
         end
 
@@ -44,7 +44,7 @@ module AIFurniture
           design = find_design!(params['id'])
           format = params['format'] || 'json'
           error_json(422, FORMAT_ERROR) unless format == 'json' || FORMATS.key?(format)
-          spec, cut_list = build_cut_list(design[:spec])
+          spec, cut_list = build_cut_list(design[:spec], saved: true)
           return json(ok: true, cut_list: cut_list) if format == 'json'
 
           send_cut_list(spec, cut_list, format)
