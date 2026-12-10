@@ -13,7 +13,7 @@ module AIFurniture
         end
 
         app.post '/api/v1/sketchup/build' do
-          result = validated_spec!(require_param('spec', Hash))
+          result = spec_for_request!(require_param('spec', Hash), json_body['design_id'])
           json(sketchup('build_furniture', { 'spec' => result.spec }).merge('ok' => true))
         end
 

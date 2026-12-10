@@ -117,4 +117,52 @@ class DesignsRoutesTest < Minitest::Test
     assert_match(/\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?([+-]\d{2}:\d{2}|Z)\z/, json['design']['created_at'])
     assert_match(/T/, json['design']['revisions'].first['created_at'])
   end
+
+  def activate_workshop_a
+    post_json '/api/v1/workshops',
+              'name' => 'Xưởng A',
+              'materials' => [{ 'name' => 'MDF lõi xanh', 'color' => '#DDE5D8', 'thickness' => 17,
+                                'sheet_length' => 2440, 'sheet_width' => 1220, 'is_default' => true, 'note' => '' }],
+              'back_thickness' => 6, 'door_gap' => 4, 'drawer_slide_gap' => 13,
+              'drawer_slide_length' => 350, 'edge_banding' => 'exposed'
+    id = json['workshop']['id']
+    post "/api/v1/workshops/#{id}/activate"
+    id
+  end
+
+  def test_create_applies_active_workshop_and_stores_workshop_id
+    id = activate_workshop_a
+    post_json '/api/v1/designs', 'name' => 'Tủ A', 'spec' => { 'type' => 'wardrobe' }
+    assert_equal 201, last_response.status
+    assert_equal id, json['design']['workshop_id']
+    assert_equal 4, json['design']['spec']['production']['door_gap']
+    assert_equal 'MDF lõi xanh', json['design']['spec']['material']['name']
+  end
+
+  def test_patch_keeps_spec_as_sent_without_applying_workshop
+    design = repo.create(name: 'A', spec: valid_spec, revision: { source: 'manual' })
+    activate_workshop_a
+    patch_json "/api/v1/designs/#{design[:id]}", 'spec' => design[:spec]
+    assert_equal 3, json['design']['spec']['production']['door_gap']
+    assert_equal 'MDF thường', json['design']['spec']['material']['name']
+  end
+
+  def test_ai_design_without_design_id_follows_active_workshop
+    id = activate_workshop_a
+    use_design_service(TestDoubles::FakeDesignService.new(ok: true, spec: valid_spec('bed'), errors: [], usage: {}))
+    post_json '/api/v1/design', 'prompt' => 'giường'
+    assert_equal 200, last_response.status
+    assert_equal 4, json['spec']['production']['door_gap']
+    assert_equal id, json['design']['workshop_id']
+    assert_equal 4, json['design']['spec']['production']['door_gap']
+  end
+
+  def test_ai_design_with_design_id_keeps_saved_snapshot
+    design = repo.create(name: 'A', spec: valid_spec('bed'), revision: { source: 'manual' })
+    activate_workshop_a
+    use_design_service(TestDoubles::FakeDesignService.new(ok: true, spec: valid_spec('bed'), errors: [], usage: {}))
+    post_json '/api/v1/design', 'prompt' => 'x', 'design_id' => design[:id]
+    assert_equal 3, json['spec']['production']['door_gap']
+    assert_equal design[:workshop_id], json['design']['workshop_id']
+  end
 end

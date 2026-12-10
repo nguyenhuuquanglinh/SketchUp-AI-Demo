@@ -34,8 +34,9 @@ module AIFurniture
           name = require_param('name', String).strip
           raise Helpers::BadRequest, 'Thiếu "name"' if name.empty?
 
-          spec = validated_spec!(require_param('spec', Hash)).spec
-          design = designs.create(name: name, spec: spec, is_template: optional_bool('is_template') || false,
+          workshop = workshops.active!
+          spec = spec_for_request!(require_param('spec', Hash)).spec
+          design = designs.create(name: name, spec: spec, workshop_id: workshop[:id], is_template: optional_bool('is_template') || false,
                                   revision: { source: 'manual' })
           json({ ok: true, design: design }, 201)
         end

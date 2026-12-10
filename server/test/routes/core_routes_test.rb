@@ -1,10 +1,11 @@
 # frozen_string_literal: true
 
-require_relative '../test_helper'
+require_relative '../db_test_helper'
 
 # /catalog, /preview, /health
 class CoreRoutesTest < Minitest::Test
   include RouteTestHelpers
+  include DBTestHelpers
 
   Client = AIFurniture::Services::SketchupClient
 
@@ -135,5 +136,66 @@ class CoreRoutesTest < Minitest::Test
     use_sketchup(client)
     get '/api/v1/health'
     assert_equal [['ping', {}, { read_timeout: AIFurniture::Helpers::STATUS_TIMEOUT }]], client.calls
+  end
+
+  def test_unknown_path_is_404_vietnamese
+    get '/api/v1/khong-co'
+    assert_equal 404, last_response.status
+    assert_equal ['Không có đường dẫn này'], json['errors']
+  end
+
+  def activate_workshop_a
+    post_json '/api/v1/workshops',
+              'name' => 'Xưởng A',
+              'materials' => [{ 'name' => 'MDF lõi xanh', 'color' => '#DDE5D8', 'thickness' => 17,
+                                'sheet_length' => 2440, 'sheet_width' => 1220, 'is_default' => true, 'note' => '' }],
+              'back_thickness' => 6, 'door_gap' => 4, 'drawer_slide_gap' => 13,
+              'drawer_slide_length' => 350, 'edge_banding' => 'exposed'
+    id = json['workshop']['id']
+    post "/api/v1/workshops/#{id}/activate"
+    id
+  end
+
+  def wardrobe_1200
+    get '/api/v1/catalog'
+    spec = json['types'].find { |t| t['type'] == 'wardrobe' }['default_spec']
+    spec['cabinet']['width'] = 1200
+    spec
+  end
+
+  def door_widths
+    json['panels'].select { |p| p['role'] == 'door' }.map { |p| p['size_x'] }
+  end
+
+  def test_preview_applies_active_workshop_without_design_id
+    spec = wardrobe_1200
+    activate_workshop_a
+    post_json '/api/v1/preview', 'spec' => spec
+    assert_equal 200, last_response.status
+    assert_equal 4, json['spec']['production']['door_gap']
+    assert_equal 'MDF lõi xanh', json['spec']['material']['name']
+    assert_includes json['notes'], 'Xưởng không có MDF thường, dùng MDF lõi xanh'
+    assert_includes door_widths, 596
+  end
+
+  def test_preview_with_design_id_keeps_saved_snapshot
+    spec = wardrobe_1200
+    activate_workshop_a
+    post_json '/api/v1/designs', 'name' => 'Tủ A', 'spec' => spec
+    design = json['design']
+    assert_equal 4, design['spec']['production']['door_gap']
+    default = AIFurniture::Repositories::WorkshopRepository.new(AIFurniture::DB.connection).list
+                                                            .find { |w| w[:name] == 'Xưởng mặc định' }
+    post "/api/v1/workshops/#{default[:id]}/activate"
+    post_json '/api/v1/preview', 'spec' => spec
+    assert_equal 3, json['spec']['production']['door_gap']
+    post_json '/api/v1/preview', 'spec' => spec, 'design_id' => design['id']
+    assert_equal 4, json['spec']['production']['door_gap']
+    assert_includes door_widths, 596
+  end
+
+  def test_preview_with_unknown_design_id_is_404
+    post_json '/api/v1/preview', 'spec' => { 'type' => 'wardrobe' }, 'design_id' => 999_999
+    assert_equal 404, last_response.status
   end
 end
