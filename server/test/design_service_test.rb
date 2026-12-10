@@ -78,4 +78,48 @@ class DesignServiceTest < Minitest::Test
     result = AIFurniture::Services::DesignService.new(client: client, model: 'claude-opus-5-5').call(prompt: 'tủ áo')
     assert_equal({ model: 'claude-opus-5-5', input_tokens: 200, output_tokens: 40 }, result[:usage])
   end
+  WORKSHOP_A = {
+    id: 2, name: 'Xưởng A',
+    materials: [
+      { name: 'MDF thường', color: '#F2F0EB', thickness: 17, sheet_length: 2440,
+        sheet_width: 1220, is_default: true, note: '' },
+      { name: 'MDF lõi xanh', color: '#DDE5D8', thickness: 17, sheet_length: 2440,
+        sheet_width: 1220, is_default: false, note: 'chống ẩm' }
+    ],
+    back_thickness: 6.0, door_gap: 4.0, drawer_slide_gap: 13.0, drawer_slide_length: 350.0,
+    edge_banding: 'exposed'
+  }.freeze
+
+  def test_workshop_materials_and_settings_go_into_user_message
+    client = FakeClient.new([JSON.generate(VALID)])
+    AIFurniture::Services::DesignService.new(client: client).call(prompt: 'tủ bếp chống ẩm', workshop: WORKSHOP_A)
+    content = client.calls.first[:messages].first[:content]
+    assert_includes content, 'Xưởng đang dùng: Xưởng A'
+    assert_includes content, 'MDF lõi xanh'
+    assert_includes content, 'chống ẩm'
+    assert_includes content, '(mặc định)'
+    assert_match(/khe cánh 4/i, content)
+    assert_includes content, 'tủ bếp chống ẩm'
+  end
+
+  def test_system_prompt_is_identical_across_workshops_and_has_no_fixed_material
+    client = FakeClient.new([JSON.generate(VALID), JSON.generate(VALID)])
+    service = AIFurniture::Services::DesignService.new(client: client)
+    other = WORKSHOP_A.merge(name: 'Xưởng B', door_gap: 2.0, materials: [WORKSHOP_A[:materials].first])
+    service.call(prompt: 'tủ áo', workshop: WORKSHOP_A)
+    service.call(prompt: 'tủ áo', workshop: other)
+    assert_equal client.calls[0][:system_], client.calls[1][:system_]
+    system_text = client.calls[0][:system_].first[:text]
+    refute_includes system_text, 'MDF chống ẩm'
+    refute_includes system_text, 'thickness 18'
+    refute_includes system_text, "#C8A165"
+    assert_includes system_text, 'Xưởng không có'
+    assert_includes system_text, 'chống ẩm'
+  end
+
+  def test_without_workshop_user_message_is_unchanged
+    client = FakeClient.new([JSON.generate(VALID)])
+    AIFurniture::Services::DesignService.new(client: client).call(prompt: 'tủ áo')
+    assert_equal 'tủ áo', client.calls.first[:messages].first[:content]
+  end
 end

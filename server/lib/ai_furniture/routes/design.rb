@@ -18,15 +18,17 @@ module AIFurniture
           body_spec = nil unless body_spec.is_a?(Hash) && AICabinet::Core::FurnitureFactory.build(body_spec).ok?
           current = body_spec || existing&.dig(:spec)
 
+          # Xưởng cho AI: thiết kế đã lưu → xưởng của thiết kế (vật liệu giữ theo xưởng đó);
+          # thiết kế mới → xưởng đang dùng. Đọc một lần: spec và workshop_id cùng một xưởng.
+          workshop = existing ? workshops.find(existing[:workshop_id]) : workshops.active!(count: false)
           begin
-            result = settings.design_service.call(prompt: prompt, current_spec: current)
+            result = settings.design_service.call(prompt: prompt, current_spec: current, workshop: workshop)
           rescue Services::DesignService::Error => e
             error_json(502, e.message)
           end
           error_json(422, result[:errors]) unless result[:ok]
 
-          workshop = existing ? nil : workshops.active!(count: false) # đọc một lần: spec và workshop_id cùng một xưởng
-          applied = spec_for_request!(result[:spec], design_id, workshop: workshop).spec
+          applied = spec_for_request!(result[:spec], design_id, workshop: existing ? nil : workshop).spec
           usage = result[:usage] || {}
           revision = { source: 'ai', prompt: prompt, model: usage[:model],
                        input_tokens: usage[:input_tokens], output_tokens: usage[:output_tokens] }

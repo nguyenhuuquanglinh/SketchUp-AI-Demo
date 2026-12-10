@@ -25,9 +25,17 @@ module AIFurniture
         Tủ áo rộng trên 1000 mm nên chia 2-3 khoang. Khoang treo quần áo có ít đợt (0-1).
       - drawers: số hộc kéo xếp từ dưới lên; drawer_height thường 150-250. Khi drawers = 0
         vẫn đặt drawer_height = 180.
-      - Vật liệu mặc định nếu người dùng không nói: MDF chống ẩm, màu trắng kem '#F2F0EB',
-        thickness 18, back_thickness 6, door_thickness 18.
-        Gỗ sồi '#C8A165', óc chó '#6B4A33', xám '#8A8D91', đen '#2B2B2B'.
+      - Vật liệu: tin nhắn thường mở đầu bằng thông số của xưởng đang dùng, gồm danh sách vật liệu.
+        * material.name phải đúng tên một vật liệu trong danh sách đó. color, thickness,
+          door_thickness, sheet_length, sheet_width lấy theo vật liệu đã chọn; back_thickness
+          lấy theo dày hậu của xưởng.
+        * Người dùng không nói vật liệu: dùng vật liệu ghi "(mặc định)".
+        * Tủ bếp, đồ đặt nơi ẩm, hoặc người dùng nói "chống ẩm": chọn vật liệu có ghi chú
+          công dụng "chống ẩm" nếu xưởng có.
+        * Người dùng muốn vật liệu không có trong danh sách (vd "gỗ sồi"): dùng vật liệu mặc định
+          và thêm vào notes đúng một câu "Xưởng không có <vật liệu được hỏi>, dùng <vật liệu mặc định>".
+        * Không có danh sách xưởng trong tin nhắn: dùng "MDF thường", màu '#F2F0EB',
+          thickness 17, back_thickness 6, door_thickness 17.
       - name: tên ngắn bằng tiếng Việt mô tả món đồ, ví dụ "Tủ áo 3 cánh 1m5".
 
       Nếu tin nhắn có kèm spec hiện tại, hãy chỉnh sửa spec đó theo yêu cầu mới thay vì
