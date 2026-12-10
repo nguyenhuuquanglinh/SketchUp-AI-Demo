@@ -125,6 +125,9 @@ export interface Workshop {
   edge_banding: string
 }
 
+/** Dữ liệu gửi khi tạo / sửa xưởng. */
+export type WorkshopInput = Omit<Workshop, 'id' | 'is_active' | 'design_count'>
+
 export interface DesignSummary {
   id: number
   name: string

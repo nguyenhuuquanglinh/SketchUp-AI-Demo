@@ -6,6 +6,7 @@ import { PreviewPanel } from './components/PreviewPanel'
 import { SavedDesigns } from './components/SavedDesigns'
 import { SpecForm } from './components/SpecForm'
 import { StatusBar } from './components/StatusBar'
+import { WorkshopManager } from './components/WorkshopManager'
 import { useSketchupStatus } from './hooks/useSketchupStatus'
 import type { CatalogEntry, Design, FurnitureSpec, FurnitureType, PreviewResult, Revision, Workshop } from './types'
 
@@ -35,6 +36,7 @@ export default function App() {
   const [workshops, setWorkshops] = useState<Workshop[]>([])
   const [workshop, setWorkshop] = useState<Workshop | null>(null)
   const [workshopError, setWorkshopError] = useState<string | null>(null)
+  const [managingWorkshops, setManagingWorkshops] = useState(false)
 
   const loadWorkshops = async () => {
     const [list, active] = await Promise.all([api.listWorkshops(), api.activeWorkshop()])
@@ -54,6 +56,11 @@ export default function App() {
     if (!r.ok) return setWorkshopError(r.errors.join('\n'))
     // Xem trước và danh sách thiết kế tự chạy lại vì phụ thuộc xưởng đang dùng.
     await loadWorkshops()
+  }
+
+  const workshopsChanged = async () => {
+    await loadWorkshops()
+    reloadDesigns() // xoá xưởng có thể chuyển thiết kế sang xưởng khác
   }
 
   // Thiết kế mới chỉ dùng vật liệu của xưởng đang dùng; không có thì lấy vật liệu mặc định.
@@ -85,7 +92,7 @@ export default function App() {
       setPreview(r.ok ? r.data : { ok: false, errors: r.errors })
     }, 300)
     return () => clearTimeout(timer)
-  }, [spec, design?.id, workshop?.id])
+  }, [spec, design?.id, workshop])
 
   const reloadDesigns = () => setDesignsKey((k) => k + 1)
   const unsaved = design !== null && stableJson(design.spec) !== stableJson(spec)
@@ -212,6 +219,7 @@ export default function App() {
         activeWorkshop={workshop}
         workshopError={workshopError}
         onSwitchWorkshop={switchWorkshop}
+        onManageWorkshops={() => setManagingWorkshops(true)}
       />
       <main className="layout">
         <aside>
@@ -228,6 +236,17 @@ export default function App() {
           <BuiltFurniture connected={connected} catalog={catalog} reloadKey={builtKey} />
         </aside>
 
+        {managingWorkshops ? (
+          <div className="center">
+            <WorkshopManager
+              workshops={workshops}
+              active={workshop}
+              onSwitch={switchWorkshop}
+              onChanged={workshopsChanged}
+              onClose={() => setManagingWorkshops(false)}
+            />
+          </div>
+        ) : (
         <div className="center">
           {catalogError && (
             <section className="card errors">
@@ -268,6 +287,7 @@ export default function App() {
             {notice && <p className={notice.error ? 'error-text' : 'muted'}>{notice.text}</p>}
           </div>
         </div>
+        )}
       </main>
     </>
   )
