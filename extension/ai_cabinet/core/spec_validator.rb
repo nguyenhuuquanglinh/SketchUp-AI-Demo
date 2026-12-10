@@ -16,6 +16,11 @@ module AICabinet
         'material.thickness' => [6, 50],
         'material.back_thickness' => [2, 25],
         'material.door_thickness' => [6, 50],
+        'material.sheet_length' => [300, 5000],
+        'material.sheet_width' => [300, 2500],
+        'production.door_gap' => [0, 10],
+        'production.drawer_slide_gap' => [0, 30],
+        'production.drawer_slide_length' => [250, 650],
         'cabinet.width' => [150, 6000],
         'cabinet.height' => [150, 3000],
         'cabinet.depth' => [150, 1200],
@@ -27,6 +32,9 @@ module AICabinet
         'bed.footboard_height' => [150, 1500],
         'bed.slat_count' => [0, 40]
       }.freeze
+
+      EDGE_BANDING_MODES = %w[exposed].freeze
+      SLIDE_LENGTH_STEP = 50
 
       def self.validate(spec)
         new(spec).validate
@@ -50,6 +58,8 @@ module AICabinet
 
         @errors << 'name không được rỗng' if @spec['name'].to_s.strip.empty?
         validate_material(@spec['material'])
+        validate_production(@spec['production'])
+        validate_notes(@spec['notes'])
 
         if CABINET_TYPES.include?(type)
           validate_cabinet(@spec['cabinet'])
@@ -65,7 +75,31 @@ module AICabinet
         return @errors << 'material là bắt buộc' unless mat.is_a?(Hash)
 
         @errors << "material.color '#{mat['color']}' phải dạng #RRGGBB" unless HEX_COLOR.match?(mat['color'].to_s)
-        %w[thickness back_thickness door_thickness].each { |k| check_range('material', k, mat[k]) }
+        %w[thickness back_thickness door_thickness sheet_length sheet_width].each { |k| check_range('material', k, mat[k]) }
+        if mat['sheet_length'].is_a?(Numeric) && mat['sheet_width'].is_a?(Numeric) &&
+           mat['sheet_width'] > mat['sheet_length']
+          @errors << 'material.sheet_width không được lớn hơn material.sheet_length'
+        end
+      end
+
+      def validate_production(prod)
+        return @errors << 'production là bắt buộc' if prod.nil?
+        return @errors << 'production phải là object' unless prod.is_a?(Hash)
+
+        %w[door_gap drawer_slide_gap drawer_slide_length].each { |k| check_range('production', k, prod[k]) }
+        len = prod['drawer_slide_length']
+        if len.is_a?(Numeric) && (len % SLIDE_LENGTH_STEP) != 0
+          @errors << "production.drawer_slide_length = #{len} phải là bội của #{SLIDE_LENGTH_STEP} mm"
+        end
+        unless EDGE_BANDING_MODES.include?(prod['edge_banding'])
+          @errors << "production.edge_banding '#{prod['edge_banding']}' không hỗ trợ (cho phép: #{EDGE_BANDING_MODES.join(', ')})"
+        end
+      end
+
+      def validate_notes(notes)
+        return if notes.is_a?(Array) && notes.all? { |n| n.is_a?(String) }
+
+        @errors << 'notes phải là mảng chuỗi'
       end
 
       def validate_cabinet(cab)

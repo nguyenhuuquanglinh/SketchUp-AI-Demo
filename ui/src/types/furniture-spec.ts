@@ -38,7 +38,40 @@ export interface FurnitureSpec {
      * Độ dày cánh / mặt hộc kéo (mm), thường 17-18
      */
     door_thickness: number;
+    /**
+     * Chiều dài khổ ván (mm), thường 2440
+     */
+    sheet_length: number;
+    /**
+     * Chiều rộng khổ ván (mm), thường 1220, không lớn hơn chiều dài
+     */
+    sheet_width: number;
   };
+  /**
+   * Thông số sản xuất của xưởng: khe hở cánh, ray hộc kéo, dán cạnh.
+   */
+  production: {
+    /**
+     * Khe hở quanh cánh tủ (mm), thường 3
+     */
+    door_gap: number;
+    /**
+     * Khe hở mỗi bên cho ray hộc kéo (mm), thường 13
+     */
+    drawer_slide_gap: number;
+    /**
+     * Chiều dài ray hộc kéo (mm), bội của 50, thường 350
+     */
+    drawer_slide_length: number;
+    /**
+     * Kiểu dán cạnh: exposed = chỉ dán các cạnh lộ ra ngoài
+     */
+    edge_banding: "exposed";
+  };
+  /**
+   * Ghi chú cho xưởng, mỗi dòng một chuỗi. Mảng rỗng nếu không có.
+   */
+  notes: string[];
   /**
    * Bắt buộc với wardrobe, kitchen_base, kitchen_wall, bookshelf. null với bed.
    */

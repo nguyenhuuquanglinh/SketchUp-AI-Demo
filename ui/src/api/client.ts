@@ -24,7 +24,11 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
       body: body === undefined ? undefined : JSON.stringify(body),
     })
   } catch {
-    return { ok: false, status: 0, errors: ['Không kết nối được backend. Docker đã chạy chưa (make up)?'] }
+    return {
+      ok: false,
+      status: 0,
+      errors: ['Không kết nối được backend. Docker đã chạy chưa (make up)?'],
+    }
   }
 
   if (res.status === 204) return { ok: true, data: undefined as T }
@@ -42,7 +46,64 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   return {
     ok: false,
     status: res.status,
-    errors: Array.isArray(errors) && errors.length > 0 ? errors.map(String) : [`Backend trả về lỗi ${res.status}`],
+    errors:
+      Array.isArray(errors) && errors.length > 0 ? errors.map(String) : [`Backend trả về lỗi ${res.status}`],
+  }
+}
+
+/** Tên file từ header Content-Disposition (filename*=UTF-8''...), không có thì dùng tên mặc định. */
+function filenameFrom(res: Response, fallback: string): string {
+  const header = res.headers.get('Content-Disposition') ?? ''
+  const encoded = /filename\*=UTF-8''([^;]+)/i.exec(header)?.[1]
+  if (encoded) {
+    try {
+      return decodeURIComponent(encoded)
+    } catch {
+      // bỏ qua, dùng tên mặc định
+    }
+  }
+  return fallback
+}
+
+async function downloadCutList(
+  spec: FurnitureSpec,
+  format: 'csv' | 'xlsx',
+): Promise<ApiResult<{ blob: Blob; filename: string }>> {
+  let res: Response
+  try {
+    res = await fetch(`${BASE}/cut-list/export?format=${format}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ spec }),
+    })
+  } catch {
+    return {
+      ok: false,
+      status: 0,
+      errors: ['Không kết nối được backend. Docker đã chạy chưa (make up)?'],
+    }
+  }
+  if (res.ok) {
+    return {
+      ok: true,
+      data: {
+        blob: await res.blob(),
+        filename: filenameFrom(res, `bang-cat.${format}`),
+      },
+    }
+  }
+  let payload: unknown = null
+  try {
+    payload = await res.json()
+  } catch {
+    // body không phải JSON
+  }
+  const errors = (payload as { errors?: unknown } | null)?.errors
+  return {
+    ok: false,
+    status: res.status,
+    errors:
+      Array.isArray(errors) && errors.length > 0 ? errors.map(String) : [`Backend trả về lỗi ${res.status}`],
   }
 }
 
@@ -61,6 +122,8 @@ export const api = {
   catalog: async () => unwrap(await request<{ types: CatalogEntry[] }>('GET', '/catalog'), 'types'),
 
   preview: (spec: FurnitureSpec) => request<PreviewResult>('POST', '/preview', { spec }),
+
+  exportCutList: downloadCutList,
 
   design: (prompt: string, currentSpec: FurnitureSpec | null, designId?: number) =>
     request<DesignResult>('POST', '/design', {
@@ -87,11 +150,16 @@ export const api = {
       'designs',
     ),
 
-  getDesign: async (id: number) => unwrap(await request<{ design: Design }>('GET', `/designs/${id}`), 'design'),
+  getDesign: async (id: number) =>
+    unwrap(await request<{ design: Design }>('GET', `/designs/${id}`), 'design'),
 
   createDesign: async (name: string, spec: FurnitureSpec, isTemplate = false) =>
     unwrap(
-      await request<{ design: Design }>('POST', '/designs', { name, spec, is_template: isTemplate }),
+      await request<{ design: Design }>('POST', '/designs', {
+        name,
+        spec,
+        is_template: isTemplate,
+      }),
       'design',
     ),
 

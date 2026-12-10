@@ -8,6 +8,9 @@ class FurnitureFactoryTest < Minitest::Test
 
   EPS = 0.01
 
+  # Ván 18 mm cũ: các test hình học dưới đây tính số theo độ dày này.
+  MATERIAL_18 = { 'thickness' => 18, 'door_thickness' => 18 }.freeze
+
   def by_name(result, name)
     result.panels.find { |p| p.name == name } || flunk("không có tấm '#{name}'")
   end
@@ -52,7 +55,7 @@ class FurnitureFactoryTest < Minitest::Test
   end
 
   def test_wardrobe_top_and_bottom_sit_between_sides
-    result = FurnitureFactory.build('type' => 'wardrobe', 'cabinet' => { 'width' => 1000 })
+    result = FurnitureFactory.build('type' => 'wardrobe', 'material' => MATERIAL_18, 'cabinet' => { 'width' => 1000 })
     top = by_name(result, 'Nóc')
     assert_in_delta 18, top.x, EPS
     assert_in_delta 1000 - 36, top.size_x, EPS
@@ -84,12 +87,26 @@ class FurnitureFactoryTest < Minitest::Test
   end
 
   def test_shelves_are_evenly_spaced
-    result = FurnitureFactory.build('type' => 'bookshelf',
+    result = FurnitureFactory.build('type' => 'bookshelf', 'material' => MATERIAL_18,
                                     'cabinet' => { 'height' => 1000, 'plinth_height' => 0,
                                                    'sections' => [{ 'shelves' => 3 }] })
     shelves = result.panels.select { |p| p.role == :shelf }.sort_by(&:z)
     gaps = [shelves[0].z - 18] + shelves.each_cons(2).map { |a, b| b.z - a.max_z } + [1000 - 18 - shelves[-1].max_z]
     gaps.each { |g| assert_in_delta gaps.first, g, EPS }
+  end
+
+  def test_door_gap_comes_from_production_settings
+    spec = { 'type' => 'wardrobe',
+             'material' => { 'thickness' => 17, 'door_thickness' => 17 },
+             'cabinet' => { 'width' => 1200,
+                            'sections' => [{ 'width_ratio' => 1, 'shelves' => 0, 'doors' => 2 }] },
+             'production' => { 'door_gap' => 4 } }
+    result = FurnitureFactory.build(spec)
+    assert result.ok?, result.errors.inspect
+    doors = result.panels.select { |p| p.role == :door }.sort_by(&:x)
+    assert_equal 2, doors.size
+    doors.each { |d| assert_in_delta 596, d.size_x, EPS }
+    assert_in_delta 4, doors[1].x - doors[0].max_x, EPS
   end
 
   # ---------- Tủ bếp ----------
@@ -112,7 +129,8 @@ class FurnitureFactoryTest < Minitest::Test
   # ---------- Giường ----------
 
   def test_bed_size_follows_mattress
-    result = FurnitureFactory.build('type' => 'bed', 'bed' => { 'mattress_width' => 1600, 'mattress_length' => 2000 })
+    result = FurnitureFactory.build('type' => 'bed', 'material' => MATERIAL_18,
+                                    'bed' => { 'mattress_width' => 1600, 'mattress_length' => 2000 })
     assert result.ok?, result.errors.inspect
     bounds = result.bounds
     assert_in_delta 1600 + 20 + 36, bounds[:max][0], EPS

@@ -354,3 +354,18 @@ td {
   flex-direction: column;
   gap: 6px;
 }
+
+.cut-list .num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.cut-list tr.oversize td {
+  background: #fdecea;
+  color: #b3261e;
+}
+
+.cut-list .row-warning {
+  display: block;
+  font-size: 12px;
+}

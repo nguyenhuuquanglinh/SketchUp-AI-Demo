@@ -95,7 +95,7 @@ class BuildLogWriterTest < Minitest::Test
   end
 
   def test_txt_lists_panels_in_mm
-    send_command('build_furniture', 'spec' => { 'type' => 'wardrobe' })
+    send_command('build_furniture', 'spec' => { 'type' => 'wardrobe', 'material' => { 'thickness' => 18, 'door_thickness' => 18 } })
     lines = File.read(files('txt').first).lines
     assert(lines.any? { |l| l.include?('Hông trái') && l.include?('18') }, lines.join)
   end

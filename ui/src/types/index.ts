@@ -30,6 +30,53 @@ export interface PreviewResult {
   spec?: FurnitureSpec
   panels?: PanelInfo[]
   bounds_mm?: Bounds | null
+  cut_list?: CutList
+  notes?: string[]
+}
+
+/** Một dòng bảng cắt (đã gộp tấm giống nhau). Đơn vị mm. */
+export interface CutListRow {
+  name: string
+  role: string
+  material: string
+  thickness: number
+  length: number
+  width: number
+  quantity: number
+  edges: '4 cạnh' | '1 dài' | '1 ngắn' | ''
+  edge_length_mm: number
+  oversize: boolean
+  warning: string | null
+}
+
+export interface CutListSummary {
+  material: string
+  thickness: number
+  area_m2: number
+  edge_banding_m: number
+}
+
+export interface CountertopItem {
+  name: string
+  length: number
+  depth: number
+  thickness: number
+  quantity: number
+}
+
+export interface SolidWoodItem {
+  name: string
+  length: number
+  section: string
+  quantity: number
+}
+
+export interface CutList {
+  rows: CutListRow[]
+  summary: CutListSummary[]
+  countertop: CountertopItem[]
+  solid_wood: SolidWoodItem[]
+  warnings: string[]
 }
 
 export interface BuildResult {

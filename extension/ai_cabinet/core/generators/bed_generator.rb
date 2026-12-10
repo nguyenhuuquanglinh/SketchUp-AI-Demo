@@ -39,10 +39,10 @@ module AICabinet
           rail_z = @fh - RAIL_HEIGHT
           ledger_top = @fh - LEDGER_DROP
 
-          add('Đầu giường', :headboard, 0, @l - @t, 0, @w, @t, @bed['headboard_height'].to_f)
-          add('Cuối giường', :footboard, 0, 0, 0, @w, @t, @bed['footboard_height'].to_f)
-          add('Thành trái', :side_rail, 0, @t, rail_z, @t, inner_len, RAIL_HEIGHT)
-          add('Thành phải', :side_rail, @w - @t, @t, rail_z, @t, inner_len, RAIL_HEIGHT)
+          add('Đầu giường', :headboard, 0, @l - @t, 0, @w, @t, @bed['headboard_height'].to_f, edges: :front)
+          add('Cuối giường', :footboard, 0, 0, 0, @w, @t, @bed['footboard_height'].to_f, edges: :front)
+          add('Thành trái', :side_rail, 0, @t, rail_z, @t, inner_len, RAIL_HEIGHT, edges: :front)
+          add('Thành phải', :side_rail, @w - @t, @t, rail_z, @t, inner_len, RAIL_HEIGHT, edges: :front)
           add('Thanh đỡ trái', :ledger, @t, @t, ledger_top - LEDGER, LEDGER, inner_len, LEDGER, 'solid_wood')
           add('Thanh đỡ phải', :ledger, @w - @t - LEDGER, @t, ledger_top - LEDGER, LEDGER, inner_len, LEDGER, 'solid_wood')
 
@@ -51,17 +51,17 @@ module AICabinet
 
           if @bed['show_mattress']
             add('Nệm', :mattress, @t + CLEARANCE, @t + CLEARANCE, ledger_top + SLAT_THICKNESS,
-                @mw, @ml, MATTRESS_HEIGHT, 'mattress')
+                @mw, @ml, MATTRESS_HEIGHT, 'mattress', cut: false)
           end
           @panels
         end
 
         private
 
-        def add(name, role, x, y, z, sx, sy, sz, material = 'carcass')
+        def add(name, role, x, y, z, sx, sy, sz, material = 'carcass', edges: nil, cut: nil)
           return if sx <= 0 || sy <= 0 || sz <= 0
 
-          @panels << Panel.new(name, role, x, y, z, sx, sy, sz, material)
+          @panels << Panel.new(name, role, x, y, z, sx, sy, sz, material, edges, cut)
         end
 
         def build_slats(inner_len, ledger_top)
