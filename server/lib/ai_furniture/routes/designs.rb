@@ -27,15 +27,18 @@ module AIFurniture
 
         app.get '/api/v1/designs' do
           template = { 'true' => true, 'false' => false }[params['template']]
-          json(ok: true, designs: designs.list(template: template))
+          workshop_id = params['workshop_id']
+          raise Helpers::BadRequest, '"workshop_id" phải là số' unless workshop_id.nil? || workshop_id.match?(/\A\d+\z/)
+
+          json(ok: true, designs: designs.list(template: template, workshop_id: workshop_id&.to_i))
         end
 
         app.post '/api/v1/designs' do
           name = require_param('name', String).strip
           raise Helpers::BadRequest, 'Thiếu "name"' if name.empty?
 
-          workshop = workshops.active!
-          spec = spec_for_request!(require_param('spec', Hash)).spec
+          workshop = workshops.active! # đọc một lần: spec và workshop_id phải cùng một xưởng
+          spec = spec_for_request!(require_param('spec', Hash), workshop: workshop).spec
           design = designs.create(name: name, spec: spec, workshop_id: workshop[:id], is_template: optional_bool('is_template') || false,
                                   revision: { source: 'manual' })
           json({ ok: true, design: design }, 201)

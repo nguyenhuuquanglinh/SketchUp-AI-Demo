@@ -61,11 +61,12 @@ module AIFurniture
     end
 
     # Spec của request → kết quả lõi. Có `design_id` thì giữ vật liệu + production đã lưu của thiết kế;
-    # không thì áp xưởng đang dùng. Spec sau khi áp mà sai thì 422.
-    def spec_for_request!(spec, design_id = nil)
+    # không thì áp xưởng đang dùng (`workshop:` nếu caller đã đọc sẵn, để cùng một xưởng với workshop_id lưu).
+    # Spec sau khi áp mà sai thì 422.
+    def spec_for_request!(spec, design_id = nil, workshop: nil)
       profiled =
         if design_id.nil?
-          Services::WorkshopProfile.apply(spec, workshops.active!)
+          Services::WorkshopProfile.apply(spec, workshop || workshops.active!)
         else
           Services::WorkshopProfile.keep_snapshot(spec, find_design!(design_id)[:spec])
         end

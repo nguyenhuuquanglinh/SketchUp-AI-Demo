@@ -40,6 +40,44 @@ class DesignsRoutesTest < Minitest::Test
     assert_equal 404, last_response.status
   end
 
+  def test_get_design_has_workshop_name_and_list_filters_by_workshop
+    workshops = AIFurniture::Repositories::WorkshopRepository.new(AIFurniture::DB.connection)
+    base = workshops.active!
+    other = workshops.create(JSON.parse(JSON.generate(base)).slice(*AIFurniture::Repositories::WorkshopRepository::FIELDS, 'materials')
+                                 .merge('name' => 'Xưởng B'))
+    a = repo.create(name: 'A', spec: valid_spec, revision: { source: 'manual' })
+    b = repo.create(name: 'B', spec: valid_spec, revision: { source: 'manual' }, workshop_id: other[:id])
+
+    get "/api/v1/designs/#{b[:id]}"
+    assert_equal 'Xưởng B', json['design']['workshop']['name']
+    assert_equal other[:id], json['design']['workshop_id']
+
+    get "/api/v1/designs?workshop_id=#{other[:id]}"
+    assert_equal [b[:id]], json['designs'].map { |d| d['id'] }
+    get "/api/v1/designs?workshop_id=#{base[:id]}"
+    assert_equal [a[:id]], json['designs'].map { |d| d['id'] }
+    get '/api/v1/designs?workshop_id=abc'
+    assert_equal 400, last_response.status
+  end
+
+  def test_patching_workshop_does_not_change_saved_design_spec
+    post_json '/api/v1/designs', 'name' => 'Tủ', 'spec' => { 'type' => 'wardrobe' }
+    id = json['design']['id']
+    before = json['design']['spec']
+    workshop_id = json['design']['workshop_id']
+    patch_json "/api/v1/workshops/#{workshop_id}", 'door_gap' => 7
+    assert_equal 200, last_response.status
+    get "/api/v1/designs/#{id}"
+    assert_equal before, json['design']['spec']
+    assert_equal 3, json['design']['spec']['production']['door_gap']
+  end
+
+  def test_patch_design_does_not_change_workshop
+    design = repo.create(name: 'A', spec: valid_spec, revision: { source: 'manual' })
+    patch_json "/api/v1/designs/#{design[:id]}", 'name' => 'B', 'workshop_id' => 999
+    assert_equal design[:workshop_id], json['design']['workshop_id']
+  end
+
   def test_patch_invalid_spec_is_422
     design = repo.create(name: 'A', spec: valid_spec, revision: { source: 'manual' })
     patch_json "/api/v1/designs/#{design[:id]}", 'spec' => { 'type' => 'sofa' }

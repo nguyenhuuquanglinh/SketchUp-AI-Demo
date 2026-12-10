@@ -24,6 +24,29 @@ class DesignRepositoryTest < Minitest::Test
     assert_equal workshop[:id], create[:workshop_id]
   end
 
+  def test_every_path_carries_workshop_name
+    other = AIFurniture::Repositories::WorkshopRepository.new(AIFurniture::DB.connection).active
+    design = create
+    expected = { id: other[:id], name: other[:name] }
+    assert_equal expected, design[:workshop]
+    assert_equal expected, repo.find(design[:id])[:workshop]
+    assert_equal expected, repo.list.first[:workshop]
+    assert_equal expected, repo.update(design[:id], name: 'Mới')[:workshop]
+  end
+
+  def test_list_filters_by_workshop_id
+    workshops = AIFurniture::Repositories::WorkshopRepository.new(AIFurniture::DB.connection)
+    default = workshops.active![:id]
+    base = workshops.active!
+    other = workshops.create(JSON.parse(JSON.generate(base)).slice(*AIFurniture::Repositories::WorkshopRepository::FIELDS, 'materials')
+                                 .merge('name' => 'Xưởng B'))
+    a = create('A')
+    b = repo.create(name: 'B', spec: valid_spec, revision: { source: 'manual' }, workshop_id: other[:id])
+    assert_equal [b[:id]], repo.list(workshop_id: other[:id]).map { |d| d[:id] }
+    assert_equal [a[:id]], repo.list(workshop_id: default).map { |d| d[:id] }
+    assert_equal 2, repo.list.size
+  end
+
   def test_update_with_same_spec_adds_no_revision
     design = create
     repo.update(design[:id], name: 'Tên mới', spec: valid_spec, revision: { source: 'manual' })
