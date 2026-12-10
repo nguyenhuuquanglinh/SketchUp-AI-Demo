@@ -3,6 +3,7 @@
 require 'json'
 require 'sequel'
 require 'time'
+require_relative 'workshop_repository'
 
 module AIFurniture
   module Repositories
@@ -29,10 +30,11 @@ module AIFurniture
         present(row).merge(revisions: revisions.map { |r| present_revision(r) })
       end
 
-      def create(name:, spec:, revision:, is_template: false)
+      def create(name:, spec:, revision:, is_template: false, workshop_id: nil)
         @db.transaction do
           id = @db[:designs].insert(
-            name: name, furniture_type: spec['type'], spec: Sequel.pg_jsonb(spec), is_template: is_template
+            name: name, furniture_type: spec['type'], spec: Sequel.pg_jsonb(spec), is_template: is_template,
+            workshop_id: workshop_id || WorkshopRepository.new(@db).active[:id]
           )
           add_revision(id, spec, revision)
           find(id)
@@ -71,7 +73,7 @@ module AIFurniture
       def present(row)
         {
           id: row[:id], name: row[:name], furniture_type: row[:furniture_type],
-          is_template: row[:is_template], spec: plain(row[:spec]),
+          is_template: row[:is_template], workshop_id: row[:workshop_id], spec: plain(row[:spec]),
           created_at: iso(row[:created_at]), updated_at: iso(row[:updated_at])
         }
       end

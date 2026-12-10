@@ -19,6 +19,11 @@ class DesignRepositoryTest < Minitest::Test
     assert_equal 'manual', found[:revisions].first[:source]
   end
 
+  def test_create_defaults_to_active_workshop
+    workshop = AIFurniture::Repositories::WorkshopRepository.new(AIFurniture::DB.connection).active
+    assert_equal workshop[:id], create[:workshop_id]
+  end
+
   def test_update_with_same_spec_adds_no_revision
     design = create
     repo.update(design[:id], name: 'Tên mới', spec: valid_spec, revision: { source: 'manual' })
