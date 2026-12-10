@@ -10,10 +10,13 @@ require_relative 'lib/ai_furniture/services/design_service'
 require_relative 'lib/ai_furniture/services/cut_list_export'
 require_relative 'lib/ai_furniture/db'
 require_relative 'lib/ai_furniture/repositories/design_repository'
+require_relative 'lib/ai_furniture/repositories/workshop_repository'
+require_relative 'lib/ai_furniture/validators/workshop_validator'
 require_relative 'lib/ai_furniture/routes/core'
 require_relative 'lib/ai_furniture/routes/design'
 require_relative 'lib/ai_furniture/routes/sketchup'
 require_relative 'lib/ai_furniture/routes/designs'
+require_relative 'lib/ai_furniture/routes/workshops'
 require_relative 'lib/ai_furniture/routes/cut_list'
 
 module AIFurniture
@@ -40,6 +43,7 @@ module AIFurniture
     register Routes::Design
     register Routes::Sketchup
     register Routes::Designs
+    register Routes::Workshops
     register Routes::CutList
 
     helpers do
@@ -52,7 +56,10 @@ module AIFurniture
       halt 400, JSON.generate(ok: false, errors: [env['sinatra.error'].message])
     end
 
+    # Giữ nội dung của error_json(404, ...); chỉ đường dẫn không tồn tại mới dùng thông báo mặc định.
     not_found do
+      next body unless body.nil? || Array(body).join.empty?
+
       JSON.generate(ok: false, errors: ['Không có đường dẫn này'])
     end
 

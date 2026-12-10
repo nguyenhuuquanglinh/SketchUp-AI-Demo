@@ -48,6 +48,11 @@ module AIFurniture
       halt status_code, JSON.generate(ok: false, errors: Array(errors))
     end
 
+    # Lỗi kiểm tra xưởng: 422 với {tên trường => thông báo}.
+    def field_errors_json(errors)
+      halt 422, JSON.generate(ok: false, errors: errors)
+    end
+
     # Spec → kết quả lõi; spec sai thì dừng với 422.
     def validated_spec!(spec)
       result = AICabinet::Core::FurnitureFactory.build(spec)

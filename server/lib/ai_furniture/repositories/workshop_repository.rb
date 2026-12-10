@@ -13,6 +13,7 @@ module AIFurniture
 
       class NoActiveWorkshop < StandardError; end
 
+      MATERIAL_KEYS = %w[name color thickness sheet_length sheet_width is_default note].freeze
       FIELDS = %w[name back_thickness door_gap drawer_slide_gap drawer_slide_length edge_banding].freeze
 
       # Mọi xưởng kèm số thiết kế, sắp theo tên.
@@ -79,8 +80,13 @@ module AIFurniture
 
       def columns(attrs)
         attrs.slice(*FIELDS).transform_keys(&:to_sym).merge(
-          materials: Sequel.pg_jsonb(attrs['materials'] || [])
+          materials: Sequel.pg_jsonb(whitelist(attrs['materials']))
         )
+      end
+
+      # Chỉ giữ khoá vật liệu đã biết để khoá lạ không vào JSONB.
+      def whitelist(materials)
+        Array(materials).map { |m| m.is_a?(Hash) ? m.slice(*MATERIAL_KEYS) : m }
       end
 
       def present(row, design_count)
