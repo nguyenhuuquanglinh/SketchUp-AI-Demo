@@ -25,7 +25,7 @@ module AIFurniture
           end
           error_json(422, result[:errors]) unless result[:ok]
 
-          workshop = existing ? nil : workshops.active! # đọc một lần: spec và workshop_id cùng một xưởng
+          workshop = existing ? nil : workshops.active!(count: false) # đọc một lần: spec và workshop_id cùng một xưởng
           applied = spec_for_request!(result[:spec], design_id, workshop: workshop).spec
           usage = result[:usage] || {}
           revision = { source: 'ai', prompt: prompt, model: usage[:model],

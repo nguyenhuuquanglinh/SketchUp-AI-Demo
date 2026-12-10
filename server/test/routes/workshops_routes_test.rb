@@ -39,6 +39,38 @@ class WorkshopsRoutesTest < Minitest::Test
     assert_equal 'Xưởng mặc định', json['workshop']['name']
   end
 
+  def test_create_strips_name
+    post_json '/api/v1/workshops', body('  Xưởng B  ')
+    assert_equal 201, last_response.status
+    assert_equal 'Xưởng B', json['workshop']['name']
+  end
+
+  def test_patch_strips_name
+    id = create_workshop('Xưởng A')['id']
+    patch_json "/api/v1/workshops/#{id}", 'name' => '  Xưởng C '
+    assert_equal 'Xưởng C', json['workshop']['name']
+  end
+
+  def test_delete_with_array_move_to_is_422
+    id = create_workshop['id']
+    delete "/api/v1/workshops/#{id}?move_to[]=1"
+    assert_equal 422, last_response.status
+    assert_equal ['Xưởng để chuyển thiết kế sang không có'], json['errors']
+  end
+
+  def test_no_active_workshop_is_409
+    AIFurniture::DB.connection[:workshops].update(is_active: false)
+    post_json '/api/v1/designs', 'name' => 'X', 'spec' => { 'type' => 'bed' }
+    assert_equal 409, last_response.status
+    assert_match(/Chưa có xưởng nào đang dùng/, json['errors'].first)
+  end
+
+  def test_active_keeps_design_count
+    design_in(default_id)
+    get '/api/v1/workshops/active'
+    assert_equal 1, json['workshop']['design_count']
+  end
+
   def test_list
     get '/api/v1/workshops'
     assert_equal 200, last_response.status

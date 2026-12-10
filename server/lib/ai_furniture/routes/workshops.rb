@@ -21,6 +21,7 @@ module AIFurniture
 
           def validated_workshop!(attrs, id: nil)
             others = id ? workshops.names_except(id) : workshops.list.map { |w| w[:name] }
+            attrs = attrs.merge('name' => attrs['name'].strip) if attrs['name'].is_a?(String)
             errors = Validators::WorkshopValidator.call(attrs, others: others)
             field_errors_json(errors) unless errors.empty?
             attrs
@@ -38,14 +39,14 @@ module AIFurniture
             error_json(409, 'Đang dùng xưởng này, hãy chọn xưởng khác trước khi xoá') if workshop[:is_active]
 
             raw = params['move_to']
-            if raw.nil? || raw.empty?
+            if raw.nil? || raw == ''
               if workshop[:design_count].positive?
                 error_json(409, "Xưởng còn #{workshop[:design_count]} thiết kế, hãy chọn xưởng để chuyển sang")
               end
               return nil
             end
 
-            target = raw.match?(/\A\d+\z/) ? raw.to_i : nil
+            target = raw.is_a?(String) && raw.match?(/\A\d+\z/) ? raw.to_i : nil
             error_json(422, 'Không chuyển thiết kế sang chính xưởng này được') if target == id
             error_json(422, 'Xưởng để chuyển thiết kế sang không có') unless target && workshops.find(target)
             target

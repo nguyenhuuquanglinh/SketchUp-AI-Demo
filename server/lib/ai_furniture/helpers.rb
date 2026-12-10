@@ -66,7 +66,7 @@ module AIFurniture
     def spec_for_request!(spec, design_id = nil, workshop: nil)
       profiled =
         if design_id.nil?
-          Services::WorkshopProfile.apply(spec, workshop || workshops.active!)
+          Services::WorkshopProfile.apply(spec, workshop || workshops.active!(count: false))
         else
           Services::WorkshopProfile.keep_snapshot(spec, find_design!(design_id)[:spec])
         end

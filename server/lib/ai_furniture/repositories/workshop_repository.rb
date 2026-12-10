@@ -28,14 +28,15 @@ module AIFurniture
       end
 
       # Xưởng đang dùng (nil nếu chưa có xưởng nào được bật).
-      def active
+      # `count: false` bỏ truy vấn đếm (design_count = nil) cho đường áp spec chỉ cần cấu hình xưởng.
+      def active(count: true)
         row = @db[:workshops][is_active: true]
-        row && present(row, design_count(row[:id]))
+        row && present(row, count ? design_count(row[:id]) : nil)
       end
 
       # Như `active` nhưng báo lỗi rõ ràng khi không có xưởng nào đang dùng.
-      def active!
-        active || raise(NoActiveWorkshop, 'Chưa có xưởng nào đang dùng; hãy bật một xưởng trước khi tạo thiết kế')
+      def active!(count: true)
+        active(count: count) || raise(NoActiveWorkshop, 'Chưa có xưởng nào đang dùng; hãy bật một xưởng trước khi tạo thiết kế')
       end
 
       # attrs khoá String như body API; không tự kiểm tra, route gọi WorkshopValidator trước.

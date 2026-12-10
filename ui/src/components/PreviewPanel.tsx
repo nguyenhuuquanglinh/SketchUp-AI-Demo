@@ -75,8 +75,8 @@ export function PreviewPanel({ result, designId }: Props) {
       <h2>Xem trước</h2>
       {result.notes && result.notes.length > 0 && (
         <ul className="notes">
-          {result.notes.map((n) => (
-            <li key={n}>{n}</li>
+          {result.notes.map((n, i) => (
+            <li key={`${i}-${n}`}>{n}</li>
           ))}
         </ul>
       )}

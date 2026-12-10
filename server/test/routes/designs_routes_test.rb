@@ -185,6 +185,29 @@ class DesignsRoutesTest < Minitest::Test
     assert_equal 'MDF thường', json['design']['spec']['material']['name']
   end
 
+  def test_patch_keeps_saved_material_and_production_but_updates_other_fields
+    activate_workshop_a
+    post_json '/api/v1/designs', 'name' => 'Tủ A', 'spec' => { 'type' => 'wardrobe' }
+    id = json['design']['id']
+    saved = json['design']['spec']
+    sent = Marshal.load(Marshal.dump(saved))
+    sent['production']['door_gap'] = 3
+    sent['material']['thickness'] = 18
+    sent['cabinet']['width'] = saved['cabinet']['width'] + 100
+    patch_json "/api/v1/designs/#{id}", 'spec' => sent
+    assert_equal 200, last_response.status
+    stored = json['design']['spec']
+    assert_equal 4, stored['production']['door_gap']
+    assert_equal saved['material'], stored['material']
+    assert_equal saved['cabinet']['width'] + 100, stored['cabinet']['width']
+  end
+
+  def test_list_with_array_workshop_id_is_400
+    get '/api/v1/designs?workshop_id[]=1'
+    assert_equal 400, last_response.status
+    assert_equal ['"workshop_id" phải là số'], json['errors']
+  end
+
   def test_ai_design_without_design_id_follows_active_workshop
     id = activate_workshop_a
     use_design_service(TestDoubles::FakeDesignService.new(ok: true, spec: valid_spec('bed'), errors: [], usage: {}))

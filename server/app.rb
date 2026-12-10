@@ -64,6 +64,10 @@ module AIFurniture
       JSON.generate(ok: false, errors: ['Không có đường dẫn này'])
     end
 
+    error Repositories::WorkshopRepository::NoActiveWorkshop do
+      halt 409, JSON.generate(ok: false, errors: [env['sinatra.error'].message])
+    end
+
     error do
       JSON.generate(ok: false, errors: ["Lỗi máy chủ: #{env['sinatra.error'].message}"])
     end

@@ -24,6 +24,7 @@ export function SavedDesigns({ catalog, current, reloadKey, workshopId, onOpen, 
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
+    if (workshopId === undefined) return // chờ xưởng đang dùng, tránh nháy thiết kế của mọi xưởng
     let cancelled = false
     api.listDesigns(filter === 'templates' ? true : undefined, workshopId).then((r) => {
       if (cancelled) return
