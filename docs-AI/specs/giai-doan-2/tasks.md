@@ -76,7 +76,7 @@
 - [x] T302 [US-3] `Hardware.call(spec, panels)`: bản lề theo chiều cao cánh (≤ 900: 2; ≤ 1500: 3; ≤ 2000: 4; > 2000: 5), ray 1 cặp/hộc kèm chiều dài, tay nắm 1/cánh + 1/mặt hộc — `extension/ai_cabinet/core/hardware.rb`, test `extension/test/hardware_test.rb` (FR-17, AS-3.2, AS-3.3)
 - [x] T303 [US-3] `/preview` trả `hardware`; file xuất thêm sheet / mục "Phụ kiện"; phụ kiện không vào bảng cắt — `server/lib/ai_furniture/routes/core.rb`, `server/lib/ai_furniture/services/cut_list_export.rb`, test `server/test/cut_list_export_test.rb`, `server/test/routes/core_routes_test.rb` (AS-3.4)
 - [x] T304 [US-3] Bộ đối chiếu US-0 có thêm ca tủ có hộc kéo (hộp hộc được dựng và khớp) — `extension/test/build_verification_test.rb` (AS-3.1, AS-0.5)
-- [ ] T305 [US-3] UI bảng "Phụ kiện" dưới bảng cắt — `ui/src/components/HardwareList.tsx`, `ui/src/components/CutListPanel.tsx`, `ui/src/types/index.ts` (AS-3.2, AS-3.3)
+- [x] T305 [US-3] UI bảng "Phụ kiện" dưới bảng cắt — `ui/src/components/HardwareList.tsx`, `ui/src/components/CutListPanel.tsx`, `ui/src/types/index.ts` (AS-3.2, AS-3.3)
 
 ## US-4 (P1) – Thư viện mẫu
 **Mục tiêu:** lưu thiết kế thành mẫu theo xưởng, tìm và dùng lại.

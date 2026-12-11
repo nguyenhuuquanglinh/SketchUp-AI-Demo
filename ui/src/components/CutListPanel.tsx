@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { api } from '../api/client'
-import type { CutList, FurnitureSpec } from '../types'
+import { HardwareList } from './HardwareList'
+import type { CutList, FurnitureSpec, HardwareItem } from '../types'
 
 interface Props {
   cutList: CutList
+  hardware?: HardwareItem[]
   spec: FurnitureSpec
   /** Thiết kế đã lưu: server giữ nguyên vật liệu và thông số xưởng đã lưu. */
   designId?: number
@@ -22,7 +24,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   )
 }
 
-export function CutListPanel({ cutList, spec, designId }: Props) {
+export function CutListPanel({ cutList, hardware = [], spec, designId }: Props) {
   const [busy, setBusy] = useState(false)
   const [errors, setErrors] = useState<string[]>([])
 
@@ -172,6 +174,8 @@ export function CutListPanel({ cutList, spec, designId }: Props) {
           </table>
         </Section>
       )}
+
+      <HardwareList items={hardware} />
     </div>
   )
 }
