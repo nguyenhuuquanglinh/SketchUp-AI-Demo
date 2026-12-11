@@ -30,6 +30,13 @@ class HardwareTest < Minitest::Test
     end
   end
 
+  def test_hinge_thresholds_tolerate_float_noise
+    { 1500.0000001 => 3, 1499.9999999 => 3, 900.0000001 => 2, 2000.0000001 => 4 }.each do |height, hinges|
+      rows = Hardware.call(spec, [door(height)])
+      assert_equal hinges, row(rows, 'Bản lề')[:quantity], "cánh cao #{height}"
+    end
+  end
+
   def test_hinge_detail_groups_by_hinge_count_larger_first
     rows = Hardware.call(spec, [door(2000), door(2000), door(800)])
     hinge = row(rows, 'Bản lề')
@@ -71,11 +78,9 @@ class HardwareTest < Minitest::Test
                                       'shelves' => 0 }] }
     )
     assert result.ok?, result.errors.inspect
-    # lòng sâu = 150 - hậu 6 (mặc định) → kiểm theo DrawerSlide
-    length = DrawerSlide.fit(result.spec)[0]
-    assert_operator length, :<, 350
+    # lòng sâu = 150 - hậu 6 = 144; trừ 10 = 134; bội 50 lớn nhất ≤ 134 là 100
     rows = Hardware.call(result.spec, result.panels)
-    assert_equal "Ray hộc kéo #{length} mm", rows.map { |r| r[:name] }[0]
+    assert_equal 'Ray hộc kéo 100 mm', rows.map { |r| r[:name] }[0]
     assert_equal 1, rows[0][:quantity]
   end
 

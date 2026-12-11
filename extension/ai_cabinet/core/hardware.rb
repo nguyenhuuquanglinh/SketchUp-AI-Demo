@@ -22,7 +22,7 @@ module AICabinet
       end
 
       def hinges_for(height)
-        rule = HINGE_RULES.find { |max, _| height <= max }
+        rule = HINGE_RULES.find { |max, _| height.round(1) <= max }
         rule ? rule[1] : HINGE_MAX
       end
 
