@@ -31,7 +31,16 @@ export interface PreviewResult {
   panels?: PanelInfo[]
   bounds_mm?: Bounds | null
   cut_list?: CutList
+  hardware?: HardwareItem[]
   notes?: string[]
+}
+
+/** Một dòng phụ kiện (bản lề, ray, tay nắm) — không nằm trong bảng cắt ván. */
+export interface HardwareItem {
+  name: string
+  unit: string
+  quantity: number
+  detail: string
 }
 
 /** Một dòng bảng cắt (đã gộp tấm giống nhau). Đơn vị mm. */

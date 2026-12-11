@@ -10,6 +10,11 @@ class CutListRoutesTest < Minitest::Test
   include DBTestHelpers
 
   XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  CORE_SPEC = {
+    'type' => 'wardrobe',
+    'cabinet' => { 'sections' => [{ 'width_ratio' => 1, 'shelves' => 2, 'doors' => 2, 'drawers' => 2,
+                                    'drawer_height' => 180 }] }
+  }.freeze
   SPEC = { 'type' => 'wardrobe', 'name' => 'Tủ "áo"/2 cánh' }.freeze
 
   def test_post_csv
@@ -84,5 +89,31 @@ class CutListRoutesTest < Minitest::Test
     assert_equal 404, last_response.status
     get "/api/v1/designs/#{id}/cut-list?format=json"
     assert_equal 200, last_response.status
+  end
+
+  def test_get_saved_design_json_includes_hardware
+    spec = AICabinet::Core::FurnitureFactory.build(CORE_SPEC).spec
+    id = repo.create(name: 'Tủ lưu', spec: spec, revision: { source: 'manual' })[:id]
+    get "/api/v1/designs/#{id}/cut-list?format=json"
+    assert_equal %w[Bản\ lề Ray\ hộc\ kéo\ 350\ mm Tay\ nắm], json['hardware'].map { |h| h['name'] }
+    refute(json['cut_list']['rows'].any? { |r| r['name'].start_with?('Bản lề', 'Ray', 'Tay nắm') })
+  end
+
+  def test_xlsx_routes_include_hardware_sheet
+    post_json '/api/v1/cut-list/export?format=xlsx', 'spec' => CORE_SPEC
+    assert_includes workbook_xml(last_response.body), 'name="Phụ kiện"'
+    id = repo.create(name: 'Tủ lưu', spec: AICabinet::Core::FurnitureFactory.build(CORE_SPEC).spec,
+                     revision: { source: 'manual' })[:id]
+    get "/api/v1/designs/#{id}/cut-list?format=xlsx"
+    assert_includes workbook_xml(last_response.body), 'name="Phụ kiện"'
+  end
+
+  def test_xlsx_for_bed_has_no_hardware_sheet
+    post_json '/api/v1/cut-list/export?format=xlsx', 'spec' => { 'type' => 'bed' }
+    refute_includes workbook_xml(last_response.body), 'Phụ kiện'
+  end
+
+  def workbook_xml(binary)
+    Zip::File.open_buffer(StringIO.new(binary)) { |zip| return zip.read('xl/workbook.xml').dup.force_encoding('UTF-8') }
   end
 end

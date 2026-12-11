@@ -26,6 +26,7 @@ module AIFurniture
           result = spec_for_request!(require_param('spec', Hash), json_body['design_id'])
           json(ok: true, spec: result.spec, panels: result.panels.map(&:to_h), bounds_mm: result.bounds,
                cut_list: AICabinet::Core::CutList.call(result.spec, result.panels),
+               hardware: AICabinet::Core::Hardware.call(result.spec, result.panels),
                notes: result.spec['notes'])
         end
       end

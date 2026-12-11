@@ -51,6 +51,32 @@ class CoreRoutesTest < Minitest::Test
     refute_equal lengths[0], lengths[1]
   end
 
+  WARDROBE_WITH_DRAWERS = {
+    'type' => 'wardrobe',
+    'cabinet' => { 'sections' => [{ 'width_ratio' => 1, 'shelves' => 2, 'doors' => 2, 'drawers' => 2,
+                                    'drawer_height' => 180 }] }
+  }.freeze
+
+  def test_preview_returns_hardware_apart_from_cut_list
+    post_json '/api/v1/preview', 'spec' => WARDROBE_WITH_DRAWERS
+    assert_equal 200, last_response.status
+    # 2 cánh cao 1557 mm → 4 bản lề/cánh; 2 hộc → 2 cặp ray 350; tay nắm = 2 cánh + 2 mặt hộc
+    expected = [
+      { 'name' => 'Bản lề', 'unit' => 'cái', 'quantity' => 8, 'detail' => '2 cánh × 4' },
+      { 'name' => 'Ray hộc kéo 350 mm', 'unit' => 'cặp', 'quantity' => 2, 'detail' => '1 cặp / hộc' },
+      { 'name' => 'Tay nắm', 'unit' => 'cái', 'quantity' => 4, 'detail' => '2 cánh + 2 mặt hộc' }
+    ]
+    assert_equal expected, json['hardware']
+    names = json['cut_list']['rows'].map { |r| r['name'] }
+    refute(names.any? { |n| n.start_with?('Bản lề', 'Ray', 'Tay nắm') })
+  end
+
+  def test_preview_bed_has_empty_hardware
+    post_json '/api/v1/preview', 'spec' => { 'type' => 'bed' }
+    assert_equal 200, last_response.status
+    assert_equal [], json['hardware']
+  end
+
   def test_preview_invalid_spec_has_no_cut_list
     post_json '/api/v1/preview', 'spec' => { 'type' => 'wardrobe', 'cabinet' => { 'width' => 50 } }
     assert_equal 422, last_response.status

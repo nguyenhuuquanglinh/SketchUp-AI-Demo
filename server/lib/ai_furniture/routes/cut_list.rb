@@ -14,12 +14,17 @@ module AIFurniture
         app.helpers do
           def build_cut_list(spec, design_id: nil, saved: false)
             result = saved ? validated_spec!(spec) : spec_for_request!(spec, design_id)
-            [result.spec, AICabinet::Core::CutList.call(result.spec, result.panels)]
+            [result.spec, AICabinet::Core::CutList.call(result.spec, result.panels),
+             AICabinet::Core::Hardware.call(result.spec, result.panels)]
           end
 
-          def send_cut_list(spec, cut_list, format)
+          def send_cut_list(spec, cut_list, hardware, format)
             title = spec['name'].to_s
-            body = format == 'csv' ? Services::CutListExport.to_csv(cut_list) : Services::CutListExport.to_xlsx(cut_list, title: title)
+            body = if format == 'csv'
+                     Services::CutListExport.to_csv(cut_list)
+                   else
+                     Services::CutListExport.to_xlsx(cut_list, title: title, hardware: hardware)
+                   end
             content_type FORMATS[format]
             headers 'Content-Disposition' => cut_list_disposition(title, format)
             body
@@ -36,18 +41,18 @@ module AIFurniture
         app.post '/api/v1/cut-list/export' do
           format = params['format']
           error_json(422, FORMAT_ERROR) unless FORMATS.key?(format)
-          spec, cut_list = build_cut_list(require_param('spec', Hash), design_id: json_body['design_id'])
-          send_cut_list(spec, cut_list, format)
+          spec, cut_list, hardware = build_cut_list(require_param('spec', Hash), design_id: json_body['design_id'])
+          send_cut_list(spec, cut_list, hardware, format)
         end
 
         app.get '/api/v1/designs/:id/cut-list' do
           design = find_design!(params['id'])
           format = params['format'] || 'json'
           error_json(422, FORMAT_ERROR) unless format == 'json' || FORMATS.key?(format)
-          spec, cut_list = build_cut_list(design[:spec], saved: true)
-          return json(ok: true, cut_list: cut_list) if format == 'json'
+          spec, cut_list, hardware = build_cut_list(design[:spec], saved: true)
+          return json(ok: true, cut_list: cut_list, hardware: hardware) if format == 'json'
 
-          send_cut_list(spec, cut_list, format)
+          send_cut_list(spec, cut_list, hardware, format)
         end
       end
     end

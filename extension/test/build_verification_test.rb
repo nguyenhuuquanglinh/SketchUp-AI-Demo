@@ -83,6 +83,32 @@ class BuildVerificationTest < Minitest::Test
     end
   end
 
+  # Tủ bếp dưới có hộc kéo: hộp hộc (thành, hậu, đáy) phải được dựng và khớp,
+  # còn phụ kiện (bản lề, ray, tay nắm) chỉ nằm trong danh sách, không phải hình học.
+  def test_kitchen_base_with_drawers_builds_all_drawer_boxes
+    spec = {
+      'type' => 'kitchen_base',
+      'cabinet' => { 'sections' => [{ 'drawers' => 3 }, { 'doors' => 1 }] }
+    }
+    result = verify_build(spec)
+    assert result.ok, result.errors.join("\n")
+
+    names = result.panels.map { |p| p['name'] }
+    (1..3).each do |i|
+      ["Thành hộc K1-#{i} trái", "Thành hộc K1-#{i} phải", "Hậu hộc K1-#{i}", "Đáy hộc K1-#{i}"].each do |n|
+        assert_includes names, n
+      end
+    end
+    roles = result.panels.map { |p| p['role'].to_s }
+    assert_equal 6, roles.count('drawer_side')
+    assert_equal 3, roles.count('drawer_back')
+    assert_equal 3, roles.count('drawer_bottom')
+    carcass = result.panels.find { |p| p['role'].to_s == 'side' }['material']
+    boxes = result.panels.select { |p| %w[drawer_side drawer_back drawer_bottom].include?(p['role'].to_s) }
+    assert(boxes.all? { |p| p['material'] == carcass }, 'hộp hộc dùng vật liệu thân tủ')
+    assert_empty names.grep(/Bản lề|Ray|Tay nắm/i), 'phụ kiện không được dựng thành tấm'
+  end
+
   def test_failure_midway_aborts
     spec = { 'type' => 'wardrobe' }
     calls = 0
