@@ -7,8 +7,9 @@ import { SavedDesigns } from './components/SavedDesigns'
 import { SpecForm } from './components/SpecForm'
 import { StatusBar } from './components/StatusBar'
 import { WorkshopManager } from './components/WorkshopManager'
+import { OptionsPicker } from './components/OptionsPicker'
 import { useSketchupStatus } from './hooks/useSketchupStatus'
-import type { CatalogEntry, Design, FurnitureSpec, FurnitureType, PreviewResult, Revision, Workshop } from './types'
+import type { CatalogEntry, Design, DesignOption, FurnitureSpec, FurnitureType, PreviewResult, Revision, Workshop } from './types'
 
 /** JSON với key sắp xếp: so sánh spec không phụ thuộc thứ tự key backend trả về. */
 const stableJson = (value: unknown): string =>
@@ -197,6 +198,15 @@ export default function App() {
       return null
     })
 
+  // Phương án được chọn thành bản nháp mới (không ghi đè thiết kế đang mở); các phương án khác bỏ đi.
+  const pickOption = (option: DesignOption) => {
+    setDesign(null)
+    setSpec(option.spec)
+    setMessages([
+      { role: 'assistant', text: `Đã chọn phương án: ${option.title} (chưa lưu). Sửa thông số nếu cần, rồi Lưu hoặc Dựng.` },
+    ])
+  }
+
   const newDraft = () => {
     setDesign(null)
     setMessages([])
@@ -256,6 +266,8 @@ export default function App() {
           )}
 
           <ChatPanel messages={messages} busy={aiBusy} onSend={askAI} />
+
+          <OptionsPicker onPick={pickOption} />
 
           {spec && (
             <SpecForm
