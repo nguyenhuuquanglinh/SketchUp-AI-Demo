@@ -40,6 +40,20 @@ module TestDoubles
       @result
     end
   end
+
+  class FakeDesignOptionsService
+    attr_reader :calls
+
+    def initialize(result)
+      @result = result
+      @calls = []
+    end
+
+    def call(prompt:, room:, workshop:)
+      @calls << { prompt: prompt, room: room, workshop: workshop }
+      @result
+    end
+  end
 end
 
 module RouteTestHelpers
@@ -67,5 +81,9 @@ module RouteTestHelpers
 
   def use_design_service(service)
     AIFurniture::App.set :design_service, service
+  end
+
+  def use_design_options_service(service)
+    AIFurniture::App.set :design_options_service, service
   end
 end
