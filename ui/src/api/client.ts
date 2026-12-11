@@ -9,10 +9,17 @@ import type {
   HealthResult,
   PreviewResult,
   Workshop,
+  WorkshopInput,
 } from '../types'
 
-/** Kết quả mọi lời gọi API: không bao giờ throw, lỗi mạng cũng trả về { ok: false }. */
-export type ApiResult<T> = { ok: true; data: T } | { ok: false; status: number; errors: string[] }
+/**
+ * Kết quả mọi lời gọi API: không bao giờ throw, lỗi mạng cũng trả về { ok: false }.
+ * Lỗi kiểm tra theo trường (vd xưởng: {"materials[0].thickness": "..."}) nằm ở `fieldErrors`;
+ * `errors` luôn là danh sách thông báo để hiện chung.
+ */
+export type ApiResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; status: number; errors: string[]; fieldErrors?: Record<string, string> }
 
 const BASE = '/api/v1'
 
@@ -43,12 +50,21 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 
   if (res.ok) return { ok: true, data: payload as T }
 
-  const errors = (payload as { errors?: unknown } | null)?.errors
+  return errorResult(res.status, (payload as { errors?: unknown } | null)?.errors)
+}
+
+type ApiError = Extract<ApiResult<never>, { ok: false }>
+
+function errorResult(status: number, errors: unknown): ApiError {
+  if (errors && typeof errors === 'object' && !Array.isArray(errors)) {
+    const fieldErrors = Object.fromEntries(Object.entries(errors as Record<string, unknown>).map(([k, v]) => [k, String(v)]))
+    const messages = Object.values(fieldErrors)
+    return { ok: false, status, errors: messages.length > 0 ? messages : [`Backend trả về lỗi ${status}`], fieldErrors }
+  }
   return {
     ok: false,
-    status: res.status,
-    errors:
-      Array.isArray(errors) && errors.length > 0 ? errors.map(String) : [`Backend trả về lỗi ${res.status}`],
+    status,
+    errors: Array.isArray(errors) && errors.length > 0 ? errors.map(String) : [`Backend trả về lỗi ${status}`],
   }
 }
 
@@ -100,13 +116,7 @@ async function downloadCutList(
   } catch {
     // body không phải JSON
   }
-  const errors = (payload as { errors?: unknown } | null)?.errors
-  return {
-    ok: false,
-    status: res.status,
-    errors:
-      Array.isArray(errors) && errors.length > 0 ? errors.map(String) : [`Backend trả về lỗi ${res.status}`],
-  }
+  return errorResult(res.status, (payload as { errors?: unknown } | null)?.errors)
 }
 
 const unwrap = <T, K extends keyof T>(r: ApiResult<T>, key: K): ApiResult<T[K]> =>
@@ -132,6 +142,15 @@ export const api = {
 
   activateWorkshop: async (id: number) =>
     unwrap(await request<{ workshop: Workshop }>('POST', `/workshops/${id}/activate`), 'workshop'),
+
+  createWorkshop: async (attrs: WorkshopInput) =>
+    unwrap(await request<{ workshop: Workshop }>('POST', '/workshops', attrs), 'workshop'),
+
+  updateWorkshop: async (id: number, attrs: WorkshopInput) =>
+    unwrap(await request<{ workshop: Workshop }>('PATCH', `/workshops/${id}`, attrs), 'workshop'),
+
+  deleteWorkshop: (id: number, moveTo?: number) =>
+    request<undefined>('DELETE', moveTo === undefined ? `/workshops/${id}` : `/workshops/${id}?move_to=${moveTo}`),
 
   exportCutList: downloadCutList,
 

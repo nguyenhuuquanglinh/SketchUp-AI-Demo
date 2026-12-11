@@ -226,4 +226,77 @@ class DesignsRoutesTest < Minitest::Test
     assert_equal 3, json['spec']['production']['door_gap']
     assert_equal design[:workshop_id], json['design']['workshop_id']
   end
+  def test_ai_design_gets_active_workshop_for_new_design
+    activate_workshop_a
+    service = TestDoubles::FakeDesignService.new(ok: true, spec: valid_spec, errors: [], usage: {})
+    use_design_service(service)
+    post_json '/api/v1/design', 'prompt' => 'tủ áo'
+    assert_equal 200, last_response.status
+    assert_equal 'Xưởng A', service.calls.first[:workshop][:name]
+    assert_equal ['MDF lõi xanh'], service.calls.first[:workshop][:materials].map { |m| m[:name] }
+  end
+
+  def test_ai_design_with_design_id_gets_the_designs_workshop
+    activate_workshop_a
+    post_json '/api/v1/designs', 'name' => 'Ở A', 'spec' => valid_spec
+    design_id = json['design']['id']
+    post "/api/v1/workshops/#{workshops_repo.list.find { |w| w[:name] == 'Xưởng mặc định' }[:id]}/activate"
+    service = TestDoubles::FakeDesignService.new(ok: true, spec: valid_spec, errors: [], usage: {})
+    use_design_service(service)
+    post_json '/api/v1/design', 'prompt' => 'thêm đợt', 'design_id' => design_id
+    assert_equal 200, last_response.status
+    assert_equal 'Xưởng A', service.calls.first[:workshop][:name]
+    assert service.calls.first[:workshop][:locked]
+  end
+
+  # Thiết kế đã lưu giữ vật liệu + thông số lúc tạo: AI chỉ thấy bản đã khoá, không thấy danh sách hiện tại
+  # của xưởng (nếu không AI có thể đổi vật liệu / ghi chú "dùng Y" mà server lại trả về vật liệu cũ).
+  def test_ai_on_saved_design_sees_locked_material_and_settings
+    id = activate_workshop_a
+    post_json '/api/v1/designs', 'name' => 'Ở A', 'spec' => valid_spec
+    design_id = json['design']['id']
+    patch_json "/api/v1/workshops/#{id}", 'door_gap' => 6,
+               'materials' => [{ 'name' => 'MDF lõi xanh', 'color' => '#DDE5D8', 'thickness' => 17,
+                                 'sheet_length' => 2440, 'sheet_width' => 1220, 'is_default' => false, 'note' => '' },
+                               { 'name' => 'Gỗ sồi', 'color' => '#C8A165', 'thickness' => 18,
+                                 'sheet_length' => 2440, 'sheet_width' => 1220, 'is_default' => true, 'note' => '' }]
+    assert_equal 200, last_response.status
+    service = TestDoubles::FakeDesignService.new(ok: true, spec: valid_spec, errors: [], usage: {})
+    use_design_service(service)
+    post_json '/api/v1/design', 'prompt' => 'đổi sang gỗ sồi', 'design_id' => design_id
+    assert_equal 200, last_response.status
+    seen = service.calls.first[:workshop]
+    assert seen[:locked]
+    assert_equal 'Xưởng A', seen[:name]
+    assert_equal ['MDF lõi xanh'], seen[:materials].map { |m| m[:name] }
+    assert_in_delta 4.0, seen[:door_gap]
+  end
+
+  # AS-2.6: AI tự nói "xưởng không có X, dùng Y"; route giữ nguyên câu đó, không thêm câu thừa.
+  def test_ai_note_about_missing_material_is_kept_once
+    spec = valid_spec
+    spec['material'] = spec['material'].merge('name' => 'MDF thường')
+    spec['notes'] = ['Xưởng không có gỗ sồi, dùng MDF thường']
+    use_design_service(TestDoubles::FakeDesignService.new(ok: true, spec: spec, errors: [], usage: {}))
+    post_json '/api/v1/design', 'prompt' => 'tủ áo gỗ sồi'
+    assert_equal 200, last_response.status
+    assert_equal ['Xưởng không có gỗ sồi, dùng MDF thường'], json['spec']['notes']
+  end
+
+  # AS-2.5: AI chọn vật liệu chống ẩm của xưởng (khác hoa/thường) → khớp, dày theo xưởng, không ghi chú.
+  def test_ai_material_choice_matches_workshop_material_case_insensitively
+    activate_workshop_a
+    spec = valid_spec('kitchen_base')
+    spec['material'] = spec['material'].merge('name' => 'mdf LÕI xanh', 'thickness' => 18)
+    use_design_service(TestDoubles::FakeDesignService.new(ok: true, spec: spec, errors: [], usage: {}))
+    post_json '/api/v1/design', 'prompt' => 'tủ bếp chống ẩm'
+    assert_equal 200, last_response.status
+    assert_equal 'MDF lõi xanh', json['spec']['material']['name']
+    assert_equal 17, json['spec']['material']['thickness']
+    assert_empty Array(json['spec']['notes'])
+  end
+
+  def workshops_repo
+    AIFurniture::Repositories::WorkshopRepository.new(AIFurniture::DB.connection)
+  end
 end

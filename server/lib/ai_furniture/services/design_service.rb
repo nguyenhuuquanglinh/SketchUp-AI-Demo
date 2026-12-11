@@ -25,10 +25,12 @@ module AIFurniture
         @schema = load_schema
       end
 
-      def call(prompt:, current_spec: nil)
+      # workshop: xưởng như WorkshopRepository trả về (khoá Symbol). Thông số xưởng đi vào user
+      # message, không vào system prompt, để system prompt giữ nguyên giữa các xưởng (prompt caching).
+      def call(prompt:, current_spec: nil, workshop: nil)
         raise Error, 'Mô tả không được rỗng' if prompt.to_s.strip.empty?
 
-        messages = [{ role: 'user', content: user_message(prompt, current_spec) }]
+        messages = [{ role: 'user', content: user_message(prompt, current_spec, workshop) }]
         usage = { model: @model, input_tokens: 0, output_tokens: 0 }
         errors = []
 
@@ -58,10 +60,39 @@ module AIFurniture
         schema.reject { |k, _| %w[$schema $id title].include?(k) }
       end
 
-      def user_message(prompt, current_spec)
-        return prompt.to_s if current_spec.nil?
+      def user_message(prompt, current_spec, workshop)
+        request = current_spec.nil? ? prompt.to_s : "Spec hiện tại:\n#{JSON.generate(current_spec)}\n\nYêu cầu: #{prompt}"
+        return request if workshop.nil?
 
-        "Spec hiện tại:\n#{JSON.generate(current_spec)}\n\nYêu cầu: #{prompt}"
+        "#{workshop_context(workshop)}\n\n#{request}"
+      end
+
+      def workshop_context(workshop)
+        materials = Array(workshop[:materials]).map do |m|
+          note = m[:note].to_s.strip.empty? ? '' : " · công dụng: #{m[:note]}"
+          default = m[:is_default] ? ' (mặc định)' : ''
+          "- #{m[:name]}#{default}: màu #{m[:color]} · dày #{mm(m[:thickness])} mm · " \
+            "khổ #{mm(m[:sheet_length])} × #{mm(m[:sheet_width])} mm#{note}"
+        end
+        header =
+          if workshop[:locked]
+            "Thiết kế đã lưu thuộc xưởng: #{workshop[:name]}. Vật liệu và thông số dưới đây cố định, không đổi được:"
+          else
+            "Xưởng đang dùng: #{workshop[:name]}"
+          end
+        <<~TEXT.chomp
+          #{header}
+          Vật liệu của xưởng:
+          #{materials.join("\n")}
+          Thông số xưởng: dày hậu #{mm(workshop[:back_thickness])} mm · khe cánh #{mm(workshop[:door_gap])} mm · \
+          khe ray hộc kéo #{mm(workshop[:drawer_slide_gap])} mm · ray dài #{mm(workshop[:drawer_slide_length])} mm
+        TEXT
+      end
+
+      # 17.0 → "17", 2.5 → "2.5"
+      def mm(value)
+        number = value.to_f
+        number == number.round ? number.round.to_s : number.to_s
       end
 
       def ask_claude(messages, usage)

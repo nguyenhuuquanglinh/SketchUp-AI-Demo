@@ -83,9 +83,31 @@ Chưa có SketchUp vẫn kiểm được lệnh dựng:
 
 Giả lập không thay được SketchUp thật: xem [giới hạn và checklist kiểm tra tay](docs-AI/kiem-tra-tay-sketchup-pro.md).
 
-## Xưởng đang dùng
+## Thông số xưởng
 
-Thanh trên cùng luôn hiện "Xưởng: <tên>". Chọn xưởng khác ở đó: xem trước, bảng cắt và danh sách thiết kế đổi theo xưởng mới. Thiết kế mới dùng vật liệu và thông số của xưởng đang dùng. Thiết kế đã lưu giữ thông số lúc tạo, đổi xưởng không làm đổi kích thước hay bảng cắt của nó. Tạo hoặc sửa xưởng qua API (`/api/v1/workshops`) cho tới khi có trang quản lý.
+Mỗi xưởng là một bộ thông số sản xuất. **Xưởng đang dùng** hiện ở thanh trên cùng ("Xưởng: <tên>"); chọn xưởng khác ở đó. Bấm **Quản lý xưởng** để xem danh sách, tạo, sửa, xoá xưởng.
+
+| Thông số | Giá trị hợp lệ |
+|---|---|
+| Tên xưởng | Không rỗng, không trùng xưởng khác (không phân biệt hoa/thường, bỏ dấu cách đầu/cuối) |
+| Vật liệu | Ít nhất một, đúng **một** vật liệu mặc định, tên không trùng trong xưởng |
+| Dày vật liệu | 6–50 mm |
+| Khổ ván dài × rộng | dài 300–5000 mm, rộng 300–2500 mm và không lớn hơn dài |
+| Màu | Dạng `#RRGGBB` |
+| Dày hậu | 2–25 mm |
+| Khe hở cánh | 0–10 mm |
+| Khe ray hộc kéo | 0–30 mm |
+| Chiều dài ray | 250–650 mm, bước 50 |
+| Dán cạnh | Hiện chỉ có "dán cạnh lộ" |
+
+Giá trị sai bị từ chối và báo lỗi ngay ở ô tương ứng.
+
+- **Thiết kế mới, xem trước, bảng cắt, lệnh dựng** dùng vật liệu và thông số của xưởng đang dùng.
+- **Thiết kế đã lưu** thuộc xưởng lúc tạo và giữ nguyên vật liệu, khe hở, ray lúc tạo. Sửa xưởng hay đổi xưởng đang dùng không làm đổi kích thước hay bảng cắt của nó.
+- **AI** chỉ chọn vật liệu trong danh sách của xưởng. Tủ bếp hoặc đồ đặt nơi ẩm sẽ được chọn vật liệu có ghi chú "chống ẩm". Hỏi vật liệu xưởng không có, AI dùng vật liệu mặc định và ghi "Xưởng không có X, dùng Y".
+- **Xoá xưởng:** không xoá được xưởng đang dùng hay xưởng cuối cùng. Xưởng còn thiết kế thì phải chọn xưởng để chuyển các thiết kế đó sang.
+
+Xưởng mặc định có sẵn sau `make db-migrate`: "MDF thường" (mặc định) và "MDF lõi xanh" (chống ẩm), dày 17, khổ 2440 × 1220; hậu 6, khe cánh 3, khe ray 13, ray 350.
 
 Trước khi chạy `make db-migrate` (hoặc khởi động lại api, vì api tự migrate) trên dữ liệu thật, sao lưu bằng `pg_dump`.
 

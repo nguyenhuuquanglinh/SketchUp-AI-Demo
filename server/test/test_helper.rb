@@ -35,8 +35,8 @@ module TestDoubles
       @calls = []
     end
 
-    def call(prompt:, current_spec: nil)
-      @calls << { prompt: prompt, current_spec: current_spec }
+    def call(prompt:, current_spec: nil, workshop: nil)
+      @calls << { prompt: prompt, current_spec: current_spec, workshop: workshop }
       @result
     end
   end

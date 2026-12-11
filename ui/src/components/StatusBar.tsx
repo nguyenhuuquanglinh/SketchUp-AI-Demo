@@ -9,10 +9,19 @@ interface Props {
   activeWorkshop: Workshop | null
   workshopError: string | null
   onSwitchWorkshop: (id: number) => void
+  onManageWorkshops: () => void
 }
 
 /** Dòng trạng thái trên cùng: SketchUp đã kết nối chưa. */
-export function StatusBar({ status, onRefresh, workshops, activeWorkshop, workshopError, onSwitchWorkshop }: Props) {
+export function StatusBar({
+  status,
+  onRefresh,
+  workshops,
+  activeWorkshop,
+  workshopError,
+  onSwitchWorkshop,
+  onManageWorkshops,
+}: Props) {
   const { connected } = status
   const text =
     connected === null
@@ -25,6 +34,9 @@ export function StatusBar({ status, onRefresh, workshops, activeWorkshop, worksh
     <header className="status-bar">
       <h1>AI Furniture</h1>
       <WorkshopSwitcher workshops={workshops} active={activeWorkshop} error={workshopError} onSwitch={onSwitchWorkshop} />
+      <button className="link" onClick={onManageWorkshops}>
+        Quản lý xưởng
+      </button>
       <span className={`dot ${connected ? 'on' : 'off'}`} aria-hidden />
       <span title={status.message}>{text}</span>
       {connected === false && status.message && <span className="muted">— {status.message}</span>}
