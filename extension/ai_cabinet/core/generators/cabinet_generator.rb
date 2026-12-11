@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative '../panel'
+require_relative '../drawer_slide'
 
 module AICabinet
   module Core
@@ -35,6 +36,8 @@ module AICabinet
           @d = @cab['depth'].to_f
           @p = @cab['plinth_height'].to_f
           @gap = spec['production']['door_gap'].to_f # khe hở giữa các cánh (mm)
+          @slide_gap = spec['production']['drawer_slide_gap'].to_f
+          @slide_length = DrawerSlide.fit(spec)[0].to_f
           @panels = []
         end
 
@@ -119,11 +122,14 @@ module AICabinet
 
           # Đợt cố định ngăn vùng hộc kéo với phần phía trên
           shelves_z0 = inner_z0
+          fixed_z = nil
           if drawers.positive? && drawer_zone_top < inner_z1 - @t
             fixed_z = [drawer_zone_top - @t / 2, inner_z0].max
             add("Đợt cố định #{tag}", :shelf, sec[:x], 0, fixed_z, sec[:width], inner_depth, @t, edges: :front)
             shelves_z0 = fixed_z + @t
           end
+
+          build_drawer_boxes(tag, sec, front_z0, drawers, drawer_h, fixed_z)
 
           build_shelves(tag, sec, shelves_z0, s['shelves'].to_i)
           build_doors(tag, fx0, fx1, drawer_zone_top, @h, s['doors'].to_i)
@@ -147,6 +153,40 @@ module AICabinet
                 fx0 + @gap / 2, -@dt, z + @gap / 2,
                 fx1 - fx0 - @gap, @dt, height - @gap, 'door', edges: :all)
           end
+        end
+
+        # Hộp hộc: mặt trước ở y = 0, lùi khe ray mỗi bên, đáy hộp thấp nhất giữa 2 thành,
+        # hậu hộp đặt trên đáy. Không sinh hộp nếu khoang quá hẹp hoặc hộc quá thấp.
+        def build_drawer_boxes(tag, sec, z0, count, height, fixed_z)
+          return unless count.positive?
+          return if sec[:width] <= 2 * @slide_gap + 2 * @t
+
+          count.times do |i|
+            slot = z0 + i * height
+            box_z0 = slot + 20
+            box_z0 = [box_z0, inner_z0].max if i.zero?
+            box_z1 = slot + height - 20
+            box_z1 = [box_z1, fixed_z].min if fixed_z && i == count - 1
+            box_h = box_z1 - box_z0
+            if box_h <= @t || @slide_length <= @t
+              note_low_drawer("#{tag}-#{i + 1}")
+              next
+            end
+
+            add_drawer_box("#{tag}-#{i + 1}", sec[:x] + @slide_gap, sec[:width] - 2 * @slide_gap, box_z0, box_h)
+          end
+        end
+
+        def note_low_drawer(label)
+          @spec['notes'] = Array(@spec['notes']) + [DrawerSlide.low_note(label, @t)]
+        end
+
+        def add_drawer_box(label, x0, outer_w, z0, h)
+          inner_w = outer_w - 2 * @t
+          add("Thành hộc #{label} trái", :drawer_side, x0, 0, z0, @t, @slide_length, h)
+          add("Thành hộc #{label} phải", :drawer_side, x0 + outer_w - @t, 0, z0, @t, @slide_length, h)
+          add("Đáy hộc #{label}", :drawer_bottom, x0 + @t, 0, z0, inner_w, @slide_length - @t, @t)
+          add("Hậu hộc #{label}", :drawer_back, x0 + @t, @slide_length - @t, z0 + @t, inner_w, @t, h - @t)
         end
 
         def build_doors(tag, fx0, fx1, z0, z1, count)

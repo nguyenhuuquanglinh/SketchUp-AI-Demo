@@ -2,6 +2,7 @@
 
 require_relative 'panel'
 require_relative 'defaults'
+require_relative 'drawer_slide'
 require_relative 'spec_validator'
 require_relative 'generators/cabinet_generator'
 require_relative 'generators/bed_generator'
@@ -56,6 +57,11 @@ module AICabinet
         end
         return Result.new(spec, [], errors) unless errors.empty?
 
+        spec['notes'] = spec['notes'].reject { |n| DrawerSlide.note?(n) }
+        if DrawerSlide.drawers?(spec)
+          note = DrawerSlide.fit(spec)[1]
+          spec['notes'] += [note] if note
+        end
         generator = REGISTRY.fetch(spec['type'])
         Result.new(spec, generator.call(spec), [])
       end
