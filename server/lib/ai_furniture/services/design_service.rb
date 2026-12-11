@@ -55,6 +55,11 @@ module AIFurniture
         @client ||= Anthropic::Client.new
       end
 
+      # Hằng số (prompt caching): lớp con thay bằng prompt hằng số của nó.
+      def system_prompt
+        SYSTEM_PROMPT
+      end
+
       def load_schema
         schema = JSON.parse(File.read(SCHEMA_PATH))
         schema.reject { |k, _| %w[$schema $id title].include?(k) }
@@ -102,7 +107,7 @@ module AIFurniture
           betas: ['server-side-fallback-2026-07-01'],
           fallbacks: :default,
           output_config: { effort: @effort.to_sym, format_: { type: :json_schema, schema: @schema } },
-          system_: [{ type: 'text', text: SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } }],
+          system_: [{ type: 'text', text: system_prompt, cache_control: { type: 'ephemeral' } }],
           messages: messages
         )
         add_usage(usage, response)

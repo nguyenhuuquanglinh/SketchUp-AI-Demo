@@ -438,3 +438,42 @@ button.danger {
   border-color: #c62828;
   color: #fff;
 }
+
+.options-picker textarea {
+  width: 100%;
+}
+
+.room-fields {
+  align-items: flex-start;
+  margin: 6px 0;
+}
+
+.room-fields input {
+  width: 110px;
+}
+
+.option-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.option-card {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 8px;
+}
+
+.option-card h3 {
+  margin: 0 0 4px;
+  font-size: 15px;
+}
+
+.option-card p {
+  margin: 4px 0;
+}
+
+.option-card .front-view {
+  height: 160px;
+}

@@ -111,6 +111,24 @@ Xưởng mặc định có sẵn sau `make db-migrate`: "MDF thường" (mặc �
 
 Trước khi chạy `make db-migrate` (hoặc khởi động lại api, vì api tự migrate) trên dữ liệu thật, sao lưu bằng `pg_dump`.
 
+## Gợi ý phương án theo kích thước phòng
+
+Ô **Gợi ý phương án theo phòng** (dưới ô mô tả bằng lời) giúp chốt bố cục với khách trước khi chốt kích thước và dựng.
+
+1. Nhập mô tả (vd "tủ áo cho phòng ngủ vợ chồng") và kích thước chỗ đặt, đơn vị mm:
+   - **Tường dài**: bắt buộc;
+   - **Trần cao**, **Sâu tối đa**: tuỳ chọn.
+2. Bấm **Gợi ý phương án**. AI trả tối đa 3 phương án theo vật liệu và thông số của **xưởng đang dùng**, khác nhau về số khoang, cánh, hộc kéo, đợt. Mỗi thẻ có tên, một dòng lý do, hình chiếu và kích thước tổng (rộng × sâu × cao).
+3. Bấm **Chọn** ở một thẻ: phương án đó thành **bản nháp mới chưa lưu** (thiết kế đang mở không bị ghi đè). Sửa thông số nếu cần rồi **Lưu** hoặc **Dựng trong SketchUp**. Các phương án khác không được lưu.
+
+Quy tắc:
+
+- Phương án chỉ hiện khi hợp lệ và nằm gọn trong chỗ đặt: rộng ≤ tường, cao ≤ trần trừ 50 mm, sâu (gồm cả cánh) ≤ sâu tối đa. Ô bỏ trống thì không xét chiều đó.
+- AI đưa ra chưa đủ 2 phương án hợp lệ thì được sửa thêm một lần; vẫn thiếu thì hiện những phương án có kèm lời giải thích.
+- Chỗ đặt quá nhỏ (vd tường 300 cho tủ áo, hoặc tường dưới 150 mm): báo rõ lý do, không hiện phương án.
+- Gợi ý phương án không lưu gì và không gửi lệnh dựng. Lệnh dựng chỉ gửi khi bấm **Dựng trong SketchUp**.
+- Cần `ANTHROPIC_API_KEY` trong `.env` như phần mô tả bằng lời.
+
 ## Bảng cắt ván
 
 Tab **Bảng cắt** trong khung xem trước liệt kê các tấm cần cắt, gộp tấm giống nhau, kèm tổng hợp theo vật liệu. Bảng đọc từ kết quả `/preview` nên tự cập nhật khi đổi thông số và có ngay khi mở thiết kế đã lưu.

@@ -46,6 +46,51 @@ module AIFurniture
             end
           json(ok: true, spec: applied, usage: usage, design: design)
         end
+
+        # Mô tả + kích thước chỗ đặt → tối đa 3 phương án theo xưởng đang dùng.
+        # Không lưu thiết kế, không gửi lệnh dựng: người dùng chọn rồi mới lưu / dựng.
+        app.post '/api/v1/design/options' do
+          prompt = json_body['prompt']
+          error_json(400, 'Thiếu "prompt"') unless prompt.is_a?(String) && !prompt.strip.empty?
+          room = Design.room_params(json_body['room'])
+          field_errors_json(room[:errors]) unless room[:errors].empty?
+
+          workshop = workshops.active!(count: false)
+          begin
+            result = settings.design_options_service.call(prompt: prompt, room: room[:room], workshop: workshop)
+          rescue Services::DesignService::Error => e
+            error_json(502, e.message)
+          end
+          error_json(422, result[:errors]) unless result[:ok]
+
+          options = result[:options].map do |o|
+            { title: o[:title], reason: o[:reason], spec: o[:spec], panels: o[:panels].map(&:to_h),
+              bounds_mm: o[:bounds] }
+          end
+          json(ok: true, options: options, note: result[:note], usage: result[:usage])
+        end
+      end
+
+      ROOM_FIELDS = {
+        wall_length: ['Chiều dài tường', true],
+        ceiling_height: ['Chiều cao trần', false],
+        max_depth: ['Chiều sâu tối đa', false]
+      }.freeze
+
+      # {"wall_length" => 2400, ...} → { room: {wall_length: 2400.0, ...}, errors: {"room.x" => "..."} }
+      def self.room_params(raw)
+        raw = {} unless raw.is_a?(Hash)
+        errors = {}
+        room = ROOM_FIELDS.to_h do |key, (label, required)|
+          value = raw[key.to_s]
+          if value.nil?
+            errors["room.#{key}"] = "#{label} là bắt buộc" if required
+          elsif !value.is_a?(Numeric) || !value.positive?
+            errors["room.#{key}"] = "#{label} phải là số mm lớn hơn 0"
+          end
+          [key, value.is_a?(Numeric) ? value.to_f : nil]
+        end
+        { room: room, errors: errors }
       end
     end
   end

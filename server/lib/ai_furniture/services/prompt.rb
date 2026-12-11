@@ -42,5 +42,20 @@ module AIFurniture
       làm lại từ đầu, giữ nguyên những gì người dùng không nhắc tới.
       Nếu mô tả thiếu thông tin, tự chọn giá trị phổ biến theo quy ước trên.
     PROMPT
+
+    # Gợi ý nhiều phương án theo kích thước phòng: cùng quy ước với SYSTEM_PROMPT, thêm phần phương án.
+    OPTIONS_SYSTEM_PROMPT = <<~PROMPT
+      #{SYSTEM_PROMPT}
+      Chế độ gợi ý phương án (áp dụng thay cho "trả về MỘT FurnitureSpec" ở trên):
+      - Trả về JSON {"options": [...], "note": "..."}; mỗi phần tử có "title", "reason", "spec" (một FurnitureSpec).
+      - Đưa ra đúng 3 phương án cùng loại đồ theo mô tả, khác nhau rõ về bố cục: số khoang, số cánh,
+        số hộc kéo, số đợt, hoặc chiều rộng.
+      - "title": tên ngắn, vd "3 cánh, 2 hộc kéo giữa". "reason": một dòng nói phương án hợp với ai/việc gì.
+      - Mọi phương án phải nằm gọn trong chỗ đặt ghi trong tin nhắn: rộng tổng ≤ chiều dài tường,
+        cao tổng ≤ chiều cao trần trừ 50 mm, sâu tổng (gồm cả cánh) ≤ chiều sâu tối đa. Không ghi trần / sâu thì
+        dùng kích thước thông thường của loại đồ.
+      - Chỗ đặt quá nhỏ cho loại đồ được mô tả: trả "options": [] và giải thích ngắn trong "note"
+        (vd "Tường 300 mm quá hẹp cho tủ áo, cần ít nhất 800 mm"). Bình thường "note" là chuỗi rỗng.
+    PROMPT
   end
 end

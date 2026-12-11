@@ -167,3 +167,25 @@ export interface HealthResult {
   sketchup: { connected: boolean; version?: string; sketchup_version?: string; message?: string }
   db: { connected: boolean }
 }
+
+/** Kích thước chỗ đặt (mm); chỉ chiều dài tường là bắt buộc. */
+export interface Room {
+  wall_length: number
+  ceiling_height?: number
+  max_depth?: number
+}
+
+/** Một phương án AI gợi ý (POST /api/v1/design/options); chưa lưu. */
+export interface DesignOption {
+  title: string
+  reason: string
+  spec: FurnitureSpec
+  panels: PanelInfo[]
+  bounds_mm: Bounds | null
+}
+
+export interface DesignOptionsResult {
+  ok: true
+  options: DesignOption[]
+  note: string
+}

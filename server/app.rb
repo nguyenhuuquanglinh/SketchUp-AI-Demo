@@ -7,6 +7,7 @@ require_relative 'lib/ai_furniture/config'
 require_relative 'lib/ai_furniture/helpers'
 require_relative 'lib/ai_furniture/services/sketchup_client'
 require_relative 'lib/ai_furniture/services/design_service'
+require_relative 'lib/ai_furniture/services/design_options_service'
 require_relative 'lib/ai_furniture/services/cut_list_export'
 require_relative 'lib/ai_furniture/services/workshop_profile'
 require_relative 'lib/ai_furniture/db'
@@ -34,6 +35,8 @@ module AIFurniture
         host: Config.sketchup_host, port: Config.sketchup_port, token: Config.bridge_token
       )
       set :design_service, Services::DesignService.new(model: Config.claude_model, effort: Config.claude_effort)
+      set :design_options_service,
+          Services::DesignOptionsService.new(model: Config.claude_model, effort: Config.claude_effort)
     end
 
     helpers Helpers

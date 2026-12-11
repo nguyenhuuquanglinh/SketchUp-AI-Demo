@@ -3,11 +3,13 @@ import type {
   BuiltItem,
   CatalogEntry,
   Design,
+  DesignOptionsResult,
   DesignResult,
   DesignSummary,
   FurnitureSpec,
   HealthResult,
   PreviewResult,
+  Room,
   Workshop,
   WorkshopInput,
 } from '../types'
@@ -160,6 +162,9 @@ export const api = {
       current_spec: currentSpec,
       ...(designId === undefined ? {} : { design_id: designId }),
     }),
+
+  designOptions: (prompt: string, room: Room) =>
+    request<DesignOptionsResult>('POST', '/design/options', { prompt, room }),
 
   sketchupStatus: () =>
     request<{ connected: true; version: string; sketchup_version: string }>('GET', '/sketchup/status'),
