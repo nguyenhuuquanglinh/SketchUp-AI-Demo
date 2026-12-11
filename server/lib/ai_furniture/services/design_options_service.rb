@@ -29,21 +29,26 @@ module AIFurniture
         end
 
         messages = [{ role: 'user', content: options_message(prompt, room, workshop) }]
-        kept = []
+        best = []
         note = ''
         reasons = []
-        MAX_ATTEMPTS.times do
+        MAX_ATTEMPTS.times do |attempt|
           text = ask_claude(messages, usage)
           reply = JSON.parse(text)
+          options = Array(reply['options'])
           note = reply['note'].to_s.strip
-          kept, reasons = evaluate(Array(reply['options']), room, workshop)
-          break if kept.size >= MIN_OPTIONS
+          kept, reasons = evaluate(options, room, workshop)
+          # Giữ lần có nhiều phương án hợp lệ hơn: lần sửa kém hơn không làm mất phương án đã có.
+          best = kept if kept.size >= best.size
+          break if best.size >= MIN_OPTIONS || attempt == MAX_ATTEMPTS - 1
+          # AI đã nói chỗ đặt quá nhỏ: hỏi lại chỉ thêm chờ và tốn phí.
+          break if options.empty? && !note.empty?
 
           messages << { role: 'assistant', content: text }
           messages << { role: 'user', content: retry_message(kept.size, reasons) }
         end
 
-        return { ok: true, options: kept.first(MAX_OPTIONS), note: note, usage: usage } unless kept.empty?
+        return { ok: true, options: best.first(MAX_OPTIONS), note: note, usage: usage } unless best.empty?
 
         errors = [note, *reasons].reject(&:empty?)
         errors = ['AI không đưa ra được phương án nào vừa chỗ đặt'] if errors.empty?

@@ -123,6 +123,23 @@ class DesignOptionsServiceTest < Minitest::Test
     assert_includes result[:note], 'Tường ngắn nên chỉ có một bố cục hợp lý'
   end
 
+  def test_keeps_first_attempt_options_when_retry_is_worse
+    client = FakeClient.new([reply([option('A')]), reply([], 'Không nghĩ ra thêm phương án')])
+    result = call(client)
+    assert result[:ok]
+    assert_equal ['A'], result[:options].map { |o| o[:title] }
+    assert_equal 2, client.calls.size
+  end
+
+  # AI đã nói rõ chỗ đặt quá nhỏ: không gọi lại (đỡ chờ gấp đôi, đỡ tốn).
+  def test_no_retry_when_ai_says_room_is_too_small
+    client = FakeClient.new([reply([], 'Tường 300 mm quá hẹp cho tủ áo')])
+    result = call(client, room: { wall_length: 300.0 })
+    refute result[:ok]
+    assert_equal ['Tường 300 mm quá hẹp cho tủ áo'], result[:errors]
+    assert_equal 1, client.calls.size
+  end
+
   def test_room_too_small_returns_reason
     note = 'Tường 300 mm không đủ cho tủ áo'
     client = FakeClient.new([reply([], note), reply([], note)])
