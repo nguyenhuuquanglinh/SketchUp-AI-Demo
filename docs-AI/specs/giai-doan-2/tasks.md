@@ -73,7 +73,7 @@
 **Kiểm độc lập:** tủ có 2 hộc + 3 cánh → mỗi hộc có mặt, 2 thành, hậu, đáy; vật tư có ray 350 × 2 cặp, bản lề theo chiều cao cánh, tay nắm 5.
 
 - [x] T301 [US-3] Hộp hộc kéo trong `CabinetGenerator`: 2 thành, hậu, đáy (vật liệu hậu); rộng = lòng khoang − 2 × khe ray; cao = cao hộc − 40; sâu = `drawer_slide_length` (lòng không đủ → bội 50 vừa nhất + `notes`); dán cạnh: không — `core/generators/cabinet_generator.rb`, test `extension/test/drawer_box_test.rb` (FR-16, AS-3.1)
-- [ ] T302 [US-3] `Hardware.call(spec, panels)`: bản lề theo chiều cao cánh (≤ 900: 2; ≤ 1500: 3; ≤ 2000: 4; > 2000: 5), ray 1 cặp/hộc kèm chiều dài, tay nắm 1/cánh + 1/mặt hộc — `extension/ai_cabinet/core/hardware.rb`, test `extension/test/hardware_test.rb` (FR-17, AS-3.2, AS-3.3)
+- [x] T302 [US-3] `Hardware.call(spec, panels)`: bản lề theo chiều cao cánh (≤ 900: 2; ≤ 1500: 3; ≤ 2000: 4; > 2000: 5), ray 1 cặp/hộc kèm chiều dài, tay nắm 1/cánh + 1/mặt hộc — `extension/ai_cabinet/core/hardware.rb`, test `extension/test/hardware_test.rb` (FR-17, AS-3.2, AS-3.3)
 - [ ] T303 [US-3] `/preview` trả `hardware`; file xuất thêm sheet / mục "Phụ kiện"; phụ kiện không vào bảng cắt — `server/lib/ai_furniture/routes/core.rb`, `server/lib/ai_furniture/services/cut_list_export.rb`, test `server/test/cut_list_export_test.rb`, `server/test/routes/core_routes_test.rb` (AS-3.4)
 - [ ] T304 [US-3] Bộ đối chiếu US-0 có thêm ca tủ có hộc kéo (hộp hộc được dựng và khớp) — `extension/test/build_verification_test.rb` (AS-3.1, AS-0.5)
 - [ ] T305 [US-3] UI bảng "Phụ kiện" dưới bảng cắt — `ui/src/components/HardwareList.tsx`, `ui/src/components/CutListPanel.tsx`, `ui/src/types/index.ts` (AS-3.2, AS-3.3)
