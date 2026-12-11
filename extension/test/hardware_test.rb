@@ -92,4 +92,28 @@ class HardwareTest < Minitest::Test
     assert shelf.ok?, shelf.errors.inspect
     assert_equal [], Hardware.call(shelf.spec, shelf.panels)
   end
+
+  def test_slide_row_counts_only_built_boxes
+    # 2 hộc cao 200 → có hộp; ván 17 hộc cao 60 → không hộp. Ray theo số đáy hộc (1 cặp / hộp).
+    ok = FurnitureFactory.build('type' => 'wardrobe', 'cabinet' => { 'sections' => [
+      { 'width_ratio' => 1, 'drawers' => 2, 'drawer_height' => 200 },
+      { 'width_ratio' => 1, 'drawers' => 3, 'drawer_height' => 60 }
+    ] })
+    assert ok.ok?, ok.errors.inspect
+    boxes = ok.panels.count { |p| p.role == :drawer_bottom }
+    assert_equal 2, boxes # chỉ khoang 1: 2 hộc; khoang 2: 3 hộc quá thấp
+    rows = Hardware.call(ok.spec, ok.panels)
+    assert_equal 2, row(rows, 'Ray hộc kéo 350 mm')[:quantity]
+    assert_equal 5, row(rows, 'Tay nắm')[:quantity] # tay nắm vẫn theo 5 mặt hộc
+  end
+
+  def test_no_slide_row_when_no_box_built
+    result = FurnitureFactory.build('type' => 'wardrobe', 'cabinet' => { 'sections' => [
+      { 'width_ratio' => 1, 'drawers' => 2, 'drawer_height' => 60 }
+    ] })
+    assert result.ok?, result.errors.inspect
+    rows = Hardware.call(result.spec, result.panels)
+    assert_nil(rows.find { |r| r[:name].start_with?('Ray hộc kéo') })
+    assert_equal 2, row(rows, 'Tay nắm')[:quantity]
+  end
 end

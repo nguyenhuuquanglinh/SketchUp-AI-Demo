@@ -17,7 +17,7 @@ module AICabinet
       def call(spec, panels)
         doors = panels.select { |p| p.role == :door }
         fronts = panels.select { |p| p.role == :drawer_front }
-        rows = [hinge_row(doors), slide_row(spec, fronts), handle_row(doors, fronts)]
+        rows = [hinge_row(doors), slide_row(spec, panels.count { |p| p.role == :drawer_bottom }), handle_row(doors, fronts)]
         rows.compact
       end
 
@@ -36,11 +36,12 @@ module AICabinet
         { name: 'Bản lề', unit: 'cái', quantity: total, detail: detail }
       end
 
-      def slide_row(spec, fronts)
-        return nil if fronts.empty?
+      # Mỗi hộc có hộp (1 đáy hộc) dùng 1 cặp ray; hộc quá thấp / khoang hẹp không có hộp thì không ray.
+      def slide_row(spec, boxes)
+        return nil if boxes.zero?
 
         length = DrawerSlide.fmt(DrawerSlide.fit(spec)[0])
-        { name: "Ray hộc kéo #{length} mm", unit: 'cặp', quantity: fronts.size, detail: '1 cặp / hộc' }
+        { name: "Ray hộc kéo #{length} mm", unit: 'cặp', quantity: boxes, detail: '1 cặp / hộc' }
       end
 
       def handle_row(doors, fronts)

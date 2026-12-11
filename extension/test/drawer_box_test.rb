@@ -146,7 +146,9 @@ class DrawerBoxTest < Minitest::Test
     result = build(base_spec({ 'width' => 210 }, { 'thickness' => 50, 'door_thickness' => 50 }))
     assert_equal 2, result.panels.count { |p| p.role == :drawer_front }
     assert_equal 0, result.panels.count { |p| BOX_ROLES.include?(p.role) }
-    assert_equal [], result.spec['notes']
+    # Khoang hẹp phải có đúng một ghi chú, build lại không lặp.
+    assert_equal ['Khoang K1 quá hẹp để làm hộp hộc'], result.spec['notes']
+    assert_equal ['Khoang K1 quá hẹp để làm hộp hộc'], build(result.spec).spec['notes']
     # Cùng khoang nhưng đủ rộng (lòng 130 > 126): có hộp.
     wider = build(base_spec({ 'width' => 230 }, { 'thickness' => 50, 'door_thickness' => 50 }))
     assert_equal 8, wider.panels.count { |p| BOX_ROLES.include?(p.role) }
@@ -162,6 +164,18 @@ class DrawerBoxTest < Minitest::Test
     assert_includes result.spec['notes'], 'Hộc K1-2 quá thấp để làm hộp với ván 50 mm'
     again = build(result.spec)
     assert_equal 2, again.spec['notes'].size
+  end
+
+  def test_no_box_when_inner_height_under_40_with_thin_board
+    # ván 17, hộc cao 60: hộp cao 60 - 40 = 20, lòng hộp 20 - 17 = 3 < 40 → không hộp, có ghi chú.
+    spec = base_spec({ 'height' => 1000 })
+    spec['cabinet']['sections'][0]['drawer_height'] = 60
+    result = build(spec)
+    assert_equal 2, result.panels.count { |p| p.role == :drawer_front }
+    assert_equal 0, result.panels.count { |p| BOX_ROLES.include?(p.role) }
+    expected = ['Hộc K1-1 quá thấp để làm hộp với ván 17 mm', 'Hộc K1-2 quá thấp để làm hộp với ván 17 mm']
+    assert_equal expected, result.spec['notes']
+    assert_equal expected, build(result.spec).spec['notes']
   end
 
   def test_boxes_do_not_overlap_carcass_or_each_other

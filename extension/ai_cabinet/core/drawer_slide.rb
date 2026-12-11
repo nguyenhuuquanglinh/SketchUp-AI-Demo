@@ -9,8 +9,9 @@ module AICabinet
 
       SLIDE_NOTE_PATTERN = /\ARay [\d.]+ mm không vừa lòng tủ sâu [\d.]+ mm, dùng ray [\d.]+ mm\z/.freeze
       LOW_NOTE_PATTERN = /\AHộc K\d+-\d+ quá thấp để làm hộp với ván [\d.]+ mm\z/.freeze
+      NARROW_NOTE_PATTERN = /\AKhoang K\d+ quá hẹp để làm hộp hộc\z/.freeze
       # Ghi chú lõi tự sinh (FurnitureFactory gỡ rồi tính lại mỗi lần build).
-      NOTE_PATTERN = Regexp.union(SLIDE_NOTE_PATTERN, LOW_NOTE_PATTERN)
+      NOTE_PATTERN = Regexp.union(SLIDE_NOTE_PATTERN, LOW_NOTE_PATTERN, NARROW_NOTE_PATTERN)
 
       module_function
 
@@ -26,6 +27,10 @@ module AICabinet
 
       def low_note(tag, thickness)
         "Hộc #{tag} quá thấp để làm hộp với ván #{fmt(thickness)} mm"
+      end
+
+      def narrow_note(tag)
+        "Khoang #{tag} quá hẹp để làm hộp hộc"
       end
 
       def note?(text)

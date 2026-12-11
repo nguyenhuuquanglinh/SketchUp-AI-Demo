@@ -17,6 +17,7 @@ module AICabinet
       class CabinetGenerator
         SHELF_SETBACK = 20.0    # đợt lùi so với mép trước (mm)
         PLINTH_SETBACK = 40.0   # len chân lùi so với mép trước (mm)
+        MIN_BOX_INNER_HEIGHT = 40.0 # lòng hộp (cao hộp - đáy) tối thiểu để làm hộp (mm)
         COUNTERTOP_THICKNESS = 30.0
         COUNTERTOP_OVERHANG = 20.0
 
@@ -159,7 +160,10 @@ module AICabinet
         # hậu hộp đặt trên đáy. Không sinh hộp nếu khoang quá hẹp hoặc hộc quá thấp.
         def build_drawer_boxes(tag, sec, z0, count, height, fixed_z)
           return unless count.positive?
-          return if sec[:width] <= 2 * @slide_gap + 2 * @t
+          if sec[:width] <= 2 * @slide_gap + 2 * @t
+            add_note(DrawerSlide.narrow_note(tag))
+            return
+          end
 
           count.times do |i|
             slot = z0 + i * height
@@ -168,7 +172,7 @@ module AICabinet
             box_z1 = slot + height - 20
             box_z1 = [box_z1, fixed_z].min if fixed_z && i == count - 1
             box_h = box_z1 - box_z0
-            if box_h <= @t || @slide_length <= @t
+            if box_h - @t < MIN_BOX_INNER_HEIGHT || @slide_length <= @t
               note_low_drawer("#{tag}-#{i + 1}")
               next
             end
@@ -178,7 +182,11 @@ module AICabinet
         end
 
         def note_low_drawer(label)
-          @spec['notes'] = Array(@spec['notes']) + [DrawerSlide.low_note(label, @t)]
+          add_note(DrawerSlide.low_note(label, @t))
+        end
+
+        def add_note(text)
+          @spec['notes'] = Array(@spec['notes']) + [text]
         end
 
         def add_drawer_box(label, x0, outer_w, z0, h)
