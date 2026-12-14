@@ -65,7 +65,10 @@ module AIFurniture
           raise Helpers::BadRequest, '"name" phải là chuỗi' unless name.nil? || name.is_a?(String)
 
           spec = json_body.key?('spec') ? spec_for_request!(require_param('spec', Hash), params['id']).spec : nil
-          design = designs.update(params['id'].to_i, name: name&.strip, spec: spec,
+          # Đổi tên mẫu: tên trong spec đổi theo (ô "Tên" và thiết kế AI tạo từ mẫu đọc spec.name).
+          stripped = name&.strip
+          spec = design[:spec].merge('name' => stripped) if design[:is_template] && stripped && !stripped.empty?
+          design = designs.update(params['id'].to_i, name: stripped, spec: spec,
                                                      is_template: optional_bool('is_template'))
           json(ok: true, design: design)
         end

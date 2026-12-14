@@ -140,6 +140,9 @@ class TemplatesRoutesTest < Minitest::Test
     assert_equal 200, last_response.status
     assert_equal 'Tủ áo 3 cánh chuẩn', json['design']['name']
     assert_equal true, json['design']['is_template']
+    # Ô "Tên" khi mở mẫu và tên thiết kế AI tạo từ mẫu đọc spec.name: phải theo tên mới.
+    assert_equal 'Tủ áo 3 cánh chuẩn', json['design']['spec']['name']
+    assert_equal tpl[:spec].merge('name' => 'Tủ áo 3 cánh chuẩn'), repo.find(tpl[:id])[:spec]
   end
 
   def test_delete_template_keeps_designs_made_from_it
