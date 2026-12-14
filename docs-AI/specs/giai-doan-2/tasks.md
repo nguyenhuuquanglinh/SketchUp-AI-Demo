@@ -82,7 +82,7 @@
 **Mục tiêu:** lưu thiết kế thành mẫu theo xưởng, tìm và dùng lại.
 **Kiểm độc lập:** lưu 2 mẫu ở 2 xưởng → thư viện chỉ hiện mẫu của xưởng đang dùng; "Dùng mẫu này" + đổi rộng → thiết kế mới, mẫu gốc không đổi.
 
-- [ ] T401 [US-4] Repository + route lọc mẫu: `GET /designs?template=true&workshop_id=&type=&q=` (mặc định xưởng đang dùng) — `server/lib/ai_furniture/repositories/design_repository.rb`, `server/lib/ai_furniture/routes/designs.rb`, test `server/test/design_repository_test.rb`, `server/test/routes/designs_routes_test.rb` (FR-18, AS-4.2)
+- [x] T401 [US-4] Repository + route lọc mẫu: `GET /designs?template=true&workshop_id=&type=&q=` (mặc định xưởng đang dùng) — `server/lib/ai_furniture/repositories/design_repository.rb`, `server/lib/ai_furniture/routes/designs.rb`, test `server/test/design_repository_test.rb`, `server/test/routes/designs_routes_test.rb` (FR-18, AS-4.2)
 - [ ] T402 [US-4] `POST /designs/:id/template {name}` (bản sao, cùng xưởng) và `POST /designs/:id/use {spec_overrides?}` (thiết kế mới, mẫu gốc không đổi); đổi tên / xoá dùng `PATCH` / `DELETE` sẵn có — `server/lib/ai_furniture/routes/designs.rb`, test `server/test/routes/templates_routes_test.rb` (FR-18, FR-19, AS-4.1, AS-4.3, AS-4.5)
 - [ ] T403 [US-4] UI `TemplateLibrary`: lọc loại, tìm tên, đổi tên, xoá, "Dùng mẫu này", "Lưu thành mẫu"; tách khỏi `SavedDesigns` — `ui/src/components/TemplateLibrary.tsx`, `ui/src/components/SavedDesigns.tsx`, `ui/src/App.tsx`, `ui/src/api/client.ts` (AS-4.1..4.3, AS-4.5)
 - [ ] T404 [US-4] Chat dựa trên mẫu: chọn mẫu rồi chat "như mẫu này nhưng 4 cánh" → `POST /design` với `current_spec` = spec mẫu → lưu thành thiết kế mới — `ui/src/App.tsx`, `ui/src/components/ChatPanel.tsx` (AS-4.4)

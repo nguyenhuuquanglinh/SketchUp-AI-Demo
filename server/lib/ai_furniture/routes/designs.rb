@@ -31,7 +31,13 @@ module AIFurniture
           numeric = workshop_id.is_a?(String) && workshop_id.match?(/\A\d+\z/)
           raise Helpers::BadRequest, '"workshop_id" phải là số' unless workshop_id.nil? || numeric
 
-          json(ok: true, designs: designs.list(template: template, workshop_id: workshop_id&.to_i))
+          workshop_id = workshop_id&.to_i
+          # Thư viện mẫu mặc định chỉ hiện mẫu của xưởng đang dùng.
+          workshop_id ||= workshops.active!(count: false)[:id] if template == true
+          type = params['type'].to_s.strip
+          q = params['q'].to_s.strip
+          json(ok: true, designs: designs.list(template: template, workshop_id: workshop_id,
+                                               type: type.empty? ? nil : type, q: q.empty? ? nil : q))
         end
 
         app.post '/api/v1/designs' do

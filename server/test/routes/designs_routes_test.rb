@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'erb'
 require_relative '../db_test_helper'
 
 class DesignsRoutesTest < Minitest::Test
@@ -298,5 +299,41 @@ class DesignsRoutesTest < Minitest::Test
 
   def workshops_repo
     AIFurniture::Repositories::WorkshopRepository.new(AIFurniture::DB.connection)
+  end
+
+  def second_workshop
+    workshops = AIFurniture::Repositories::WorkshopRepository.new(AIFurniture::DB.connection)
+    base = workshops.active!
+    workshops.create(JSON.parse(JSON.generate(base)).slice(*AIFurniture::Repositories::WorkshopRepository::FIELDS, 'materials')
+                         .merge('name' => 'Xưởng B'))
+  end
+
+  def test_list_templates_defaults_to_active_workshop
+    other = second_workshop
+    a = repo.create(name: 'Mẫu A', spec: valid_spec, revision: { source: 'manual' }, is_template: true)
+    b = repo.create(name: 'Mẫu B', spec: valid_spec, revision: { source: 'manual' }, is_template: true, workshop_id: other[:id])
+
+    get '/api/v1/designs?template=true'
+    assert_equal [a[:id]], json['designs'].map { |d| d['id'] }
+    get "/api/v1/designs?template=true&workshop_id=#{other[:id]}"
+    assert_equal [b[:id]], json['designs'].map { |d| d['id'] }
+  end
+
+  def test_saved_list_excludes_templates
+    plain = repo.create(name: 'Thường', spec: valid_spec, revision: { source: 'manual' })
+    repo.create(name: 'Mẫu', spec: valid_spec, revision: { source: 'manual' }, is_template: true)
+    get '/api/v1/designs?template=false'
+    assert_equal [plain[:id]], json['designs'].map { |d| d['id'] }
+  end
+
+  def test_filter_by_type_and_name
+    wardrobe = repo.create(name: 'Tủ áo chuẩn', spec: valid_spec, revision: { source: 'manual' }, is_template: true)
+    repo.create(name: 'Tủ áo nhỏ', spec: valid_spec('bed'), revision: { source: 'manual' }, is_template: true)
+    repo.create(name: 'Kệ', spec: valid_spec, revision: { source: 'manual' }, is_template: true)
+
+    get "/api/v1/designs?template=true&type=wardrobe&q=#{ERB::Util.url_encode(' tủ áo ')}"
+    assert_equal [wardrobe[:id]], json['designs'].map { |d| d['id'] }
+    get '/api/v1/designs?template=true&q='
+    assert_equal 3, json['designs'].size
   end
 end
