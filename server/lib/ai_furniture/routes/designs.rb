@@ -71,12 +71,13 @@ module AIFurniture
         end
 
         # Lưu thành mẫu: bản sao cùng spec và cùng xưởng; thiết kế gốc giữ nguyên.
+        # Tên trong spec theo tên mẫu (UI lưu thiết kế bằng spec.name).
         app.post '/api/v1/designs/:id/template' do
           source = find_design!(params['id'])
           name = require_param('name', String).strip
           raise Helpers::BadRequest, 'Thiếu "name"' if name.empty?
 
-          copy = designs.create(name: name, spec: source[:spec], workshop_id: source[:workshop_id], is_template: true,
+          copy = designs.create(name: name, spec: source[:spec].merge('name' => name), workshop_id: source[:workshop_id], is_template: true,
                                 revision: { source: 'manual' })
           json({ ok: true, design: copy }, 201)
         end
@@ -90,10 +91,11 @@ module AIFurniture
           name = json_body['name']
           raise Helpers::BadRequest, '"name" phải là chuỗi' unless name.nil? || name.is_a?(String)
 
-          spec = AICabinet::Core::Defaults.deep_merge(template[:spec], overrides || {})
-          applied = validated_spec!(Services::WorkshopProfile.keep_snapshot(spec, template[:spec])).spec
           name = name.to_s.strip
-          design = designs.create(name: name.empty? ? template[:name] : name, spec: applied,
+          name = template[:name] if name.empty?
+          spec = AICabinet::Core::Defaults.deep_merge(template[:spec], overrides || {}).merge('name' => name)
+          applied = validated_spec!(Services::WorkshopProfile.keep_snapshot(spec, template[:spec])).spec
+          design = designs.create(name: name, spec: applied,
                                   workshop_id: template[:workshop_id], revision: { source: 'manual' })
           json({ ok: true, design: design }, 201)
         end

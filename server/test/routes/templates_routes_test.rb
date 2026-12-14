@@ -47,7 +47,7 @@ class TemplatesRoutesTest < Minitest::Test
     assert_equal true, copy['is_template']
     assert_equal 'Tủ áo chuẩn', copy['name']
     assert_equal other[:id], copy['workshop_id']
-    assert_equal design[:spec], copy['spec']
+    assert_equal design[:spec].merge('name' => 'Tủ áo chuẩn'), copy['spec'] # tên trong spec theo tên mẫu
     assert_equal false, repo.find(design[:id])[:is_template]
   end
 
@@ -67,6 +67,7 @@ class TemplatesRoutesTest < Minitest::Test
     refute_equal tpl[:id], made['id']
     assert_equal false, made['is_template']
     assert_equal 'Tủ áo chuẩn', made['name']
+    assert_equal 'Tủ áo chuẩn', made['spec']['name'] # nút Lưu gửi spec.name: phải trùng tên thiết kế
     assert_equal tpl[:workshop_id], made['workshop_id']
 
     after = repo.find(tpl[:id])
