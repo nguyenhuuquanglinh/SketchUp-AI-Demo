@@ -38,11 +38,13 @@ module AIFurniture
           usage = result[:usage] || {}
           revision = { source: 'ai', prompt: prompt, model: usage[:model],
                        input_tokens: usage[:input_tokens], output_tokens: usage[:output_tokens] }
+          # Mẫu không bị sửa: chat trên mẫu tạo thiết kế mới ở xưởng của mẫu (vật liệu đã khoá theo mẫu).
           design =
-            if existing
+            if existing && !existing[:is_template]
               designs.update(existing[:id], spec: applied, revision: revision)
             else
-              designs.create(name: applied['name'], spec: applied, workshop_id: workshop[:id], revision: revision)
+              designs.create(name: applied['name'], spec: applied, revision: revision,
+                             workshop_id: existing ? existing[:workshop_id] : workshop[:id])
             end
           json(ok: true, spec: applied, usage: usage, design: design)
         end

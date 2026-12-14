@@ -117,12 +117,19 @@ export default function App() {
       setMessages((m) => [...m, { role: 'error', text: r.errors.join('\n') }])
       return
     }
+    // Chat trên mẫu: server tạo thiết kế mới, mẫu giữ nguyên.
+    const fromTemplate = design?.is_template ? design.name : null
     setSpec(r.data.spec)
     setDesign(r.data.design)
     reloadDesigns()
     setMessages((m) => [
       ...m,
-      { role: 'assistant', text: `Đã tạo: ${r.data.spec.name} (đã lưu). Kiểm tra thông số rồi bấm "Dựng trong SketchUp".` },
+      {
+        role: 'assistant',
+        text: fromTemplate
+          ? `Đã tạo thiết kế mới từ mẫu "${fromTemplate}": ${r.data.spec.name} (đã lưu, mẫu giữ nguyên).`
+          : `Đã tạo: ${r.data.spec.name} (đã lưu). Kiểm tra thông số rồi bấm "Dựng trong SketchUp".`,
+      },
     ])
   }
 

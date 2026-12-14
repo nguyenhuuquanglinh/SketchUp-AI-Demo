@@ -336,4 +336,46 @@ class DesignsRoutesTest < Minitest::Test
     get '/api/v1/designs?template=true&q='
     assert_equal 3, json['designs'].size
   end
+
+  def template_in_second_workshop
+    other = second_workshop
+    spec = valid_spec
+    spec['material'] = spec['material'].merge('name' => 'MDF xưởng B')
+    [other, repo.create(name: 'Tủ áo chuẩn', spec: spec, revision: { source: 'manual' }, is_template: true, workshop_id: other[:id])]
+  end
+
+  def wide_spec
+    AICabinet::Core::FurnitureFactory.build('type' => 'wardrobe', 'cabinet' => { 'width' => 2400 }).spec
+  end
+
+  def test_ai_on_template_creates_new_design
+    other, tpl = template_in_second_workshop
+    use_design_service(TestDoubles::FakeDesignService.new(ok: true, spec: wide_spec, errors: [], usage: {}))
+
+    post_json '/api/v1/design', 'prompt' => 'như mẫu này nhưng rộng 2m4', 'design_id' => tpl[:id], 'current_spec' => tpl[:spec]
+    assert_equal 200, last_response.status
+    made = json['design']
+    refute_equal tpl[:id], made['id']
+    assert_equal false, made['is_template']
+    assert_equal other[:id], made['workshop_id']
+    assert_equal 2400, made['spec']['cabinet']['width']
+    assert_equal 'MDF xưởng B', made['spec']['material']['name']
+    assert_equal 'ai', repo.find(made['id'])[:revisions].first[:source]
+
+    after = repo.find(tpl[:id])
+    assert_equal tpl[:spec], after[:spec]
+    assert_equal 1, after[:revisions].size
+    assert_equal true, after[:is_template]
+  end
+
+  def test_ai_on_template_sees_template_locked_workshop
+    _other, tpl = template_in_second_workshop
+    service = TestDoubles::FakeDesignService.new(ok: true, spec: wide_spec, errors: [], usage: {})
+    use_design_service(service)
+
+    post_json '/api/v1/design', 'prompt' => 'thêm 1 cánh', 'design_id' => tpl[:id]
+    workshop = service.calls.last[:workshop]
+    assert_equal true, workshop[:locked]
+    assert_equal ['MDF xưởng B'], workshop[:materials].map { |m| m[:name] }
+  end
 end
