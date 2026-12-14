@@ -50,7 +50,12 @@ export function PreviewPanel({ result, designId }: Props) {
       </div>
       {tab === 'cut' ? (
         result.cut_list && result.spec ? (
-          <CutListPanel cutList={result.cut_list} spec={result.spec} designId={designId} />
+          <CutListPanel
+            cutList={result.cut_list}
+            hardware={result.hardware ?? []}
+            spec={result.spec}
+            designId={designId}
+          />
         ) : (
           <p className="muted">Chưa có bảng cắt.</p>
         )

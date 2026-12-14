@@ -355,7 +355,8 @@ td {
   gap: 6px;
 }
 
-.cut-list .num {
+.cut-list .num,
+.hardware-list .num {
   text-align: right;
   white-space: nowrap;
 }

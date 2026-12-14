@@ -5,13 +5,14 @@ require 'axlsx'
 
 module AIFurniture
   module Services
-    # Bảng cắt → CSV (UTF-8 có BOM để Excel đọc đúng tiếng Việt) hoặc xlsx (3 sheet).
+    # Bảng cắt → CSV (UTF-8 có BOM để Excel đọc đúng tiếng Việt) hoặc xlsx (3 sheet, thêm sheet Phụ kiện khi có).
     module CutListExport
       BOM = "﻿"
       CUT_HEADER = ['STT', 'Tên', 'Vật liệu', 'Dày (mm)', 'Dài (mm)', 'Rộng (mm)', 'Số lượng', 'Dán cạnh',
                     'Mét chỉ', 'Ghi chú'].freeze
       SUMMARY_HEADER = ['Vật liệu', 'Dày (mm)', 'Diện tích (m²)', 'Mét chỉ'].freeze
       COUNTERTOP_HEADER = ['Tên', 'Dài (mm)', 'Sâu (mm)', 'Dày (mm)', 'Số lượng'].freeze
+      HARDWARE_HEADER = ['Tên', 'Quy cách', 'Đơn vị', 'Số lượng'].freeze
       SOLID_WOOD_HEADER = ['Tên', 'Dài (mm)', 'Tiết diện', 'Số lượng'].freeze
 
       module_function
@@ -25,7 +26,7 @@ module AIFurniture
       end
 
       # title: tên thiết kế (caxlsx không có thuộc tính tiêu đề tài liệu nên chưa ghi vào file).
-      def to_xlsx(cut_list, title:) # rubocop:disable Lint/UnusedMethodArgument
+      def to_xlsx(cut_list, title:, hardware: []) # rubocop:disable Lint/UnusedMethodArgument
         package = Axlsx::Package.new(use_shared_strings: true)
         workbook = package.workbook
         workbook.add_worksheet(name: 'Bảng cắt') do |sheet|
@@ -39,7 +40,17 @@ module AIFurniture
             sheet.add_row [w[:name], w[:length], w[:section], w[:quantity]]
           end
         end
+        add_hardware_sheet(workbook, hardware)
         package.to_stream.read
+      end
+
+      def add_hardware_sheet(workbook, hardware)
+        return if hardware.empty?
+
+        workbook.add_worksheet(name: 'Phụ kiện') do |sheet|
+          sheet.add_row HARDWARE_HEADER
+          hardware.each { |h| sheet.add_row [h[:name], h[:detail], h[:unit], h[:quantity]] }
+        end
       end
 
       def cut_rows(cut_list)

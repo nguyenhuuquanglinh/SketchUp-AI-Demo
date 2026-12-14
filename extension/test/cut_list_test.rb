@@ -61,7 +61,12 @@ class CutListTest < Minitest::Test
     ['Đợt', 17, 583, 574, '1 dài', 583],
     ['Đợt × 2', 17, 583, 554, '1 dài', 1166],
     ['Cánh', 17, 1517, 605.5, '4 cạnh', 4245],
-    ['Vách', 17, 1886, 574, '1 dài', 1886]
+    ['Vách', 17, 1886, 574, '1 dài', 1886],
+    # Hộp hộc: khoang 2 rộng (1800 - 3 * 17) * 1 / 3 = 583; hộp rộng 583 - 2 * 13 = 557;
+    # cao 200 - 40 = 160; ray 350; hộp không dán cạnh.
+    ['Thành hộc × 4', 17, 350, 160, '', 0],
+    ['Hậu hộc × 2', 17, 557 - 2 * 17, 160 - 17, '', 0],
+    ['Đáy hộc × 2', 17, 557 - 2 * 17, 350 - 17, '', 0]
   ].freeze
 
   def test_wardrobe_matches_hand_computed_table
@@ -80,10 +85,12 @@ class CutListTest < Minitest::Test
 
   def test_wardrobe_summary_and_warnings
     list, = cut_list_of(WARDROBE)
-    assert_equal 18, list[:rows].sum { |r| r[:quantity] }
+    # 18 tấm cũ + 8 tấm hộp (2 hộc × 4: 2 thành, hậu, đáy)
+    assert_equal 18 + 2 * 4, list[:rows].sum { |r| r[:quantity] }
     by_thickness = list[:summary].map { |s| [s[:thickness], s] }.to_h
     assert_equal 'MDF thường', by_thickness[17][:material]
-    assert_in_delta 11.94, by_thickness[17][:area_m2], 0.001
+    # 11,94 cũ + hộp: (4 * 350 * 160 + 2 * 523 * 143 + 2 * 523 * 333) / 1e6 = 0,7219 ≈ 0,72
+    assert_in_delta 11.94 + 0.72, by_thickness[17][:area_m2], 0.001
     assert_in_delta 3.33, by_thickness[6][:area_m2], 0.001
     assert_in_delta 33.93, list[:summary].sum { |s| s[:edge_banding_m] }, 0.011
     assert_equal ['Hậu: 1886 × 1766 vượt khổ ván 2440 × 1220'], list[:warnings]

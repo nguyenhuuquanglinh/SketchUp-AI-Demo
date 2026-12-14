@@ -11,6 +11,7 @@ module AICabinet
         'side' => 'Hông', 'top' => 'Nóc', 'bottom' => 'Đáy', 'back' => 'Hậu',
         'plinth' => 'Len chân', 'divider' => 'Vách', 'shelf' => 'Đợt',
         'door' => 'Cánh', 'drawer_front' => 'Mặt hộc',
+        'drawer_side' => 'Thành hộc', 'drawer_back' => 'Hậu hộc', 'drawer_bottom' => 'Đáy hộc',
         'headboard' => 'Đầu giường', 'footboard' => 'Cuối giường', 'side_rail' => 'Thành giường',
         'ledger' => 'Thanh đỡ', 'slat' => 'Nan', 'center_beam' => 'Đà giữa', 'leg' => 'Chân giữa',
         'countertop' => 'Mặt bàn'

@@ -67,4 +67,30 @@ class CutListExportTest < Minitest::Test
     strings = zip_entry(Export.to_xlsx(list, title: 'Bếp'), 'xl/sharedStrings.xml')
     assert_includes strings, 'Mặt bàn đá'
   end
+
+  HARDWARE = [
+    { name: 'Bản lề', unit: 'cái', quantity: 8, detail: '2 cánh × 4' },
+    { name: 'Ray hộc kéo 350 mm', unit: 'cặp', quantity: 2, detail: '1 cặp / hộc' },
+    { name: 'Tay nắm', unit: 'cái', quantity: 4, detail: '2 cánh + 2 mặt hộc' }
+  ].freeze
+
+  def test_xlsx_with_hardware_has_hardware_sheet
+    xlsx = Export.to_xlsx(cut_list, title: 'Tủ áo', hardware: HARDWARE)
+    assert_includes zip_entry(xlsx, 'xl/workbook.xml'), 'name="Phụ kiện"'
+    sheet = zip_entry(xlsx, 'xl/worksheets/sheet4.xml')
+    assert_equal 4, sheet.scan('<row ').size
+    strings = zip_entry(xlsx, 'xl/sharedStrings.xml')
+    ['Tên', 'Quy cách', 'Đơn vị', 'Số lượng', 'Bản lề', '2 cánh × 4', 'Ray hộc kéo 350 mm'].each do |text|
+      assert_includes strings, text
+    end
+  end
+
+  def test_xlsx_without_hardware_has_no_hardware_sheet
+    refute_includes zip_entry(Export.to_xlsx(cut_list, title: 'Tủ áo'), 'xl/workbook.xml'), 'Phụ kiện'
+    refute_includes zip_entry(Export.to_xlsx(cut_list, title: 'Tủ áo', hardware: []), 'xl/workbook.xml'), 'Phụ kiện'
+  end
+
+  def test_csv_has_no_hardware
+    refute_includes Export.to_csv(cut_list), 'Bản lề'
+  end
 end
