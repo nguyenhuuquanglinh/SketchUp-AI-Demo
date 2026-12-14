@@ -4,6 +4,7 @@ import { BuiltFurniture } from './components/BuiltFurniture'
 import { ChatPanel, type ChatMessage } from './components/ChatPanel'
 import { PreviewPanel } from './components/PreviewPanel'
 import { SavedDesigns } from './components/SavedDesigns'
+import { TemplateLibrary } from './components/TemplateLibrary'
 import { SpecForm } from './components/SpecForm'
 import { StatusBar } from './components/StatusBar'
 import { WorkshopManager } from './components/WorkshopManager'
@@ -38,6 +39,8 @@ export default function App() {
   const [workshop, setWorkshop] = useState<Workshop | null>(null)
   const [workshopError, setWorkshopError] = useState<string | null>(null)
   const [managingWorkshops, setManagingWorkshops] = useState(false)
+  /** Tên đang nhập cho "Lưu thành mẫu"; null = ô tên đang đóng. */
+  const [templateName, setTemplateName] = useState<string | null>(null)
 
   const loadWorkshops = async () => {
     const [list, active] = await Promise.all([api.listWorkshops(), api.activeWorkshop()])
@@ -148,17 +151,32 @@ export default function App() {
       return null
     })
 
-  const toggleTemplate = () =>
+  // Lưu thành mẫu là bản sao: thiết kế đang mở (hoặc bản nháp) giữ nguyên.
+  const saveAsTemplate = () =>
     run(async () => {
-      if (!spec) return null
-      const r = design
-        ? await api.updateDesign(design.id, { name: spec.name, spec, is_template: !design.is_template })
-        : await api.createDesign(spec.name, spec, true)
+      if (!spec || templateName === null) return null
+      const name = templateName.trim()
+      if (!name) return 'Nhập tên mẫu'
+      if (design && unsaved) return 'Lưu thay đổi trước khi lưu thành mẫu.'
+      const r = design ? await api.saveAsTemplate(design.id, name) : await api.createDesign(name, spec, true)
+      if (!r.ok) return r.errors.join('\n')
+      setTemplateName(null)
+      reloadDesigns()
+      setNotice({ text: `Đã lưu mẫu "${r.data.name}" vào thư viện của ${r.data.workshop?.name ?? 'xưởng'}.` })
+      return null
+    })
+
+  // Dùng mẫu → thiết kế mới (mẫu gốc không đổi). Đang xem mẫu mà đã sửa thông số thì mang theo phần sửa.
+  const applyTemplate = (id: number) =>
+    run(async () => {
+      const edited = design?.id === id && unsaved ? (spec ?? undefined) : undefined
+      const r = await api.useTemplate(id, edited)
       if (!r.ok) return r.errors.join('\n')
       setDesign(r.data)
       setSpec(r.data.spec)
+      setMessages([])
       reloadDesigns()
-      setNotice({ text: r.data.is_template ? `"${r.data.name}" đã thành mẫu.` : `Đã bỏ "${r.data.name}" khỏi mẫu.` })
+      setNotice({ text: `Đã tạo thiết kế mới từ mẫu "${r.data.name}".` })
       return null
     })
 
@@ -234,6 +252,17 @@ export default function App() {
       <main className="layout">
         <aside>
           <button onClick={newDraft}>+ Thiết kế mới</button>
+          <TemplateLibrary
+            catalog={catalog}
+            workshops={workshops}
+            activeWorkshopId={workshop?.id}
+            reloadKey={designsKey}
+            currentId={design?.id}
+            onOpen={openDesign}
+            onUse={applyTemplate}
+            onRenamed={(d) => design?.id === d.id && setDesign({ ...design, name: d.name })}
+            onDeleted={(id) => design?.id === id && setDesign(null)}
+          />
           <SavedDesigns
             catalog={catalog}
             current={design}
@@ -282,19 +311,53 @@ export default function App() {
 
           <div className="actions">
             <p className="muted">
-              {design ? `Đang mở: ${design.name}${design.is_template ? ' (mẫu)' : ''}${unsaved ? ' · có thay đổi chưa lưu' : ''}` : 'Bản nháp chưa lưu'}
+              {design?.is_template
+                ? `Đang xem mẫu: ${design.name} – dùng mẫu để tạo thiết kế mới`
+                : design
+                  ? `Đang mở: ${design.name}${unsaved ? ' · có thay đổi chưa lưu' : ''}`
+                  : 'Bản nháp chưa lưu'}
             </p>
             <div className="row">
-              <button disabled={busy || !spec || !preview?.ok} onClick={save}>
-                Lưu
-              </button>
-              <button disabled={busy || !spec || !preview?.ok} onClick={toggleTemplate}>
-                {design?.is_template ? 'Bỏ đánh dấu mẫu' : 'Đánh dấu là mẫu'}
-              </button>
+              {design?.is_template ? (
+                <button disabled={busy || !spec || !preview?.ok} onClick={() => applyTemplate(design.id)}>
+                  Dùng mẫu này
+                </button>
+              ) : (
+                <>
+                  <button disabled={busy || !spec || !preview?.ok} onClick={save}>
+                    Lưu
+                  </button>
+                  <button
+                    disabled={busy || !spec || !preview?.ok || unsaved}
+                    title={unsaved ? 'Lưu thay đổi trước' : undefined}
+                    onClick={() => setTemplateName(spec?.name ?? '')}
+                  >
+                    Lưu thành mẫu
+                  </button>
+                </>
+              )}
               <button className="primary" disabled={busy || buildBlocker !== undefined} title={buildBlocker} onClick={build}>
                 Dựng trong SketchUp
               </button>
             </div>
+            {templateName !== null && !design?.is_template && (
+              <div className="row template-name">
+                <input
+                  aria-label="Tên mẫu"
+                  value={templateName}
+                  onChange={(e) => setTemplateName(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && saveAsTemplate()}
+                  autoFocus
+                />
+                <button disabled={busy} onClick={saveAsTemplate}>
+                  Lưu mẫu
+                </button>
+                <button disabled={busy} onClick={() => setTemplateName(null)}>
+                  Huỷ
+                </button>
+              </div>
+            )}
+            {unsaved && templateName !== null && !design?.is_template && <p className="muted">Lưu thay đổi trước khi lưu thành mẫu.</p>}
             {buildBlocker && !connected && <p className="muted">{buildBlocker}</p>}
             {notice && <p className={notice.error ? 'error-text' : 'muted'}>{notice.text}</p>}
           </div>

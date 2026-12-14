@@ -478,3 +478,47 @@ button.danger {
 .option-card .front-view {
   height: 160px;
 }
+
+.template-filters {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.template-library .list li {
+  flex-wrap: wrap;
+}
+
+.template-actions {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.template-library .rename,
+.template-library .delete-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  flex-basis: 100%;
+  margin: 4px 0 0;
+}
+
+.template-library .rename input {
+  flex: 1;
+  min-width: 120px;
+}
+
+.template-name input {
+  flex: 1;
+}
+
+.template-library .list li .list-main {
+  flex: 1 1 100%;
+}
+
+.template-library .template-actions {
+  flex-basis: 100%;
+  justify-content: flex-end;
+  margin-top: 2px;
+}

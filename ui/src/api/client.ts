@@ -184,6 +184,30 @@ export const api = {
     return unwrap(await request<{ designs: DesignSummary[] }>('GET', qs ? `/designs?${qs}` : '/designs'), 'designs')
   },
 
+  /** Mẫu của một xưởng (không truyền xưởng = xưởng đang dùng), lọc theo loại và tên. */
+  listTemplates: async (filter: { workshopId?: number; type?: string; q?: string }) => {
+    const query = new URLSearchParams({ template: 'true' })
+    if (filter.workshopId !== undefined) query.set('workshop_id', String(filter.workshopId))
+    if (filter.type) query.set('type', filter.type)
+    if (filter.q?.trim()) query.set('q', filter.q.trim())
+    return unwrap(await request<{ designs: DesignSummary[] }>('GET', `/designs?${query.toString()}`), 'designs')
+  },
+
+  /** Bản sao thành mẫu, cùng xưởng; thiết kế gốc giữ nguyên. */
+  saveAsTemplate: async (id: number, name: string) =>
+    unwrap(await request<{ design: Design }>('POST', `/designs/${id}/template`, { name }), 'design'),
+
+  /** Thiết kế mới từ mẫu; `specOverrides` trộn vào spec mẫu (vật liệu vẫn theo mẫu). */
+  useTemplate: async (id: number, specOverrides?: FurnitureSpec) =>
+    unwrap(
+      await request<{ design: Design }>(
+        'POST',
+        `/designs/${id}/use`,
+        specOverrides === undefined ? {} : { spec_overrides: specOverrides },
+      ),
+      'design',
+    ),
+
   getDesign: async (id: number) =>
     unwrap(await request<{ design: Design }>('GET', `/designs/${id}`), 'design'),
 
