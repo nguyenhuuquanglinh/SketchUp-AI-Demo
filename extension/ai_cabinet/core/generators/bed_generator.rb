@@ -2,6 +2,7 @@
 
 require_relative '../panel'
 require_relative '../drawer_slide'
+require_relative 'drawer_parts'
 
 module AICabinet
   module Core
@@ -137,18 +138,10 @@ module AICabinet
         end
 
         # Hộp hộc nằm ngang: x0 = mặt trong của mặt hộc, chiều sâu hộp (theo x) = ray.
-        # Thành hộc trái / phải theo góc nhìn đứng ngoài giường nhìn vào mặt hộc.
         def add_drawer_box(label, left, dt, depth, y0, outer_w, z0, h)
-          inner_w = outer_w - 2 * @t
           x0 = left ? dt : @w - dt - depth
-          bottom_x = left ? x0 : x0 + @t
-          back_x = left ? x0 + depth - @t : x0
-          low_y, high_y = y0, y0 + outer_w - @t
-          left_y, right_y = left ? [high_y, low_y] : [low_y, high_y]
-          add("Thành hộc #{label} trái", :drawer_side, x0, left_y, z0, depth, @t, h)
-          add("Thành hộc #{label} phải", :drawer_side, x0, right_y, z0, depth, @t, h)
-          add("Đáy hộc #{label}", :drawer_bottom, bottom_x, y0 + @t, z0, depth - @t, inner_w, @t)
-          add("Hậu hộc #{label}", :drawer_back, back_x, y0 + @t, z0 + @t, @t, inner_w, h - @t)
+          @panels.concat(DrawerParts.box(label, origin: [x0, y0, z0], width: outer_w, depth: depth,
+                                                height: h, thickness: @t, axis: :x, flip: !left))
         end
       end
     end

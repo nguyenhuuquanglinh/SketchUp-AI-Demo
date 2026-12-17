@@ -2,6 +2,7 @@
 
 require_relative '../panel'
 require_relative '../drawer_slide'
+require_relative 'drawer_parts'
 
 module AICabinet
   module Core
@@ -190,11 +191,8 @@ module AICabinet
         end
 
         def add_drawer_box(label, x0, outer_w, z0, h)
-          inner_w = outer_w - 2 * @t
-          add("Thành hộc #{label} trái", :drawer_side, x0, 0, z0, @t, @slide_length, h)
-          add("Thành hộc #{label} phải", :drawer_side, x0 + outer_w - @t, 0, z0, @t, @slide_length, h)
-          add("Đáy hộc #{label}", :drawer_bottom, x0 + @t, 0, z0, inner_w, @slide_length - @t, @t)
-          add("Hậu hộc #{label}", :drawer_back, x0 + @t, @slide_length - @t, z0 + @t, inner_w, @t, h - @t)
+          @panels.concat(DrawerParts.box(label, origin: [x0, 0, z0], width: outer_w, depth: @slide_length,
+                                                height: h, thickness: @t, axis: :y))
         end
 
         def build_doors(tag, fx0, fx1, z0, z1, count)
