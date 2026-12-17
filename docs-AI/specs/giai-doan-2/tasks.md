@@ -96,7 +96,7 @@
 - [x] T503 [US-5] Đăng ký `desk` (Defaults, Catalog, REGISTRY, schema, prompt, TS) + `CutList::ROLE_LABELS` cho vai trò mới — `core/defaults.rb`, `core/catalog.rb`, `core/furniture_factory.rb`, `core/cut_list.rb`, `shared/schema/furniture_spec.schema.json`, `server/lib/ai_furniture/services/prompt.rb`, `ui/src/types/furniture-spec.ts` (FR-20, FR-21)
 - [x] T504 [US-5] `bed_drawers`: `BedGenerator` với `bed.drawers` 1–4 (mặc định 2, tối đa 2 mỗi bên, xếp trái/phải xen kẽ) — hộp ngăn kéo hai bên phía chân giường, dưới thanh đỡ; `frame_height` ≥ 420; validator kiểm khe ≥ 10 mm giữa đỉnh hộc và đáy thanh đỡ — `core/generators/bed_generator.rb`, `core/spec_validator.rb`, test `extension/test/bed_drawers_test.rb` (FR-20, AS-5.4, AS-5.5)
 - [x] T505 [US-5] Đăng ký `bed_drawers` (Defaults, Catalog, REGISTRY, schema, prompt, TS) — các file như T503 (FR-20, FR-21)
-- [ ] T506 [US-5] Bộ đối chiếu US-0 và test bảng cắt chạy đủ **9 loại** (mặc định + biên); kiểm tiêu chí thành công mục 5 — `extension/test/build_verification_test.rb`, `extension/test/cut_list_test.rb` (AS-0.5, mục 5)
+- [x] T506 [US-5] Bộ đối chiếu US-0 và test bảng cắt chạy đủ **9 loại** (mặc định + biên); kiểm tiêu chí thành công mục 5 — `extension/test/build_verification_test.rb`, `extension/test/cut_list_test.rb` (AS-0.5, mục 5)
 - [ ] T507 [P] [US-5] README: bảng loại nội thất cập nhật 9 loại — `README.md` (FR-21)
 
 ---

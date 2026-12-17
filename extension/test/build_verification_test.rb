@@ -88,6 +88,11 @@ class BuildVerificationTest < Minitest::Test
     assert_empty missing, "thêm spec biên cho #{missing.join(', ')}"
   end
 
+  def test_every_type_verified
+    assert_equal 9, Catalog.types.size
+    Catalog.types.each { |t| assert EDGE_SPECS.key?(t), "thiếu spec biên cho #{t}" }
+  end
+
   def test_panel_names_unique_per_type
     Catalog.types.each do |type|
       %i[default edge].each do |kind|

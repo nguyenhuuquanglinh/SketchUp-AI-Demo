@@ -134,6 +134,31 @@ class CutListTest < Minitest::Test
     assert wood.any? { |w| w[:name] == 'Chân giữa' }
   end
 
+  def test_default_shoe_cabinet
+    list, = cut_list_of('type' => 'shoe_cabinet')
+    assert_equal 3, row(list, 'Đợt × 3')[:quantity]
+  end
+
+  def test_default_nightstand
+    list, = cut_list_of('type' => 'nightstand')
+    assert_equal 2, row(list, 'Mặt hộc × 2')[:quantity]
+    assert_equal 4, row(list, 'Thành hộc × 4')[:quantity]
+  end
+
+  def test_default_desk_top_is_in_cut_list
+    list, = cut_list_of('type' => 'desk')
+    top = row(list, 'Mặt bàn')
+    assert_equal 'desk_top', top[:role].to_s
+    assert_empty list[:countertop]
+    assert_equal 1, row(list, 'Mặt hộc')[:quantity]
+    assert row(list, 'Vách yếm')
+  end
+
+  def test_default_bed_drawers
+    list, = cut_list_of('type' => 'bed_drawers')
+    assert_equal 2, row(list, 'Mặt hộc × 2')[:quantity]
+  end
+
   def test_default_kitchen_base_countertop
     list, = cut_list_of('type' => 'kitchen_base')
     assert_equal 1, list[:countertop].size
