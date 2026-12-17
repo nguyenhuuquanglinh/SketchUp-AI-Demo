@@ -98,7 +98,7 @@ export function OptionsPicker({ onPick }: Props) {
             <article key={`${i}-${o.title}`} className="option-card">
               <h3>{o.title}</h3>
               <p className="muted">{o.reason}</p>
-              {o.panels.length > 0 && <ElevationView panels={o.panels} side={o.spec.type === 'bed'} />}
+              {o.panels.length > 0 && <ElevationView panels={o.panels} side={Boolean(o.spec.bed)} />}
               <p>{sizeText(o)}</p>
               {o.spec.notes && o.spec.notes.length > 0 && (
                 <ul className="notes">

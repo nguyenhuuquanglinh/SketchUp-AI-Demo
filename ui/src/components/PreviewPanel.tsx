@@ -26,7 +26,7 @@ export function PreviewPanel({ result, designId }: Props) {
   }
 
   const panels = result.panels ?? []
-  const isBed = result.spec?.type === 'bed'
+  const isBed = Boolean(result.spec?.bed)
   const b = result.bounds_mm
   const size = b ? b.max.map((v, i) => Math.round(v - b.min[i])) : null
 

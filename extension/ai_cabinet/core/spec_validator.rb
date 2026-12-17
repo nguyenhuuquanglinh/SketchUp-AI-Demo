@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative 'generators/bed_generator'
+
 module AICabinet
   module Core
     # Kiểm tra FurnitureSpec (đã qua Defaults.apply). Ruby thuần, không phụ
@@ -7,8 +9,12 @@ module AICabinet
     #
     #   errors = SpecValidator.validate(spec)  # => [] nếu hợp lệ
     class SpecValidator
-      TYPES = %w[wardrobe kitchen_base kitchen_wall bookshelf bed].freeze
-      CABINET_TYPES = (TYPES - ['bed']).freeze
+      TYPES = %w[wardrobe kitchen_base kitchen_wall bookshelf bed bed_drawers].freeze
+      BED_TYPES = %w[bed bed_drawers].freeze
+      CABINET_TYPES = (TYPES - BED_TYPES).freeze
+      BED_DRAWERS_MIN_FRAME_HEIGHT = 420
+      BED_DRAWERS_RANGE = [1, 4].freeze
+      DRAWER_LEDGER_CLEARANCE = 10 # đỉnh hộp hộc thấp hơn đáy thanh đỡ tối thiểu (mm)
       HEX_COLOR = /\A#[0-9a-fA-F]{6}\z/.freeze
 
       # [min, max] theo mm
@@ -151,7 +157,7 @@ module AICabinet
       end
 
       def validate_bed(bed)
-        return @errors << "bed là bắt buộc với type 'bed'" unless bed.is_a?(Hash)
+        return @errors << "bed là bắt buộc với type '#{@spec['type']}'" unless bed.is_a?(Hash)
 
         %w[mattress_width mattress_length frame_height headboard_height footboard_height].each do |k|
           check_range('bed', k, bed[k])
@@ -159,6 +165,25 @@ module AICabinet
         check_int('bed', bed, 'slat_count', *LIMITS['bed.slat_count'])
         if bed['headboard_height'].to_f < bed['frame_height'].to_f
           @errors << 'bed.headboard_height phải >= bed.frame_height'
+        end
+        if @spec['type'] == 'bed_drawers'
+          validate_bed_drawers(bed)
+        elsif bed['drawers'] != 0
+          @errors << "bed.drawers = #{bed['drawers'].inspect} phải = 0 với type 'bed' (giường có ngăn kéo dùng type 'bed_drawers')"
+        end
+      end
+
+      def validate_bed_drawers(bed)
+        check_int('bed', bed, 'drawers', *BED_DRAWERS_RANGE)
+        fh = bed['frame_height']
+        return unless fh.is_a?(Numeric)
+
+        if fh < BED_DRAWERS_MIN_FRAME_HEIGHT
+          @errors << "bed.frame_height = #{fh} phải >= #{BED_DRAWERS_MIN_FRAME_HEIGHT} với giường có ngăn kéo"
+        end
+        gen = Generators::BedGenerator
+        if gen.drawer_box_top(fh) > gen.ledger_bottom(fh) - DRAWER_LEDGER_CLEARANCE
+          @errors << "bed.frame_height = #{fh}: đỉnh hộp hộc phải thấp hơn đáy thanh đỡ ít nhất #{DRAWER_LEDGER_CLEARANCE} mm"
         end
       end
 

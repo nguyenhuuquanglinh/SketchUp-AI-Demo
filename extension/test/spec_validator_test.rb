@@ -106,4 +106,33 @@ class SpecValidatorTest < Minitest::Test
     r = FurnitureFactory.build('type' => 'wardrobe', 'material' => 'abc')
     refute_empty r.errors
   end
+  def bed_errors(type, bed)
+    SpecValidator.validate(Defaults.apply('type' => type, 'bed' => bed))
+  end
+
+  def test_bed_drawers_frame_height_at_least_420
+    assert_includes bed_errors('bed_drawers', 'frame_height' => 400),
+                    'bed.frame_height = 400 phải >= 420 với giường có ngăn kéo'
+    assert_equal [], bed_errors('bed_drawers', 'frame_height' => 420)
+    assert_equal [], bed_errors('bed_drawers', 'frame_height' => 700)
+    assert_equal [], bed_errors('bed', 'frame_height' => 400)
+  end
+
+  def test_bed_drawers_count_range
+    assert_includes bed_errors('bed_drawers', 'drawers' => 5), 'bed.drawers = 5 nằm ngoài khoảng 1..4'
+    assert_includes bed_errors('bed_drawers', 'drawers' => 0), 'bed.drawers = 0 nằm ngoài khoảng 1..4'
+    (1..4).each { |n| assert_equal [], bed_errors('bed_drawers', 'drawers' => n), "drawers #{n}" }
+    errs = bed_errors('bed_drawers', 'drawers' => '2')
+    assert(errs.any? { |e| e.start_with?('bed.drawers phải là số nguyên') }, errs.inspect)
+  end
+
+  def test_plain_bed_must_have_no_drawers
+    errs = bed_errors('bed', 'drawers' => 2)
+    assert(errs.any? { |e| e.start_with?('bed.drawers') }, errs.inspect)
+    assert_equal [], bed_errors('bed', 'drawers' => 0)
+  end
+
+  def test_legacy_bed_without_drawers_key_is_valid
+    assert_equal [], SpecValidator.validate(Defaults.apply('type' => 'bed', 'bed' => { 'mattress_width' => 1200 }))
+  end
 end

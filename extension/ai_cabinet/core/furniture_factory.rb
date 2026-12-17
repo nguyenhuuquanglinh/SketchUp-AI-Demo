@@ -23,7 +23,8 @@ module AICabinet
         'kitchen_base' => Generators::CabinetGenerator,
         'kitchen_wall' => Generators::CabinetGenerator,
         'bookshelf' => Generators::CabinetGenerator,
-        'bed' => Generators::BedGenerator
+        'bed' => Generators::BedGenerator,
+        'bed_drawers' => Generators::BedGenerator
       }.freeze
 
       Result = Struct.new(:spec, :panels, :errors) do

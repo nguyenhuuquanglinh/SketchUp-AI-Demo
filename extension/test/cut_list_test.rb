@@ -23,7 +23,11 @@ class CutListTest < Minitest::Test
       'type' => 'bookshelf',
       'cabinet' => { 'plinth_height' => 0, 'sections' => Array.new(4) { { 'shelves' => 6 } } }
     },
-    'bed' => { 'type' => 'bed', 'bed' => { 'mattress_width' => 2400, 'mattress_length' => 2400, 'slat_count' => 0 } }
+    'bed' => { 'type' => 'bed', 'bed' => { 'mattress_width' => 2400, 'mattress_length' => 2400, 'slat_count' => 0 } },
+    'bed_drawers' => {
+      'type' => 'bed_drawers',
+      'bed' => { 'mattress_width' => 700, 'mattress_length' => 1600, 'frame_height' => 700, 'drawers' => 4 }
+    }
   }.freeze
 
   WARDROBE = {

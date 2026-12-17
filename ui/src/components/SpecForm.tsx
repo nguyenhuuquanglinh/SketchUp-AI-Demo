@@ -13,7 +13,14 @@ interface Props {
   appliedMaterial?: FurnitureSpec['material']
 }
 
-function NumberField(props: { label: string; value: number; step?: number; onChange: (v: number) => void }) {
+function NumberField(props: {
+  label: string
+  value: number
+  step?: number
+  min?: number
+  max?: number
+  onChange: (v: number) => void
+}) {
   return (
     <label className="field">
       <span>{props.label}</span>
@@ -21,6 +28,8 @@ function NumberField(props: { label: string; value: number; step?: number; onCha
         type="number"
         value={props.value}
         step={props.step ?? 1}
+        min={props.min}
+        max={props.max}
         onChange={(e) => props.onChange(Number(e.target.value))}
       />
     </label>
@@ -134,6 +143,9 @@ export function SpecForm({ spec, catalog, onChange, onTypeChange, workshop, desi
             <NumberField label="Cao đầu giường" value={spec.bed.headboard_height} onChange={(v) => setBed({ headboard_height: v })} />
             <NumberField label="Cao cuối giường" value={spec.bed.footboard_height} onChange={(v) => setBed({ footboard_height: v })} />
             <NumberField label="Số nan" value={spec.bed.slat_count} onChange={(v) => setBed({ slat_count: v })} />
+            {spec.type === 'bed_drawers' && (
+              <NumberField label="Số ngăn kéo" min={1} max={4} value={spec.bed.drawers} onChange={(v) => setBed({ drawers: v })} />
+            )}
             <label className="field checkbox">
               <input type="checkbox" checked={spec.bed.show_mattress} onChange={(e) => setBed({ show_mattress: e.target.checked })} />
               <span>Hiện nệm</span>

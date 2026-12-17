@@ -18,8 +18,10 @@ module AIFurniture
         * kitchen_wall: tủ bếp trên. Cao 600-800, sâu 300-350, plinth_height = 0, countertop = false.
         * bookshelf: kệ sách, kệ trang trí, tủ không cánh. Sâu 250-350, doors = 0.
         * bed: giường. Nệm đơn 1000-1200, đôi 1400-1600, king 1800-2000; dài 2000.
-          frame_height 300-450, headboard_height 900-1200.
-      - Với type bed: cabinet = null. Với các loại tủ: bed = null.
+          frame_height 300-450, headboard_height 900-1200. Với bed thường bed.drawers = 0.
+        * bed_drawers: giường có ngăn kéo (hộc kéo dưới giường), frame_height 420-500,
+          bed.drawers 1-4 theo mô tả (mặc định 2), cabinet = null.
+      - Với type bed, bed_drawers: cabinet = null. Với các loại tủ: bed = null.
       - sections: chia khoang từ trái sang phải. Khoang rộng hơn 600 mm nên có 2 cánh,
         khoang 300-600 mm dùng 1 cánh. Mỗi khoang tủ áo thường rộng 400-900 mm.
         Tủ áo rộng trên 1000 mm nên chia 2-3 khoang. Khoang treo quần áo có ít đợt (0-1).

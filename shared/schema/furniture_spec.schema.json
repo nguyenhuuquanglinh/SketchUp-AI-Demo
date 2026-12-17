@@ -9,8 +9,8 @@
   "properties": {
     "type": {
       "type": "string",
-      "enum": ["wardrobe", "kitchen_base", "kitchen_wall", "bookshelf", "bed"],
-      "description": "wardrobe = tủ quần áo, kitchen_base = tủ bếp dưới, kitchen_wall = tủ bếp trên, bookshelf = kệ sách (không cánh), bed = giường"
+      "enum": ["wardrobe", "kitchen_base", "kitchen_wall", "bookshelf", "bed", "bed_drawers"],
+      "description": "wardrobe = tủ quần áo, kitchen_base = tủ bếp dưới, kitchen_wall = tủ bếp trên, bookshelf = kệ sách (không cánh), bed = giường, bed_drawers = giường có ngăn kéo"
     },
     "name": { "type": "string", "description": "Tên hiển thị, ví dụ 'Tủ áo 2 cánh'" },
     "material": {
@@ -45,7 +45,7 @@
       "items": { "type": "string" }
     },
     "cabinet": {
-      "description": "Bắt buộc với wardrobe, kitchen_base, kitchen_wall, bookshelf. null với bed.",
+      "description": "Bắt buộc với wardrobe, kitchen_base, kitchen_wall, bookshelf. null với bed, bed_drawers.",
       "anyOf": [
         { "type": "null" },
         {
@@ -79,13 +79,13 @@
       ]
     },
     "bed": {
-      "description": "Bắt buộc với bed. null với các loại tủ.",
+      "description": "Bắt buộc với bed, bed_drawers. null với các loại tủ.",
       "anyOf": [
         { "type": "null" },
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["mattress_width", "mattress_length", "frame_height", "headboard_height", "footboard_height", "slat_count", "show_mattress"],
+          "required": ["mattress_width", "mattress_length", "frame_height", "headboard_height", "footboard_height", "slat_count", "show_mattress", "drawers"],
           "properties": {
             "mattress_width": { "type": "number", "description": "Rộng nệm (mm), ví dụ 1600" },
             "mattress_length": { "type": "number", "description": "Dài nệm (mm), ví dụ 2000" },
@@ -93,7 +93,8 @@
             "headboard_height": { "type": "number", "description": "Chiều cao đầu giường tính từ sàn (mm)" },
             "footboard_height": { "type": "number", "description": "Chiều cao cuối giường (mm), bằng frame_height nếu không có vạt cao" },
             "slat_count": { "type": "integer", "description": "Số thanh phản (nan giường)" },
-            "show_mattress": { "type": "boolean", "description": "Dựng khối nệm để xem tỉ lệ" }
+            "show_mattress": { "type": "boolean", "description": "Dựng khối nệm để xem tỉ lệ" },
+            "drawers": { "type": "integer", "description": "Số ngăn kéo dưới giường: 1-4 với bed_drawers (tối đa 2 mỗi bên), 0 với bed" }
           }
         }
       ]

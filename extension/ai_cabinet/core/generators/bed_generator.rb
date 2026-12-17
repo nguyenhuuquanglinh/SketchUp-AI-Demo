@@ -6,9 +6,11 @@ module AICabinet
   module Core
     module Generators
       # Sinh các chi tiết của giường dạng hộp ván:
-      # đầu giường, cuối giường, 2 thành, 2 thanh đỡ, nan phản, đà giữa, nệm.
+      # đầu giường, cuối giường, 2 thành, 2 thanh đỡ, nan phản, đà giữa, nệm,
+      # và ngăn kéo dưới thành giường khi bed.drawers > 0 (giường có ngăn kéo).
       #
       # Hệ trục: cuối giường ở y = 0, đầu giường ở phía sau (y lớn).
+      # Dùng DrawerSlide (furniture_factory nạp trước) để lấy chiều dài ray.
       class BedGenerator
         CLEARANCE = 10.0       # khe hở giữa nệm và khung (mỗi bên)
         RAIL_HEIGHT = 200.0    # bản thành giường
@@ -18,18 +20,40 @@ module AICabinet
         SLAT_THICKNESS = 15.0
         MATTRESS_HEIGHT = 200.0
         CENTER_BEAM_MIN_WIDTH = 1400.0
+        CENTER_BEAM_WIDTH = 30.0
+        DRAWER_FLOOR_GAP = 20       # mặt hộc cách sàn (mm)
+        DRAWER_LENGTH = 700         # mỗi ngăn chiếm một ô dài 700 mm theo chiều dài giường
+        DRAWER_FOOT_OFFSET = 50     # ô đầu cách mặt trong cuối giường (mm)
+        DRAWER_BOX_GAP = 20         # hộp lùi 20 mm so với vùng mặt hộc (trên và dưới), như US-3
+        DRAWERS_PER_SIDE = 2
+
+        # Đỉnh hộp hộc = đáy thành giường - 20.
+        def self.drawer_box_top(frame_height)
+          frame_height.to_f - RAIL_HEIGHT - DRAWER_BOX_GAP
+        end
+
+        # Đáy thanh đỡ nan.
+        def self.ledger_bottom(frame_height)
+          frame_height.to_f - LEDGER_DROP - LEDGER
+        end
+
+        # Rộng khung giường (gồm 2 thành).
+        def self.frame_width(bed, thickness)
+          bed['mattress_width'].to_f + 2 * CLEARANCE + 2 * thickness.to_f
+        end
 
         def self.call(spec)
           new(spec).panels
         end
 
         def initialize(spec)
+          @spec = spec
           @bed = spec['bed']
           @t = spec['material']['thickness'].to_f
           @mw = @bed['mattress_width'].to_f
           @ml = @bed['mattress_length'].to_f
           @fh = @bed['frame_height'].to_f
-          @w = @mw + 2 * CLEARANCE + 2 * @t
+          @w = self.class.frame_width(@bed, @t)
           @l = @ml + 2 * CLEARANCE + 2 * @t
           @panels = []
         end
@@ -48,6 +72,7 @@ module AICabinet
 
           build_center_support(inner_len, ledger_top) if @mw >= CENTER_BEAM_MIN_WIDTH
           build_slats(inner_len, ledger_top)
+          build_drawers(rail_z)
 
           if @bed['show_mattress']
             add('Nệm', :mattress, @t + CLEARANCE, @t + CLEARANCE, ledger_top + SLAT_THICKNESS,
@@ -77,11 +102,52 @@ module AICabinet
 
         def build_center_support(inner_len, ledger_top)
           beam_h = 60.0
-          beam_w = 30.0
+          beam_w = CENTER_BEAM_WIDTH
           beam_z = ledger_top - beam_h
           cx = @w / 2 - beam_w / 2
           add('Đà giữa', :center_beam, cx, @t, beam_z, beam_w, inner_len, beam_h, 'solid_wood')
           add('Chân giữa', :leg, @w / 2 - 20, @l / 2 - 20, 0, 40, 40, beam_z, 'solid_wood')
+        end
+
+        # Ngăn thứ i (đếm từ 0): bên trái nếu i chẵn, bên phải nếu i lẻ; ô thứ i / 2 tính từ phía chân.
+        # Mặt hộc dưới thành giường, sát mặt ngoài; hộp mở ngang giường (theo trục x).
+        def build_drawers(rail_z)
+          count = @bed['drawers'].to_i
+          return unless count.positive?
+
+          dt = @spec['material']['door_thickness'].to_f
+          gap = @spec['production']['door_gap'].to_f
+          slide_gap = @spec['production']['drawer_slide_gap'].to_f
+          slide = DrawerSlide.fit(@spec)[0].to_f
+          box_z0 = DRAWER_FLOOR_GAP + DRAWER_BOX_GAP
+          box_h = self.class.drawer_box_top(@fh) - box_z0
+
+          count.times do |i|
+            left = i.even?
+            slot_y = @t + DRAWER_FOOT_OFFSET + (i / DRAWERS_PER_SIDE) * DRAWER_LENGTH
+            label = (i + 1).to_s
+            front_x = left ? 0 : @w - dt
+            add("Mặt hộc #{label}", :drawer_front, front_x, slot_y + gap / 2, DRAWER_FLOOR_GAP,
+                dt, DRAWER_LENGTH - gap, rail_z - DRAWER_FLOOR_GAP - gap, 'door', edges: :all)
+            next if box_h <= @t || slide <= @t
+
+            add_drawer_box(label, left, dt, slide, slot_y + slide_gap, DRAWER_LENGTH - 2 * slide_gap, box_z0, box_h)
+          end
+        end
+
+        # Hộp hộc nằm ngang: x0 = mặt trong của mặt hộc, chiều sâu hộp (theo x) = ray.
+        # Thành hộc trái / phải theo góc nhìn đứng ngoài giường nhìn vào mặt hộc.
+        def add_drawer_box(label, left, dt, depth, y0, outer_w, z0, h)
+          inner_w = outer_w - 2 * @t
+          x0 = left ? dt : @w - dt - depth
+          bottom_x = left ? x0 : x0 + @t
+          back_x = left ? x0 + depth - @t : x0
+          low_y, high_y = y0, y0 + outer_w - @t
+          left_y, right_y = left ? [high_y, low_y] : [low_y, high_y]
+          add("Thành hộc #{label} trái", :drawer_side, x0, left_y, z0, depth, @t, h)
+          add("Thành hộc #{label} phải", :drawer_side, x0, right_y, z0, depth, @t, h)
+          add("Đáy hộc #{label}", :drawer_bottom, bottom_x, y0 + @t, z0, depth - @t, inner_w, @t)
+          add("Hậu hộc #{label}", :drawer_back, back_x, y0 + @t, z0 + @t, @t, inner_w, h - @t)
         end
       end
     end

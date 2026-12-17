@@ -116,4 +116,11 @@ class HardwareTest < Minitest::Test
     assert_nil(rows.find { |r| r[:name].start_with?('Ray hộc kéo') })
     assert_equal 2, row(rows, 'Tay nắm')[:quantity]
   end
+  def test_bed_drawers_slides_and_handles
+    bed = FurnitureFactory.build('type' => 'bed_drawers')
+    assert bed.ok?, bed.errors.inspect
+    rows = Hardware.call(bed.spec, bed.panels)
+    assert_equal({ name: 'Ray hộc kéo 350 mm', unit: 'cặp', quantity: 2, detail: '1 cặp / hộc' }, row(rows, 'Ray hộc kéo 350 mm'))
+    assert_equal 2, row(rows, 'Tay nắm')[:quantity]
+  end
 end
