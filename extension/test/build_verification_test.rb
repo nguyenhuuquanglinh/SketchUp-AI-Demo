@@ -38,6 +38,22 @@ class BuildVerificationTest < Minitest::Test
     'bed' => {
       'type' => 'bed',
       'bed' => { 'mattress_width' => 2400, 'mattress_length' => 2400, 'slat_count' => 0 }
+    },
+    'bed_drawers' => {
+      'type' => 'bed_drawers',
+      'bed' => { 'mattress_width' => 700, 'mattress_length' => 1600, 'frame_height' => 700, 'drawers' => 4 }
+    },
+    'shoe_cabinet' => {
+      'type' => 'shoe_cabinet',
+      'cabinet' => { 'depth' => 300, 'sections' => [{ 'shelves' => 8, 'doors' => 2 }] }
+    },
+    'nightstand' => {
+      'type' => 'nightstand',
+      'cabinet' => { 'width' => 300, 'sections' => [{ 'drawers' => 2, 'drawer_height' => 60, 'doors' => 0, 'shelves' => 0 }] }
+    },
+    'desk' => {
+      'type' => 'desk',
+      'cabinet' => { 'width' => 2400, 'height' => 900, 'sections' => [{ 'drawers' => 2, 'drawer_height' => 140, 'doors' => 0, 'shelves' => 0 }] }
     }
   }.freeze
 
@@ -70,6 +86,11 @@ class BuildVerificationTest < Minitest::Test
   def test_every_type_has_edge_spec
     missing = Catalog.types - EDGE_SPECS.keys
     assert_empty missing, "thêm spec biên cho #{missing.join(', ')}"
+  end
+
+  def test_every_type_verified
+    assert_equal 9, Catalog.types.size
+    Catalog.types.each { |t| assert EDGE_SPECS.key?(t), "thiếu spec biên cho #{t}" }
   end
 
   def test_panel_names_unique_per_type

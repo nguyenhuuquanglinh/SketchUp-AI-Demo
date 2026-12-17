@@ -7,7 +7,8 @@ module AICabinet
       STEP = 50
       CLEARANCE = 10 # ray ngắn hơn lòng tủ tối thiểu 10 mm
 
-      SLIDE_NOTE_PATTERN = /\ARay [\d.]+ mm không vừa lòng tủ sâu [\d.]+ mm, dùng ray [\d.]+ mm\z/.freeze
+      BED_TYPES = %w[bed bed_drawers].freeze
+      SLIDE_NOTE_PATTERN = /\ARay [\d.]+ mm không vừa lòng (tủ sâu [\d.]+ mm|bàn sâu [\d.]+ mm|giường \(mỗi bên [\d.]+ mm\)), dùng ray [\d.]+ mm\z/.freeze
       LOW_NOTE_PATTERN = /\AHộc K\d+-\d+ quá thấp để làm hộp với ván [\d.]+ mm\z/.freeze
       NARROW_NOTE_PATTERN = /\AKhoang K\d+ quá hẹp để làm hộp hộc\z/.freeze
       # Ghi chú lõi tự sinh (FurnitureFactory gỡ rồi tính lại mỗi lần build).
@@ -15,14 +16,40 @@ module AICabinet
 
       module_function
 
+      # Lòng sâu cho ray (mm), theo nhóm loại:
+      #   giường: nửa rộng khung - nửa đà giữa - dày mặt hộc;
+      #   bàn học: sâu - dày ván (vách yếm);
+      #   tủ: sâu - dày hậu.
+      def available_depth(spec)
+        mat = spec['material']
+        if bed?(spec)
+          # Nạp muộn: bed_generator.rb require file này, nạp ở đầu file sẽ thành vòng require.
+          require_relative 'generators/bed_generator'
+          bed_class = Generators::BedGenerator
+          width = bed_class.frame_width(spec['bed'], mat['thickness'])
+          return width / 2 - bed_class::CENTER_BEAM_WIDTH / 2 - mat['door_thickness'].to_f
+        end
+
+        back = spec['type'] == 'desk' ? mat['thickness'] : mat['back_thickness']
+        spec['cabinet']['depth'].to_f - back.to_f
+      end
+
       # spec đã qua Defaults.apply → [chiều dài ray (mm), ghi chú hoặc nil]
       def fit(spec)
         wanted = spec['production']['drawer_slide_length'].to_f
-        inner_depth = spec['cabinet']['depth'].to_f - spec['material']['back_thickness'].to_f
+        inner_depth = available_depth(spec)
         return [fmt(wanted), nil] unless inner_depth - CLEARANCE < wanted
 
         usable = (((inner_depth - CLEARANCE) / STEP).floor * STEP)
-        [usable, "Ray #{fmt(wanted)} mm không vừa lòng tủ sâu #{fmt(inner_depth)} mm, dùng ray #{fmt(usable)} mm"]
+        room = if bed?(spec) then "giường (mỗi bên #{fmt(inner_depth)} mm)"
+               elsif spec['type'] == 'desk' then "bàn sâu #{fmt(inner_depth)} mm"
+               else "tủ sâu #{fmt(inner_depth)} mm"
+               end
+        [usable, "Ray #{fmt(wanted)} mm không vừa lòng #{room}, dùng ray #{fmt(usable)} mm"]
+      end
+
+      def bed?(spec)
+        BED_TYPES.include?(spec['type'])
       end
 
       def low_note(tag, thickness)
@@ -38,6 +65,9 @@ module AICabinet
       end
 
       def drawers?(spec)
+        bed = spec['bed']
+        return bed.is_a?(Hash) && bed['drawers'].to_i.positive? if bed?(spec)
+
         cabinet = spec['cabinet']
         return false unless cabinet.is_a?(Hash)
 

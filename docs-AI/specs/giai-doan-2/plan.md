@@ -172,10 +172,10 @@ flowchart LR
 
 | type | Nhãn | Generator | Ghi chú |
 |---|---|---|---|
-| `shoe_cabinet` | Tủ giày | CabinetGenerator | Sâu 300–380, mặc định 4 tầng (shelves = 3), 2 cánh |
+| `shoe_cabinet` | Tủ giày | CabinetGenerator | Sâu 300–380 (gợi ý cho AI và mặc định 350, không chặn: sâu 400 vẫn hợp lệ — chủ dự án duyệt 2026-12-17), mặc định 4 tầng (shelves = 3), 2 cánh |
 | `desk` | Bàn học | DeskGenerator | Mặt bàn ván (`:desk_top`, **vào bảng cắt**, khác `countertop` của bếp), 2 hông, vách yếm, hộc kéo treo 0–2 |
 | `nightstand` | Tủ đầu giường | CabinetGenerator | 450 × 550 × 400, 2 hộc kéo, không cánh |
-| `bed_drawers` | Giường có ngăn kéo | BedGenerator (`drawers: 2`) | 2 hộc ở hai bên, phía chân giường, nằm dưới thanh đỡ; `frame_height` tối thiểu 420. Validator kiểm khoảng hở giữa đỉnh hộc và đáy thanh đỡ ≥ 10 mm (AS-5.4) |
+| `bed_drawers` | Giường có ngăn kéo | BedGenerator (`bed.drawers` 1–4, mặc định 2) | Ngăn kéo hai bên, phía chân giường, nằm dưới thanh đỡ; người dùng chọn 1–4 ngăn, tối đa 2 ngăn mỗi bên, xếp lần lượt trái, phải, trái, phải; ngăn thứ hai mỗi bên nằm sau ngăn thứ nhất (về phía đầu giường). `frame_height` tối thiểu 420. Validator kiểm khoảng hở giữa đỉnh hộc và đáy thanh đỡ ≥ 10 mm (AS-5.4) |
 
 ## Data model
 

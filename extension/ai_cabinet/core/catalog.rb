@@ -15,7 +15,11 @@ module AICabinet
         'kitchen_base' => 'Tủ bếp dưới',
         'kitchen_wall' => 'Tủ bếp trên',
         'bookshelf' => 'Kệ sách',
-        'bed' => 'Giường'
+        'shoe_cabinet' => 'Tủ giày',
+        'nightstand' => 'Tủ đầu giường',
+        'desk' => 'Bàn học',
+        'bed' => 'Giường',
+        'bed_drawers' => 'Giường có ngăn kéo'
       }.freeze
 
       module_function

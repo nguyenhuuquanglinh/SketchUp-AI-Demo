@@ -143,7 +143,7 @@ Phạm vi kiểm chứng gồm hai lớp: (1) **lệnh cầu nối** backend g�
 * **FR-19** Dùng mẫu tạo ra thiết kế mới, độc lập với mẫu.
 
 **Loại nội thất mới (US-5)**
-* **FR-20** Thêm 4 loại: tủ giày, bàn học (hông ván), tủ đầu giường, giường có 2 ngăn kéo hai bên phía chân giường — mỗi loại có mặc định, ràng buộc, xem trước, lệnh dựng, bảng cắt.
+* **FR-20** Thêm 4 loại: tủ giày, bàn học (hông ván), tủ đầu giường, giường có ngăn kéo hai bên phía chân giường (người dùng chọn 1–4 ngăn, tối đa 2 ngăn mỗi bên; mặc định 2) — mỗi loại có mặc định, ràng buộc, xem trước, lệnh dựng, bảng cắt.
 * **FR-21** Danh sách loại trên giao diện tự cập nhật.
 
 **Gợi ý phương án (US-6)**

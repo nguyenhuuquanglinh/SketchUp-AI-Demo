@@ -23,7 +23,23 @@ class CutListTest < Minitest::Test
       'type' => 'bookshelf',
       'cabinet' => { 'plinth_height' => 0, 'sections' => Array.new(4) { { 'shelves' => 6 } } }
     },
-    'bed' => { 'type' => 'bed', 'bed' => { 'mattress_width' => 2400, 'mattress_length' => 2400, 'slat_count' => 0 } }
+    'bed' => { 'type' => 'bed', 'bed' => { 'mattress_width' => 2400, 'mattress_length' => 2400, 'slat_count' => 0 } },
+    'bed_drawers' => {
+      'type' => 'bed_drawers',
+      'bed' => { 'mattress_width' => 700, 'mattress_length' => 1600, 'frame_height' => 700, 'drawers' => 4 }
+    },
+    'shoe_cabinet' => {
+      'type' => 'shoe_cabinet',
+      'cabinet' => { 'depth' => 300, 'sections' => [{ 'shelves' => 8, 'doors' => 2 }] }
+    },
+    'nightstand' => {
+      'type' => 'nightstand',
+      'cabinet' => { 'width' => 300, 'sections' => [{ 'drawers' => 2, 'drawer_height' => 60, 'doors' => 0, 'shelves' => 0 }] }
+    },
+    'desk' => {
+      'type' => 'desk',
+      'cabinet' => { 'width' => 2400, 'height' => 900, 'sections' => [{ 'drawers' => 2, 'drawer_height' => 140, 'doors' => 0, 'shelves' => 0 }] }
+    }
   }.freeze
 
   WARDROBE = {
@@ -116,6 +132,31 @@ class CutListTest < Minitest::Test
     assert_equal '70 × 15', slat[:section]
     assert wood.any? { |w| w[:name] == 'Đà giữa' }
     assert wood.any? { |w| w[:name] == 'Chân giữa' }
+  end
+
+  def test_default_shoe_cabinet
+    list, = cut_list_of('type' => 'shoe_cabinet')
+    assert_equal 3, row(list, 'Đợt × 3')[:quantity]
+  end
+
+  def test_default_nightstand
+    list, = cut_list_of('type' => 'nightstand')
+    assert_equal 2, row(list, 'Mặt hộc × 2')[:quantity]
+    assert_equal 4, row(list, 'Thành hộc × 4')[:quantity]
+  end
+
+  def test_default_desk_top_is_in_cut_list
+    list, = cut_list_of('type' => 'desk')
+    top = row(list, 'Mặt bàn')
+    assert_equal 'desk_top', top[:role].to_s
+    assert_empty list[:countertop]
+    assert_equal 1, row(list, 'Mặt hộc')[:quantity]
+    assert row(list, 'Vách yếm')
+  end
+
+  def test_default_bed_drawers
+    list, = cut_list_of('type' => 'bed_drawers')
+    assert_equal 2, row(list, 'Mặt hộc × 2')[:quantity]
   end
 
   def test_default_kitchen_base_countertop

@@ -13,14 +13,17 @@ class CoreRoutesTest < Minitest::Test
     use_sketchup(TestDoubles::FakeSketchupClient.new('ping' => { 'version' => '0.2.0', 'sketchup_version' => '26.0' }))
   end
 
-  def test_catalog_lists_five_types_with_labels
+  def test_catalog_lists_types_with_labels
     get '/api/v1/catalog'
     assert_equal 200, last_response.status
     types = json['types']
-    assert_equal 5, types.size
+    assert_equal 9, types.size
     bed = types.find { |t| t['type'] == 'bed' }
     assert_equal 'Giường', bed['label']
     assert_equal 'bed', bed['default_spec']['type']
+    drawers = types.find { |t| t['type'] == 'bed_drawers' }
+    assert_equal 'Giường có ngăn kéo', drawers['label']
+    assert_equal 2, drawers['default_spec']['bed']['drawers']
   end
 
   def test_preview_valid_spec_returns_panels

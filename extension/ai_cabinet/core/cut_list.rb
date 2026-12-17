@@ -14,13 +14,13 @@ module AICabinet
         'drawer_side' => 'Thành hộc', 'drawer_back' => 'Hậu hộc', 'drawer_bottom' => 'Đáy hộc',
         'headboard' => 'Đầu giường', 'footboard' => 'Cuối giường', 'side_rail' => 'Thành giường',
         'ledger' => 'Thanh đỡ', 'slat' => 'Nan', 'center_beam' => 'Đà giữa', 'leg' => 'Chân giữa',
-        'countertop' => 'Mặt bàn'
+        'countertop' => 'Mặt bàn', 'desk_top' => 'Mặt bàn', 'modesty' => 'Vách yếm'
       }.freeze
 
       # Trục của cạnh được dán với tấm dán cạnh trước (:front).
       FRONT_EDGE_AXIS = {
         'side' => :z, 'divider' => :z,
-        'top' => :x, 'bottom' => :x, 'shelf' => :x, 'plinth' => :x,
+        'top' => :x, 'bottom' => :x, 'shelf' => :x, 'plinth' => :x, 'modesty' => :x,
         'headboard' => :x, 'footboard' => :x,
         'side_rail' => :y
       }.freeze

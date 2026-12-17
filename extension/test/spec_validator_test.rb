@@ -106,4 +106,109 @@ class SpecValidatorTest < Minitest::Test
     r = FurnitureFactory.build('type' => 'wardrobe', 'material' => 'abc')
     refute_empty r.errors
   end
+  def bed_errors(type, bed)
+    SpecValidator.validate(Defaults.apply('type' => type, 'bed' => bed))
+  end
+
+  def test_bed_drawers_frame_height_at_least_420
+    assert_includes bed_errors('bed_drawers', 'frame_height' => 400),
+                    'bed.frame_height = 400 phải >= 420 với giường có ngăn kéo'
+    assert_equal [], bed_errors('bed_drawers', 'frame_height' => 420)
+    assert_equal [], bed_errors('bed_drawers', 'frame_height' => 700)
+    assert_equal [], bed_errors('bed', 'frame_height' => 400)
+  end
+
+  def test_bed_drawers_count_range
+    assert_includes bed_errors('bed_drawers', 'drawers' => 5), 'bed.drawers = 5 nằm ngoài khoảng 1..4'
+    assert_includes bed_errors('bed_drawers', 'drawers' => 0), 'bed.drawers = 0 nằm ngoài khoảng 1..4'
+    (1..4).each { |n| assert_equal [], bed_errors('bed_drawers', 'drawers' => n), "drawers #{n}" }
+    errs = bed_errors('bed_drawers', 'drawers' => '2')
+    assert(errs.any? { |e| e.start_with?('bed.drawers phải là số nguyên') }, errs.inspect)
+  end
+
+  def test_plain_bed_must_have_no_drawers
+    errs = bed_errors('bed', 'drawers' => 2)
+    assert(errs.any? { |e| e.start_with?('bed.drawers') }, errs.inspect)
+    assert_equal [], bed_errors('bed', 'drawers' => 0)
+  end
+
+  def test_legacy_bed_without_drawers_key_is_valid
+    assert_equal [], SpecValidator.validate(Defaults.apply('type' => 'bed', 'bed' => { 'mattress_width' => 1200 }))
+  end
+
+  # --- Bàn học (US-5, T502) ---
+
+  def desk_errors(cabinet = {}, section = {}, extra_sections = [])
+    sec = { 'drawers' => 1, 'drawer_height' => 140, 'doors' => 0, 'shelves' => 0 }.merge(section)
+    cab = { 'sections' => [sec] + extra_sections }.merge(cabinet)
+    SpecValidator.validate(Defaults.apply('type' => 'desk', 'cabinet' => cab))
+  end
+
+  def test_desk_default_valid
+    assert_equal [], SpecValidator.validate(Defaults.apply('type' => 'desk'))
+    assert_equal [], desk_errors({}, 'drawers' => 0)
+    assert_equal [], desk_errors({}, 'drawers' => 2)
+  end
+
+  # Rộng tối thiểu khi có hộc: 2 × 17 + 400 + 17 + 500 = 951.
+  def test_desk_too_narrow_for_leg_room
+    errs = desk_errors('width' => 900)
+    assert(errs.any? { |e| e.start_with?('cabinet.width') && e.include?('chỗ để chân') }, errs.inspect)
+    errs = desk_errors('width' => 600)
+    assert(errs.any? { |e| e.include?('chỗ để chân') }, errs.inspect)
+    assert_equal [], desk_errors('width' => 951)
+    assert_equal [], desk_errors({ 'width' => 600 }, 'drawers' => 0)
+  end
+
+  def test_desk_each_wrong_field_has_own_error
+    errs = desk_errors({ 'plinth_height' => 50, 'height' => 1000 },
+                       { 'drawers' => 3, 'doors' => 1 },
+                       [{ 'width_ratio' => 1 }])
+    %w[cabinet.sections[0].drawers cabinet.sections[0].doors cabinet.plinth_height cabinet.height].each do |field|
+      assert_equal 1, errs.count { |e| e.start_with?(field) }, "#{field}: #{errs.inspect}"
+    end
+    assert_equal 1, errs.count { |e| e.start_with?('cabinet.sections ') }, errs.inspect
+  end
+
+  def test_desk_other_rules
+    assert(desk_errors({}, 'shelves' => 1).any? { |e| e.start_with?('cabinet.sections[0].shelves') })
+    assert(desk_errors('countertop' => true).any? { |e| e.start_with?('cabinet.countertop') })
+    assert(desk_errors('height' => 590).any? { |e| e.start_with?('cabinet.height') })
+    assert(desk_errors('depth' => 390).any? { |e| e.start_with?('cabinet.depth') })
+    assert(desk_errors('depth' => 910).any? { |e| e.start_with?('cabinet.depth') })
+    # Bàn thấp 600: 600 - 17 - 450 = 133 < hộc 140 → chỉ hợp lệ khi không có hộc.
+    assert_equal [], desk_errors({ 'height' => 600, 'depth' => 400 }, 'drawers' => 0)
+    assert(desk_errors('height' => 600).any? { |e| e.include?('khoảng để chân') })
+    assert_equal [], desk_errors('height' => 900, 'depth' => 900)
+  end
+
+  # Lòng dưới mặt bàn 750 - 17 = 733; chừa 450 để chân → tối đa 283 cho hộc.
+  def test_desk_drawers_leave_knee_clearance
+    errs = desk_errors({}, 'drawers' => 2, 'drawer_height' => 200)
+    assert(errs.any? { |e| e.start_with?('cabinet.sections[0]') && e.include?('khoảng để chân') }, errs.inspect)
+  end
+
+  def test_desk_bad_type_field_gives_single_error
+    errs = desk_errors({}, 'doors' => 'abc')
+    assert_equal 1, errs.count { |e| e.start_with?('cabinet.sections[0].doors') }, errs.inspect
+    errs = desk_errors({}, 'drawers' => 11)
+    assert_equal 1, errs.count { |e| e.start_with?('cabinet.sections[0]') }, errs.inspect
+    errs = desk_errors({}, 'shelves' => 'x')
+    assert_equal 1, errs.count { |e| e.start_with?('cabinet.sections[0].shelves') }, errs.inspect
+  end
+  # Chiều cao ngoài khoảng: chỉ một lỗi cho cabinet.height, không kèm lỗi hộc với số âm.
+  def test_desk_out_of_range_height_single_error
+    errs = desk_errors('height' => 100)
+    assert_equal 1, errs.count { |e| e.start_with?('cabinet.height') }, errs.inspect
+    assert(errs.none? { |e| e.include?('khoảng để chân') }, errs.inspect)
+    errs = desk_errors('height' => 950)
+    assert_equal 1, errs.count { |e| e.start_with?('cabinet.height') }, errs.inspect
+  end
+
+  # Các tổ hợp cực trị mà prompt gợi ý cho AI phải hợp lệ (ván 17).
+  def test_desk_prompt_extremes_valid
+    [[720, 1, 150], [760, 1, 150], [720, 2, 125], [750, 2, 140], [760, 2, 145]].each do |h, n, dh|
+      assert_equal [], desk_errors({ 'height' => h }, 'drawers' => n, 'drawer_height' => dh), [h, n, dh].inspect
+    end
+  end
 end

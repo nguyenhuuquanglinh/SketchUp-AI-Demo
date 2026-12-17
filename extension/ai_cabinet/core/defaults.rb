@@ -54,13 +54,51 @@ module AICabinet
           },
           'bed' => nil
         },
+        'shoe_cabinet' => {
+          'name' => 'Tủ giày',
+          'cabinet' => {
+            'width' => 1000, 'height' => 1000, 'depth' => 350,
+            'plinth_height' => 50, 'countertop' => false,
+            'sections' => [{ 'shelves' => 3, 'doors' => 2 }]
+          },
+          'bed' => nil
+        },
+        'nightstand' => {
+          'name' => 'Tủ đầu giường',
+          'cabinet' => {
+            'width' => 450, 'height' => 550, 'depth' => 400,
+            'plinth_height' => 50, 'countertop' => false,
+            'sections' => [{ 'drawers' => 2, 'drawer_height' => 230, 'doors' => 0, 'shelves' => 0 }]
+          },
+          'bed' => nil
+        },
+        'desk' => {
+          'name' => 'Bàn học',
+          'cabinet' => {
+            'width' => 1200, 'height' => 750, 'depth' => 600,
+            'plinth_height' => 0, 'countertop' => false,
+            'sections' => [{ 'drawers' => 1, 'drawer_height' => 140, 'doors' => 0, 'shelves' => 0 }]
+          },
+          'bed' => nil
+        },
         'bed' => {
           'name' => 'Giường',
           'cabinet' => nil,
           'bed' => {
             'mattress_width' => 1600, 'mattress_length' => 2000,
             'frame_height' => 350, 'headboard_height' => 1000,
-            'footboard_height' => 350, 'slat_count' => 12, 'show_mattress' => true
+            'footboard_height' => 350, 'slat_count' => 12, 'show_mattress' => true,
+            'drawers' => 0
+          }
+        },
+        'bed_drawers' => {
+          'name' => 'Giường có ngăn kéo',
+          'cabinet' => nil,
+          'bed' => {
+            'mattress_width' => 1600, 'mattress_length' => 2000,
+            'frame_height' => 450, 'headboard_height' => 1000,
+            'footboard_height' => 450, 'slat_count' => 12, 'show_mattress' => true,
+            'drawers' => 2
           }
         }
       }.freeze

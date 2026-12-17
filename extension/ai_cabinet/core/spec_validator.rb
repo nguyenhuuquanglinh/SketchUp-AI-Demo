@@ -1,5 +1,8 @@
 # frozen_string_literal: true
 
+require_relative 'generators/bed_generator'
+require_relative 'generators/desk_generator'
+
 module AICabinet
   module Core
     # Kiểm tra FurnitureSpec (đã qua Defaults.apply). Ruby thuần, không phụ
@@ -7,8 +10,15 @@ module AICabinet
     #
     #   errors = SpecValidator.validate(spec)  # => [] nếu hợp lệ
     class SpecValidator
-      TYPES = %w[wardrobe kitchen_base kitchen_wall bookshelf bed].freeze
-      CABINET_TYPES = (TYPES - ['bed']).freeze
+      TYPES = %w[wardrobe kitchen_base kitchen_wall bookshelf shoe_cabinet nightstand desk bed bed_drawers].freeze
+      BED_TYPES = %w[bed bed_drawers].freeze
+      CABINET_TYPES = (TYPES - BED_TYPES).freeze
+      BED_DRAWERS_MIN_FRAME_HEIGHT = 420
+      BED_DRAWERS_RANGE = [1, 4].freeze
+      DRAWER_LEDGER_CLEARANCE = 10 # đỉnh hộp hộc thấp hơn đáy thanh đỡ tối thiểu (mm)
+      DESK_LIMITS = { 'height' => [600, 900], 'depth' => [400, 900] }.freeze
+      DESK_MAX_DRAWERS = 2
+      MAX_DRAWERS_PER_SECTION = 10 # số hộc kéo tối đa mỗi khoang (mọi loại tủ)
       HEX_COLOR = /\A#[0-9a-fA-F]{6}\z/.freeze
 
       # [min, max] theo mm
@@ -63,6 +73,7 @@ module AICabinet
 
         if CABINET_TYPES.include?(type)
           validate_cabinet(@spec['cabinet'])
+          validate_desk(@spec['cabinet']) if type == 'desk'
         else
           validate_bed(@spec['bed'])
         end
@@ -126,7 +137,7 @@ module AICabinet
           @errors << "#{path}.width_ratio phải > 0" unless s['width_ratio'].to_f.positive?
           check_int(path, s, 'shelves', 0, 20)
           check_int(path, s, 'doors', 0, 2)
-          check_int(path, s, 'drawers', 0, 10)
+          check_int(path, s, 'drawers', 0, MAX_DRAWERS_PER_SECTION)
           check_range(path, 'drawer_height', s['drawer_height'], [60, 600]) if s['drawers'].to_i.positive?
           next unless ratio_sum.positive?
 
@@ -140,7 +151,8 @@ module AICabinet
         inner_h = cab['height'].to_f - cab['plinth_height'].to_f - 2 * t
         sections.each_with_index do |s, i|
           drawers_h = s['drawers'].to_i * s['drawer_height'].to_f
-          if drawers_h > inner_h
+          # drawers ngoài 0..MAX_DRAWERS_PER_SECTION đã bị check_int báo, không báo thêm lỗi chiều cao.
+          if drawers_h > inner_h && s['drawers'].is_a?(Integer) && s['drawers'] <= MAX_DRAWERS_PER_SECTION
             @errors << "cabinet.sections[#{i}]: tổng chiều cao hộc kéo #{drawers_h.round} mm vượt lòng tủ #{inner_h.round} mm"
           end
           free_h = inner_h - drawers_h - s['shelves'].to_i * t
@@ -150,8 +162,68 @@ module AICabinet
         end
       end
 
+      # Bàn học: đúng 1 khoang, chỉ có hộc treo (0–2), không len chân, không mặt đá.
+      def validate_desk(cab)
+        return unless cab.is_a?(Hash)
+
+        # Ngoài khoảng chung của cabinet thì check_range đã báo: không báo thêm khoảng của bàn.
+        DESK_LIMITS.each do |key, limits|
+          value = cab[key]
+          next unless value.is_a?(Numeric) && value.between?(*LIMITS.fetch("cabinet.#{key}"))
+
+          check_range('cabinet', key, value, limits)
+        end
+        if cab['plinth_height'].is_a?(Numeric) && cab['plinth_height'] != 0
+          @errors << "cabinet.plinth_height = #{cab['plinth_height']} phải = 0 với bàn học"
+        end
+        @errors << 'cabinet.countertop phải = false với bàn học (mặt bàn là ván)' unless cab['countertop'] == false
+        sections = cab['sections']
+        return unless sections.is_a?(Array) && !sections.empty?
+
+        @errors << "cabinet.sections phải có đúng 1 khoang với bàn học (nhận: #{sections.size})" if sections.size != 1
+        s = sections[0]
+        return unless s.is_a?(Hash)
+
+        %w[shelves doors].each do |k|
+          next unless s[k].is_a?(Integer) && s[k] != 0
+
+          @errors << "cabinet.sections[0].#{k} = #{s[k].inspect} phải = 0 với bàn học"
+        end
+        drawers = s['drawers']
+        # drawers > MAX_DRAWERS_PER_SECTION đã bị check_int báo, không báo lần hai.
+        if drawers.is_a?(Integer) && drawers > DESK_MAX_DRAWERS && drawers <= MAX_DRAWERS_PER_SECTION
+          @errors << "cabinet.sections[0].drawers = #{drawers} nằm ngoài khoảng 0..#{DESK_MAX_DRAWERS} với bàn học"
+        end
+        validate_desk_drawer_room(cab, s)
+      end
+
+      def validate_desk_drawer_room(cab, section)
+        drawers = section['drawers']
+        return unless drawers.is_a?(Integer) && drawers.positive? && drawers <= DESK_MAX_DRAWERS
+
+        gen = Generators::DeskGenerator
+        t = @spec['material']['thickness']
+        width = cab['width']
+        if width.is_a?(Numeric) && t.is_a?(Numeric) && width < gen.min_width(t)
+          @errors << "cabinet.width = #{width} quá hẹp cho bàn có hộc: cần >= #{DrawerSlide.fmt(gen.min_width(t))} mm " \
+                     "(2 hông + cột hộc #{gen::DRAWER_COLUMN} + vách treo + chỗ để chân #{gen::MIN_LEG_ROOM})"
+        end
+        height = cab['height']
+        dh = section['drawer_height']
+        return unless height.is_a?(Numeric) && t.is_a?(Numeric) && dh.is_a?(Numeric)
+        # Chiều cao bàn sai đã có lỗi riêng; tính chỗ để chân lúc này chỉ ra số vô nghĩa.
+        return unless height.between?(*DESK_LIMITS['height'])
+
+        total = section['drawers'] * dh
+        max = gen.max_drawers_height(height, t)
+        return unless total > max
+
+        @errors << "cabinet.sections[0]: tổng chiều cao hộc #{DrawerSlide.fmt(total)} mm vượt #{DrawerSlide.fmt(max)} mm " \
+                   "(cần chừa khoảng để chân #{gen::KNEE_CLEARANCE} mm dưới mặt bàn)"
+      end
+
       def validate_bed(bed)
-        return @errors << "bed là bắt buộc với type 'bed'" unless bed.is_a?(Hash)
+        return @errors << "bed là bắt buộc với type '#{@spec['type']}'" unless bed.is_a?(Hash)
 
         %w[mattress_width mattress_length frame_height headboard_height footboard_height].each do |k|
           check_range('bed', k, bed[k])
@@ -159,6 +231,25 @@ module AICabinet
         check_int('bed', bed, 'slat_count', *LIMITS['bed.slat_count'])
         if bed['headboard_height'].to_f < bed['frame_height'].to_f
           @errors << 'bed.headboard_height phải >= bed.frame_height'
+        end
+        if @spec['type'] == 'bed_drawers'
+          validate_bed_drawers(bed)
+        elsif bed['drawers'] != 0
+          @errors << "bed.drawers = #{bed['drawers'].inspect} phải = 0 với type 'bed' (giường có ngăn kéo dùng type 'bed_drawers')"
+        end
+      end
+
+      def validate_bed_drawers(bed)
+        check_int('bed', bed, 'drawers', *BED_DRAWERS_RANGE)
+        fh = bed['frame_height']
+        return unless fh.is_a?(Numeric)
+
+        if fh < BED_DRAWERS_MIN_FRAME_HEIGHT
+          @errors << "bed.frame_height = #{fh} phải >= #{BED_DRAWERS_MIN_FRAME_HEIGHT} với giường có ngăn kéo"
+        end
+        gen = Generators::BedGenerator
+        if gen.drawer_box_top(fh) > gen.ledger_bottom(fh) - DRAWER_LEDGER_CLEARANCE
+          @errors << "bed.frame_height = #{fh}: đỉnh hộp hộc phải thấp hơn đáy thanh đỡ ít nhất #{DRAWER_LEDGER_CLEARANCE} mm"
         end
       end
 

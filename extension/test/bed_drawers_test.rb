@@ -1,0 +1,225 @@
+# frozen_string_literal: true
+
+require 'minitest/autorun'
+require_relative '../ai_cabinet/core/furniture_factory'
+require_relative '../ai_cabinet/core/hardware'
+require_relative '../ai_cabinet/core/drawer_slide'
+
+# Giường có ngăn kéo (US-5, T504): mặt hộc dưới thành giường, hộp mở ngang giường,
+# 1–4 ngăn, tối đa 2 mỗi bên, xếp từ phía chân giường.
+class BedDrawersTest < Minitest::Test
+  include AICabinet::Core
+
+  EPS = 0.01
+  T = 17.0 # ván mặc định
+  BOX_ROLES = %i[drawer_side drawer_back drawer_bottom].freeze
+  GEN = Generators::BedGenerator
+
+  def build(bed = {}, type = 'bed_drawers')
+    result = FurnitureFactory.build('type' => type, 'bed' => bed)
+    assert result.ok?, result.errors.inspect
+    result
+  end
+
+  def frame_width(result)
+    result.panels.find { |p| p.name == 'Đầu giường' }.size_x
+  end
+
+  def fronts(result)
+    result.panels.select { |p| p.role == :drawer_front }
+  end
+
+  def left_fronts(result)
+    w = frame_width(result)
+    fronts(result).select { |p| p.max_x < w / 2 }.sort_by(&:y)
+  end
+
+  def right_fronts(result)
+    w = frame_width(result)
+    fronts(result).select { |p| p.x > w / 2 }.sort_by(&:y)
+  end
+
+  def overlap?(a, b)
+    a.x < b.max_x - EPS && b.x < a.max_x - EPS &&
+      a.y < b.max_y - EPS && b.y < a.max_y - EPS &&
+      a.z < b.max_z - EPS && b.z < a.max_z - EPS
+  end
+
+  def assert_within_y(panel, lo, hi)
+    assert_operator panel.y, :>=, lo - EPS, "#{panel.name} y = #{panel.y} < #{lo}"
+    assert_operator panel.max_y, :<=, hi + EPS, "#{panel.name} max_y = #{panel.max_y} > #{hi}"
+  end
+
+  def test_default_has_two_drawers_at_foot_end
+    result = build
+    assert_equal 2, fronts(result).size
+    assert_equal 2, result.panels.count { |p| p.role == :drawer_bottom }
+    left = left_fronts(result)
+    right = right_fronts(result)
+    assert_equal 1, left.size
+    assert_equal 1, right.size
+    assert_in_delta 0, left[0].x, EPS
+    assert_in_delta frame_width(result), right[0].max_x, EPS
+    [left[0], right[0]].each { |f| assert_within_y(f, T + 50, T + 750) }
+  end
+
+  def test_four_drawers_two_per_side
+    result = build('drawers' => 4)
+    left = left_fronts(result)
+    right = right_fronts(result)
+    assert_equal 2, left.size
+    assert_equal 2, right.size
+    [left[0], right[0]].each { |f| assert_within_y(f, T + 50, T + 750) }
+    [left[1], right[1]].each { |f| assert_within_y(f, T + 750, T + 1450) }
+    assert_equal 4, result.panels.count { |p| p.role == :drawer_bottom }
+
+    one = build('drawers' => 1)
+    assert_equal 1, left_fronts(one).size
+    assert_equal 0, right_fronts(one).size
+
+    three = build('drawers' => 3)
+    assert_equal 2, left_fronts(three).size
+    assert_equal 1, right_fronts(three).size
+  end
+
+  def test_front_spans_floor_gap_to_rail
+    result = build('frame_height' => 450)
+    rail = result.panels.find { |p| p.name == 'Thành trái' }
+    front = left_fronts(result)[0]
+    assert_in_delta GEN::DRAWER_FLOOR_GAP, front.z, EPS
+    assert_operator front.max_z, :<, rail.z
+    assert_in_delta T, front.size_x, EPS # dày mặt hộc = door_thickness 17
+  end
+
+  def test_boxes_clear_ledgers
+    [420, 700].each do |fh|
+      result = build('frame_height' => fh, 'drawers' => 4)
+      ledger_z = result.panels.select { |p| p.role == :ledger }.map(&:z).min
+      boxes = result.panels.select { |p| BOX_ROLES.include?(p.role) }
+      refute_empty boxes
+      top = boxes.map(&:max_z).max
+      assert_operator top, :<=, ledger_z - 10 + EPS, "frame_height #{fh}: đỉnh hộp #{top}, đáy thanh đỡ #{ledger_z}"
+      rail = result.panels.find { |p| p.name == 'Thành trái' }
+      fronts(result).each { |f| assert_operator f.max_z, :<=, rail.z + EPS, "#{f.name} trùm thành giường" }
+    end
+  end
+
+  def test_no_overlap
+    [700, 1600, 2400].each do |mw|
+      [1600, 2000].each do |ml|
+        [420, 700].each do |fh|
+          result = build('mattress_width' => mw, 'mattress_length' => ml, 'frame_height' => fh, 'drawers' => 4)
+          solid = result.panels.reject { |p| p.role == :mattress }
+          solid.combination(2).each do |a, b|
+            refute overlap?(a, b), "nệm #{mw}x#{ml}, cao #{fh}: #{a.name} chồng lấn #{b.name}"
+          end
+        end
+      end
+    end
+  end
+
+  def test_slide_length_fits_half_width
+    result = build('mattress_width' => 700, 'drawers' => 4)
+    w = frame_width(result)
+    limit = w / 2 - 15 - T - 10
+    length = DrawerSlide.fit(result.spec)[0]
+    assert_operator length, :<=, limit
+    assert_equal 0, length % 50
+    assert_equal 300, length # (754 / 2 - 15 - 17 - 10) = 335 → 300
+    # mỗi bên: 754 / 2 - 15 - 17 = 345
+    assert_equal ['Ray 350 mm không vừa lòng giường (mỗi bên 345 mm), dùng ray 300 mm'], result.spec['notes']
+    side = result.panels.find { |p| p.role == :drawer_side }
+    assert_in_delta length, side.size_x, EPS
+    rows = Hardware.call(result.spec, result.panels)
+    slide = rows.find { |r| r[:name].start_with?('Ray hộc kéo') }
+    assert_equal 'Ray hộc kéo 300 mm', slide[:name]
+    assert_equal 4, slide[:quantity]
+  end
+
+  def test_drawer_part_names_follow_us3
+    result = build
+    %w[1 2].each do |n|
+      ["Mặt hộc #{n}", "Thành hộc #{n} trái", "Thành hộc #{n} phải", "Đáy hộc #{n}", "Hậu hộc #{n}"].each do |name|
+        assert(result.panels.any? { |p| p.name == name }, "thiếu #{name}")
+      end
+    end
+    front = fronts(result)[0]
+    assert_equal 'door', front.material
+    assert_equal :all, front.edges
+    box = result.panels.find { |p| p.role == :drawer_side }
+    assert_equal 'carcass', box.material
+    assert_nil box.edges
+  end
+
+  def test_plain_bed_unchanged
+    plain = build({}, 'bed')
+    assert_equal 0, plain.spec['bed']['drawers']
+    expected = ['Đầu giường', 'Cuối giường', 'Thành trái', 'Thành phải', 'Thanh đỡ trái', 'Thanh đỡ phải',
+                'Đà giữa', 'Chân giữa'] + (1..12).map { |i| "Nan #{i}" } + ['Nệm']
+    assert_equal expected, plain.panels.map(&:name)
+    refute(plain.panels.any? { |p| p.name.include?('hộc') })
+    assert_empty plain.spec['notes']
+    assert_equal 'Giường', plain.spec['name']
+  end
+
+  def test_constants_and_helpers
+    assert_equal 20, GEN::DRAWER_FLOOR_GAP
+    assert_equal 700, GEN::DRAWER_LENGTH
+    assert_equal 50, GEN::DRAWER_FOOT_OFFSET
+    assert_in_delta 450 - 200 - 20, GEN.drawer_box_top(450), EPS
+    assert_in_delta 450 - 130 - 30, GEN.ledger_bottom(450), EPS
+  end
+
+  def test_drawers_predicate_and_available_depth
+    spec = Defaults.apply('type' => 'bed_drawers')
+    assert DrawerSlide.drawers?(spec)
+    refute DrawerSlide.drawers?(Defaults.apply('type' => 'bed'))
+    # nệm 1600: khung 1600 + 20 + 34 = 1654 → 827 - 15 - 17
+    assert_in_delta 795, DrawerSlide.available_depth(spec), EPS
+    assert_in_delta 580 - 6, DrawerSlide.available_depth(Defaults.apply('type' => 'wardrobe')), EPS
+    desk_like = Defaults.apply('type' => 'wardrobe').merge('type' => 'desk')
+    assert_in_delta 580 - 17, DrawerSlide.available_depth(desk_like), EPS # bàn: trừ vách yếm
+  end
+  def test_bed_slide_note_recomputed_not_duplicated
+    first = build('mattress_width' => 700)
+    again = FurnitureFactory.build(first.spec)
+    assert again.ok?, again.errors.inspect
+    slide_notes = again.spec['notes'].select { |n| n.start_with?('Ray ') }
+    assert_equal 1, slide_notes.size, again.spec['notes'].inspect
+    assert DrawerSlide.note?(slide_notes[0])
+  end
+
+  def test_default_footboard_matches_frame_height
+    bed = Defaults.apply('type' => 'bed_drawers')['bed']
+    assert_equal 450, bed['frame_height']
+    assert_equal 450, bed['footboard_height']
+  end
+
+  # Spec tủ mang khối bed lạc (AI / dữ liệu cũ) vẫn tính ray theo tủ, không theo giường.
+  def test_cabinet_with_stray_bed_uses_cabinet_slide
+    spec = { 'type' => 'wardrobe', 'bed' => { 'show_mattress' => false },
+             'cabinet' => { 'sections' => [{ 'drawers' => 2, 'drawer_height' => 200 }] } }
+    result = FurnitureFactory.build(spec)
+    assert result.ok?, result.errors.inspect
+    assert_equal 350, DrawerSlide.fit(result.spec)[0]
+    assert_equal 2, result.panels.count { |p| p.role == :drawer_bottom }
+    refute(result.spec['notes'].any? { |n| n.start_with?('Ray ') }, result.spec['notes'].inspect)
+  end
+
+  # bed_generator.rb tự nạp đủ phụ thuộc (DrawerSlide), không vòng require.
+  def test_bed_generator_loads_alone
+    lib = File.expand_path('../ai_cabinet/core/generators/bed_generator', __dir__)
+    code = <<~RUBY
+      require #{lib.inspect}
+      spec = { 'type' => 'bed_drawers', 'material' => { 'thickness' => 17, 'door_thickness' => 17 },
+               'production' => { 'door_gap' => 3, 'drawer_slide_gap' => 13, 'drawer_slide_length' => 350 },
+               'bed' => { 'mattress_width' => 1600, 'mattress_length' => 2000, 'frame_height' => 450,
+                          'headboard_height' => 1000, 'footboard_height' => 450, 'slat_count' => 2,
+                          'show_mattress' => false, 'drawers' => 2 } }
+      panels = AICabinet::Core::Generators::BedGenerator.call(spec)
+      print panels.count { |p| p.role == :drawer_bottom }
+    RUBY
+    out = IO.popen([RbConfig.ruby, '-w', '-e', code], err: %i[child out], &:read)
+    assert_equal '2', out
+  end
+end

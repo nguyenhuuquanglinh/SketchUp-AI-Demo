@@ -2,7 +2,19 @@
 
 Mô tả nội thất bằng lời ("tủ áo 3 cánh 1m5, khoang giữa 2 hộc kéo") → Claude điền thông số → SketchUp dựng mô hình 3D, mỗi tấm ván là một component.
 
-Hỗ trợ: tủ quần áo, tủ bếp dưới, tủ bếp trên, kệ sách, giường.
+Hỗ trợ 9 loại nội thất:
+
+| Nhãn | `type` | Ghi chú |
+|---|---|---|
+| Tủ quần áo | `wardrobe` | Nhiều khoang: cánh, đợt, hộc kéo |
+| Tủ bếp dưới | `kitchen_base` | Có mặt bàn bếp (không vào bảng cắt) |
+| Tủ bếp trên | `kitchen_wall` | Treo tường |
+| Kệ sách | `bookshelf` | Nhiều khoang đợt |
+| Giường | `bed` | Đầu, cuối, thành, thanh đỡ, nan |
+| Tủ giày | `shoe_cabinet` | Mặc định sâu 350 (gợi ý 300–380, không chặn), 4 tầng, 2 cánh |
+| Bàn học | `desk` | Mặt bàn vào bảng cắt, vách yếm, hộc treo bên phải 0–2 |
+| Tủ đầu giường | `nightstand` | Mặc định 2 hộc kéo, không cánh |
+| Giường có ngăn kéo | `bed_drawers` | Như giường, 1–4 ngăn kéo, tối đa 2 mỗi bên |
 
 Tài liệu: [01 – phân tích khả thi](docs-AI/01-phan-tich-kha-thi-ai-sketchup.md) · [03 – thiết kế Docker + cầu nối](docs-AI/03-thiet-ke-docker-bridge.md) · [04 – plan triển khai](docs-AI/04-plan-implement-docker-bridge.md) · [SketchUp Ruby API trong dự án](docs-AI/sketchup-ruby-api/README.md)
 
@@ -184,7 +196,7 @@ Hai extension chạy song song được: `ai_cabinet` dựng tủ (cổng 9876),
 
 1. Thêm giá trị vào `type.enum` trong `shared/schema/furniture_spec.schema.json` (và object tham số nếu cần). `make test` sẽ sinh lại type cho UI.
 2. Thêm mặc định vào `Core::Defaults::BY_TYPE`, nhãn vào `Core::Catalog::LABELS`, ràng buộc vào `Core::SpecValidator`.
-3. Viết generator có `.call(spec) → [Panel]`, đăng ký vào `Core::FurnitureFactory::REGISTRY`, kèm test. `catalog_test` kiểm tra schema, nhãn và registry có khớp nhau không.
+3. Viết generator có `.call(spec) → [Panel]`, đăng ký vào `Core::FurnitureFactory::REGISTRY`, kèm test. `catalog_test` kiểm tra schema, nhãn và registry có khớp nhau không. Thêm loại vào `SpecValidator::TYPES` và một spec biên vào `EDGE_SPECS` của `extension/test/build_verification_test.rb` và `extension/test/cut_list_test.rb` (`test_every_type_verified` sẽ đỏ nếu thiếu).
 4. Bổ sung quy ước kích thước cho AI trong `server/lib/ai_furniture/services/prompt.rb`.
 
 UI tự hiện loại mới vì danh sách loại lấy từ `GET /api/v1/catalog`.

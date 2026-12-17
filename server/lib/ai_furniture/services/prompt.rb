@@ -17,13 +17,22 @@ module AIFurniture
           len chân 100, countertop = true.
         * kitchen_wall: tủ bếp trên. Cao 600-800, sâu 300-350, plinth_height = 0, countertop = false.
         * bookshelf: kệ sách, kệ trang trí, tủ không cánh. Sâu 250-350, doors = 0.
+        * shoe_cabinet: tủ giày. Sâu 300-380, "N tầng" = shelves N-1.
+        * nightstand: tủ đầu giường, tab đầu giường. 400-500 × 500-600 × 350-450, hộc kéo, doors = 0.
+        * desk: bàn học, bàn làm việc. Cao 720-760, sâu 500-650; cabinet.sections đúng 1 khoang,
+          drawers 0-2 (hộc treo bên phải), drawer_height 120-150 và phải giữ
+          drawers × drawer_height ≤ cao − dày ván − 450 (chừa chỗ để chân 450 mm dưới mặt bàn):
+          2 hộc thường drawer_height 125 (cao 720) đến 140 (cao 750). doors = 0, shelves = 0,
+          plinth_height = 0, countertop = false.
         * bed: giường. Nệm đơn 1000-1200, đôi 1400-1600, king 1800-2000; dài 2000.
-          frame_height 300-450, headboard_height 900-1200.
-      - Với type bed: cabinet = null. Với các loại tủ: bed = null.
+          frame_height 300-450, headboard_height 900-1200. Với bed thường bed.drawers = 0.
+        * bed_drawers: giường có ngăn kéo (hộc kéo dưới giường), frame_height 420-500,
+          bed.drawers 1-4 theo mô tả (mặc định 2), cabinet = null.
+      - Với type bed, bed_drawers: cabinet = null. Với các loại tủ: bed = null.
       - sections: chia khoang từ trái sang phải. Khoang rộng hơn 600 mm nên có 2 cánh,
         khoang 300-600 mm dùng 1 cánh. Mỗi khoang tủ áo thường rộng 400-900 mm.
         Tủ áo rộng trên 1000 mm nên chia 2-3 khoang. Khoang treo quần áo có ít đợt (0-1).
-      - drawers: số hộc kéo xếp từ dưới lên; drawer_height thường 150-250. Khi drawers = 0
+      - drawers: số hộc kéo xếp từ dưới lên (trừ desk: hộc treo xếp từ trên xuống); drawer_height thường 150-250. Khi drawers = 0
         vẫn đặt drawer_height = 180.
       - Vật liệu: tin nhắn thường mở đầu bằng thông số của xưởng đang dùng, gồm danh sách vật liệu.
         * material.name phải đúng tên một vật liệu trong danh sách đó. color, thickness,

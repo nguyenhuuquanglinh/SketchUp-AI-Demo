@@ -10,9 +10,18 @@
  */
 export interface FurnitureSpec {
   /**
-   * wardrobe = tủ quần áo, kitchen_base = tủ bếp dưới, kitchen_wall = tủ bếp trên, bookshelf = kệ sách (không cánh), bed = giường
+   * wardrobe = tủ quần áo, kitchen_base = tủ bếp dưới, kitchen_wall = tủ bếp trên, bookshelf = kệ sách (không cánh), shoe_cabinet = tủ giày, nightstand = tủ đầu giường, desk = bàn học, bed = giường, bed_drawers = giường có ngăn kéo
    */
-  type: "wardrobe" | "kitchen_base" | "kitchen_wall" | "bookshelf" | "bed";
+  type:
+    | "wardrobe"
+    | "kitchen_base"
+    | "kitchen_wall"
+    | "bookshelf"
+    | "shoe_cabinet"
+    | "nightstand"
+    | "desk"
+    | "bed"
+    | "bed_drawers";
   /**
    * Tên hiển thị, ví dụ 'Tủ áo 2 cánh'
    */
@@ -73,7 +82,7 @@ export interface FurnitureSpec {
    */
   notes: string[];
   /**
-   * Bắt buộc với wardrobe, kitchen_base, kitchen_wall, bookshelf. null với bed.
+   * Bắt buộc với wardrobe, kitchen_base, kitchen_wall, bookshelf, shoe_cabinet, nightstand, desk. null với bed, bed_drawers.
    */
   cabinet: null | {
     /**
@@ -123,7 +132,7 @@ export interface FurnitureSpec {
     }[];
   };
   /**
-   * Bắt buộc với bed. null với các loại tủ.
+   * Bắt buộc với bed, bed_drawers. null với các loại tủ.
    */
   bed: null | {
     /**
@@ -154,5 +163,9 @@ export interface FurnitureSpec {
      * Dựng khối nệm để xem tỉ lệ
      */
     show_mattress: boolean;
+    /**
+     * Số ngăn kéo dưới giường: 1-4 với bed_drawers (tối đa 2 mỗi bên), 0 với bed
+     */
+    drawers: number;
   };
 }
