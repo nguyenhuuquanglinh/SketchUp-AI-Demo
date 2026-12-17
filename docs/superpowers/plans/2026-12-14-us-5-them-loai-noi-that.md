@@ -79,7 +79,7 @@ Thứ tự theo rủi ro: giường → bàn → hai loại tủ chỉ có mặc
 | AS-5.2 | `desk_generator_test`: có "Mặt bàn" (`desk_top`, vào bảng cắt, không nằm ở mục mặt đá), 2 hông, vách yếm, 1 hộp hộc theo US-3 (mặt, 2 thành, hậu, đáy), ray 1 cặp. Ảnh bàn học. |
 | AS-5.3 | `catalog_test`: mặc định `nightstand` hợp lệ; test 2 hộp hộc, 0 cánh; đối chiếu lệnh dựng. |
 | AS-5.4 | `bed_drawers_test`: nệm 1600 mặc định → 2 hộp ở x đối xứng, y trong 750 mm đầu phía chân; 4 ngăn → 2 mỗi bên, ngăn thứ hai sau ngăn thứ nhất; 1 và 3 ngăn → xếp trái, phải, trái; khe đỉnh hộp ↔ đáy thanh đỡ ≥ 10; không giao thể tích với thanh đỡ, nan, đà, chân giữa. Ảnh nhìn bên hông. |
-| AS-5.5 | `spec_validator_test`: bàn hẹp, bàn có cánh, `frame_height` 400 cho `bed_drawers`, `bed.drawers` 1 → lỗi tiếng Việt nêu trường. Playwright: nhập giá trị vô lý, thấy lỗi. |
+| AS-5.5 | `spec_validator_test`: bàn hẹp, bàn có cánh, `frame_height` 400 cho `bed_drawers`, `bed.drawers` 0 hoặc 5 → lỗi tiếng Việt nêu trường. Playwright: nhập giá trị vô lý, thấy lỗi. |
 
 ## Quyết định (chủ dự án duyệt 2026-12-17)
 

@@ -9,7 +9,7 @@ class PromptTest < Minitest::Test
 
   # Gợi ý cho bàn học phải khớp ràng buộc chỗ để chân của SpecValidator (cao − dày − 450).
   def test_desk_prompt_states_drawer_height_rule
-    assert_includes PROMPT, 'drawers × drawer_height ≤ cao − 470'
+    assert_includes PROMPT, 'drawers × drawer_height ≤ cao − dày ván − 450'
     refute_match(/drawers 0-2 \(hộc treo bên phải\), drawer_height 120-150,/, PROMPT)
   end
 

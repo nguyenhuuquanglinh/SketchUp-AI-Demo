@@ -21,7 +21,7 @@ module AIFurniture
         * nightstand: tủ đầu giường, tab đầu giường. 400-500 × 500-600 × 350-450, hộc kéo, doors = 0.
         * desk: bàn học, bàn làm việc. Cao 720-760, sâu 500-650; cabinet.sections đúng 1 khoang,
           drawers 0-2 (hộc treo bên phải), drawer_height 120-150 và phải giữ
-          drawers × drawer_height ≤ cao − 470 (chừa chỗ để chân 450 mm dưới mặt bàn):
+          drawers × drawer_height ≤ cao − dày ván − 450 (chừa chỗ để chân 450 mm dưới mặt bàn):
           2 hộc thường drawer_height 125 (cao 720) đến 140 (cao 750). doors = 0, shelves = 0,
           plinth_height = 0, countertop = false.
         * bed: giường. Nệm đơn 1000-1200, đôi 1400-1600, king 1800-2000; dài 2000.

@@ -2,6 +2,9 @@ export type { FurnitureSpec } from './furniture-spec'
 import type { FurnitureSpec } from './furniture-spec'
 
 export type FurnitureType = FurnitureSpec['type']
+
+/** Loại giường (nhìn từ bên hông). Theo loại, không theo việc spec có khối `bed`. */
+export const isBedType = (type: FurnitureType | undefined) => type === 'bed' || type === 'bed_drawers'
 export type CabinetSpec = NonNullable<FurnitureSpec['cabinet']>
 export type SectionSpec = CabinetSpec['sections'][number]
 export type BedSpec = NonNullable<FurnitureSpec['bed']>

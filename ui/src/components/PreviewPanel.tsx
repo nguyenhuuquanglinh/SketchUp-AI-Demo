@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { PreviewResult } from '../types'
+import { isBedType } from '../types'
 import { CutListPanel } from './CutListPanel'
 import { ElevationView } from './ElevationView'
 
@@ -26,7 +27,7 @@ export function PreviewPanel({ result, designId }: Props) {
   }
 
   const panels = result.panels ?? []
-  const isBed = Boolean(result.spec?.bed)
+  const isBed = isBedType(result.spec?.type)
   const b = result.bounds_mm
   const size = b ? b.max.map((v, i) => Math.round(v - b.min[i])) : null
 
