@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative '../panel'
+require_relative '../drawer_slide'
 
 module AICabinet
   module Core
@@ -10,7 +11,7 @@ module AICabinet
       # và ngăn kéo dưới thành giường khi bed.drawers > 0 (giường có ngăn kéo).
       #
       # Hệ trục: cuối giường ở y = 0, đầu giường ở phía sau (y lớn).
-      # Dùng DrawerSlide (furniture_factory nạp trước) để lấy chiều dài ray.
+      # Dùng DrawerSlide để lấy chiều dài ray.
       class BedGenerator
         CLEARANCE = 10.0       # khe hở giữa nệm và khung (mỗi bên)
         RAIL_HEIGHT = 200.0    # bản thành giường

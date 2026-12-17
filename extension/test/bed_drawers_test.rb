@@ -126,7 +126,8 @@ class BedDrawersTest < Minitest::Test
     assert_operator length, :<=, limit
     assert_equal 0, length % 50
     assert_equal 300, length # (754 / 2 - 15 - 17 - 10) = 335 → 300
-    assert(result.spec['notes'].any? { |n| n.start_with?('Ray 350 mm') }, result.spec['notes'].inspect)
+    # mỗi bên: 754 / 2 - 15 - 17 = 345
+    assert_equal ['Ray 350 mm không vừa lòng giường (mỗi bên 345 mm), dùng ray 300 mm'], result.spec['notes']
     side = result.panels.find { |p| p.role == :drawer_side }
     assert_in_delta length, side.size_x, EPS
     rows = Hardware.call(result.spec, result.panels)
@@ -178,5 +179,47 @@ class BedDrawersTest < Minitest::Test
     assert_in_delta 580 - 6, DrawerSlide.available_depth(Defaults.apply('type' => 'wardrobe')), EPS
     desk_like = Defaults.apply('type' => 'wardrobe').merge('type' => 'desk')
     assert_in_delta 580 - 17, DrawerSlide.available_depth(desk_like), EPS # bàn: trừ vách yếm
+  end
+  def test_bed_slide_note_recomputed_not_duplicated
+    first = build('mattress_width' => 700)
+    again = FurnitureFactory.build(first.spec)
+    assert again.ok?, again.errors.inspect
+    slide_notes = again.spec['notes'].select { |n| n.start_with?('Ray ') }
+    assert_equal 1, slide_notes.size, again.spec['notes'].inspect
+    assert DrawerSlide.note?(slide_notes[0])
+  end
+
+  def test_default_footboard_matches_frame_height
+    bed = Defaults.apply('type' => 'bed_drawers')['bed']
+    assert_equal 450, bed['frame_height']
+    assert_equal 450, bed['footboard_height']
+  end
+
+  # Spec tủ mang khối bed lạc (AI / dữ liệu cũ) vẫn tính ray theo tủ, không theo giường.
+  def test_cabinet_with_stray_bed_uses_cabinet_slide
+    spec = { 'type' => 'wardrobe', 'bed' => { 'show_mattress' => false },
+             'cabinet' => { 'sections' => [{ 'drawers' => 2, 'drawer_height' => 200 }] } }
+    result = FurnitureFactory.build(spec)
+    assert result.ok?, result.errors.inspect
+    assert_equal 350, DrawerSlide.fit(result.spec)[0]
+    assert_equal 2, result.panels.count { |p| p.role == :drawer_bottom }
+    refute(result.spec['notes'].any? { |n| n.start_with?('Ray ') }, result.spec['notes'].inspect)
+  end
+
+  # bed_generator.rb tự nạp đủ phụ thuộc (DrawerSlide), không vòng require.
+  def test_bed_generator_loads_alone
+    lib = File.expand_path('../ai_cabinet/core/generators/bed_generator', __dir__)
+    code = <<~RUBY
+      require #{lib.inspect}
+      spec = { 'type' => 'bed_drawers', 'material' => { 'thickness' => 17, 'door_thickness' => 17 },
+               'production' => { 'door_gap' => 3, 'drawer_slide_gap' => 13, 'drawer_slide_length' => 350 },
+               'bed' => { 'mattress_width' => 1600, 'mattress_length' => 2000, 'frame_height' => 450,
+                          'headboard_height' => 1000, 'footboard_height' => 450, 'slat_count' => 2,
+                          'show_mattress' => false, 'drawers' => 2 } }
+      panels = AICabinet::Core::Generators::BedGenerator.call(spec)
+      print panels.count { |p| p.role == :drawer_bottom }
+    RUBY
+    out = IO.popen([RbConfig.ruby, '-w', '-e', code], err: %i[child out], &:read)
+    assert_equal '2', out
   end
 end

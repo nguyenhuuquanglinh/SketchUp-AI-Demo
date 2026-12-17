@@ -70,7 +70,7 @@ module AICabinet
           'bed' => {
             'mattress_width' => 1600, 'mattress_length' => 2000,
             'frame_height' => 450, 'headboard_height' => 1000,
-            'footboard_height' => 350, 'slat_count' => 12, 'show_mattress' => true,
+            'footboard_height' => 450, 'slat_count' => 12, 'show_mattress' => true,
             'drawers' => 2
           }
         }
