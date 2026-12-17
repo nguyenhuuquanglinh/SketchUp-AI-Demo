@@ -36,6 +36,8 @@ class CatalogTest < Minitest::Test
   def test_new_types_have_vietnamese_labels
     assert_equal 'Giường có ngăn kéo', Catalog.label('bed_drawers')
     assert_equal 'Bàn học', Catalog.label('desk')
+    assert_equal 'Tủ giày', Catalog.label('shoe_cabinet')
+    assert_equal 'Tủ đầu giường', Catalog.label('nightstand')
   end
 
   def test_desk_registered_and_builds

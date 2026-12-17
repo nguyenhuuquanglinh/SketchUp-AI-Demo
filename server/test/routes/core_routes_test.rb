@@ -17,7 +17,7 @@ class CoreRoutesTest < Minitest::Test
     get '/api/v1/catalog'
     assert_equal 200, last_response.status
     types = json['types']
-    assert_equal 7, types.size
+    assert_equal 9, types.size
     bed = types.find { |t| t['type'] == 'bed' }
     assert_equal 'Giường', bed['label']
     assert_equal 'bed', bed['default_spec']['type']

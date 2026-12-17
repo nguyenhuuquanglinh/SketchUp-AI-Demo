@@ -214,4 +214,37 @@ class FurnitureFactoryTest < Minitest::Test
       refute_empty result.errors
     end
   end
+
+  # ---------- Tủ giày, tủ đầu giường (US-5) ----------
+
+  def test_shoe_cabinet_default
+    result = FurnitureFactory.build('type' => 'shoe_cabinet')
+    assert result.ok?, result.errors.inspect
+    names = result.panels.map(&:name)
+    assert_equal 3, names.count { |n| n.start_with?('Đợt K1') }
+    assert_equal 2, names.count { |n| n.start_with?('Cánh') }
+    assert_equal 350, result.spec['cabinet']['depth']
+    assert_equal 1000, result.spec['cabinet']['width']
+    assert_equal 1000, result.spec['cabinet']['height']
+  end
+
+  def test_nightstand_default
+    result = FurnitureFactory.build('type' => 'nightstand')
+    assert result.ok?, result.errors.inspect
+    cab = result.spec['cabinet']
+    assert_equal [450, 550, 400], [cab['width'], cab['height'], cab['depth']]
+    assert_equal 2, result.panels.count { |p| p.role == :drawer_front }
+    assert_equal 0, result.panels.count { |p| p.role == :door }
+    assert_equal 2, result.panels.count { |p| p.role == :drawer_bottom }
+  end
+
+  def test_shoe_cabinet_from_ai_text
+    result = FurnitureFactory.build('type' => 'shoe_cabinet', 'cabinet' => { 'width' => 1000, 'height' => 1000 })
+    assert result.ok?, result.errors.inspect
+  end
+
+  def test_shoe_cabinet_depth_400_is_valid
+    result = FurnitureFactory.build('type' => 'shoe_cabinet', 'cabinet' => { 'depth' => 400 })
+    assert result.ok?, result.errors.inspect
+  end
 end

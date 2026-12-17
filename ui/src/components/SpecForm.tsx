@@ -95,7 +95,7 @@ export function SpecForm({ spec, catalog, onChange, onTypeChange, workshop, desi
 
       {spec.cabinet && (
         <>
-          <h3>Kích thước tủ (mm)</h3>
+          <h3>{isDesk ? 'Kích thước bàn (mm)' : 'Kích thước tủ (mm)'}</h3>
           <div className="grid">
             <NumberField label="Rộng" value={spec.cabinet.width} onChange={(v) => setCabinet({ width: v })} />
             <NumberField label="Cao" value={spec.cabinet.height} onChange={(v) => setCabinet({ height: v })} />

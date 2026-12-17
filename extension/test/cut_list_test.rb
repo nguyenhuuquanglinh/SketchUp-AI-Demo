@@ -28,6 +28,14 @@ class CutListTest < Minitest::Test
       'type' => 'bed_drawers',
       'bed' => { 'mattress_width' => 700, 'mattress_length' => 1600, 'frame_height' => 700, 'drawers' => 4 }
     },
+    'shoe_cabinet' => {
+      'type' => 'shoe_cabinet',
+      'cabinet' => { 'depth' => 300, 'sections' => [{ 'shelves' => 8, 'doors' => 2 }] }
+    },
+    'nightstand' => {
+      'type' => 'nightstand',
+      'cabinet' => { 'width' => 300, 'sections' => [{ 'drawers' => 2, 'drawer_height' => 60, 'doors' => 0, 'shelves' => 0 }] }
+    },
     'desk' => {
       'type' => 'desk',
       'cabinet' => { 'width' => 2400, 'height' => 900, 'sections' => [{ 'drawers' => 2, 'drawer_height' => 140, 'doors' => 0, 'shelves' => 0 }] }

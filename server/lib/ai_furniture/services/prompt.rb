@@ -17,6 +17,8 @@ module AIFurniture
           len chân 100, countertop = true.
         * kitchen_wall: tủ bếp trên. Cao 600-800, sâu 300-350, plinth_height = 0, countertop = false.
         * bookshelf: kệ sách, kệ trang trí, tủ không cánh. Sâu 250-350, doors = 0.
+        * shoe_cabinet: tủ giày. Sâu 300-380, "N tầng" = shelves N-1.
+        * nightstand: tủ đầu giường, tab đầu giường. 400-500 × 500-600 × 350-450, hộc kéo, doors = 0.
         * desk: bàn học, bàn làm việc. Cao 720-760, sâu 500-650; cabinet.sections đúng 1 khoang,
           drawers 0-2 (hộc treo bên phải), drawer_height 120-150, doors = 0, shelves = 0,
           plinth_height = 0, countertop = false.

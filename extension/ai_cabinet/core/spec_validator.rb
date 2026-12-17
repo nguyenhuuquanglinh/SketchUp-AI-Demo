@@ -10,7 +10,7 @@ module AICabinet
     #
     #   errors = SpecValidator.validate(spec)  # => [] nếu hợp lệ
     class SpecValidator
-      TYPES = %w[wardrobe kitchen_base kitchen_wall bookshelf desk bed bed_drawers].freeze
+      TYPES = %w[wardrobe kitchen_base kitchen_wall bookshelf shoe_cabinet nightstand desk bed bed_drawers].freeze
       BED_TYPES = %w[bed bed_drawers].freeze
       CABINET_TYPES = (TYPES - BED_TYPES).freeze
       BED_DRAWERS_MIN_FRAME_HEIGHT = 420
@@ -18,6 +18,7 @@ module AICabinet
       DRAWER_LEDGER_CLEARANCE = 10 # đỉnh hộp hộc thấp hơn đáy thanh đỡ tối thiểu (mm)
       DESK_LIMITS = { 'height' => [600, 900], 'depth' => [400, 900] }.freeze
       DESK_MAX_DRAWERS = 2
+      MAX_DRAWERS_PER_SECTION = 10 # số hộc kéo tối đa mỗi khoang (mọi loại tủ)
       HEX_COLOR = /\A#[0-9a-fA-F]{6}\z/.freeze
 
       # [min, max] theo mm
@@ -136,7 +137,7 @@ module AICabinet
           @errors << "#{path}.width_ratio phải > 0" unless s['width_ratio'].to_f.positive?
           check_int(path, s, 'shelves', 0, 20)
           check_int(path, s, 'doors', 0, 2)
-          check_int(path, s, 'drawers', 0, 10)
+          check_int(path, s, 'drawers', 0, MAX_DRAWERS_PER_SECTION)
           check_range(path, 'drawer_height', s['drawer_height'], [60, 600]) if s['drawers'].to_i.positive?
           next unless ratio_sum.positive?
 
@@ -150,8 +151,8 @@ module AICabinet
         inner_h = cab['height'].to_f - cab['plinth_height'].to_f - 2 * t
         sections.each_with_index do |s, i|
           drawers_h = s['drawers'].to_i * s['drawer_height'].to_f
-          # drawers ngoài 0..10 đã bị check_int báo, không báo thêm lỗi chiều cao.
-          if drawers_h > inner_h && s['drawers'].is_a?(Integer) && s['drawers'] <= 10
+          # drawers ngoài 0..MAX_DRAWERS_PER_SECTION đã bị check_int báo, không báo thêm lỗi chiều cao.
+          if drawers_h > inner_h && s['drawers'].is_a?(Integer) && s['drawers'] <= MAX_DRAWERS_PER_SECTION
             @errors << "cabinet.sections[#{i}]: tổng chiều cao hộc kéo #{drawers_h.round} mm vượt lòng tủ #{inner_h.round} mm"
           end
           free_h = inner_h - drawers_h - s['shelves'].to_i * t
@@ -185,8 +186,8 @@ module AICabinet
           @errors << "cabinet.sections[0].#{k} = #{s[k].inspect} phải = 0 với bàn học"
         end
         drawers = s['drawers']
-        # drawers > 10 đã bị check_int báo, không báo lần hai.
-        if drawers.is_a?(Integer) && drawers > DESK_MAX_DRAWERS && drawers <= 10
+        # drawers > MAX_DRAWERS_PER_SECTION đã bị check_int báo, không báo lần hai.
+        if drawers.is_a?(Integer) && drawers > DESK_MAX_DRAWERS && drawers <= MAX_DRAWERS_PER_SECTION
           @errors << "cabinet.sections[0].drawers = #{drawers} nằm ngoài khoảng 0..#{DESK_MAX_DRAWERS} với bàn học"
         end
         validate_desk_drawer_room(cab, s)

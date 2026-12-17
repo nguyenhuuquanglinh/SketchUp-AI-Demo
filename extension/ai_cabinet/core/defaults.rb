@@ -54,6 +54,24 @@ module AICabinet
           },
           'bed' => nil
         },
+        'shoe_cabinet' => {
+          'name' => 'Tủ giày',
+          'cabinet' => {
+            'width' => 1000, 'height' => 1000, 'depth' => 350,
+            'plinth_height' => 50, 'countertop' => false,
+            'sections' => [{ 'shelves' => 3, 'doors' => 2 }]
+          },
+          'bed' => nil
+        },
+        'nightstand' => {
+          'name' => 'Tủ đầu giường',
+          'cabinet' => {
+            'width' => 450, 'height' => 550, 'depth' => 400,
+            'plinth_height' => 50, 'countertop' => false,
+            'sections' => [{ 'drawers' => 2, 'drawer_height' => 230, 'doors' => 0, 'shelves' => 0 }]
+          },
+          'bed' => nil
+        },
         'desk' => {
           'name' => 'Bàn học',
           'cabinet' => {

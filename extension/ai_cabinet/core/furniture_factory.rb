@@ -24,6 +24,8 @@ module AICabinet
         'kitchen_base' => Generators::CabinetGenerator,
         'kitchen_wall' => Generators::CabinetGenerator,
         'bookshelf' => Generators::CabinetGenerator,
+        'shoe_cabinet' => Generators::CabinetGenerator,
+        'nightstand' => Generators::CabinetGenerator,
         'desk' => Generators::DeskGenerator,
         'bed' => Generators::BedGenerator,
         'bed_drawers' => Generators::BedGenerator

@@ -9,8 +9,8 @@
   "properties": {
     "type": {
       "type": "string",
-      "enum": ["wardrobe", "kitchen_base", "kitchen_wall", "bookshelf", "desk", "bed", "bed_drawers"],
-      "description": "wardrobe = tủ quần áo, kitchen_base = tủ bếp dưới, kitchen_wall = tủ bếp trên, bookshelf = kệ sách (không cánh), desk = bàn học, bed = giường, bed_drawers = giường có ngăn kéo"
+      "enum": ["wardrobe", "kitchen_base", "kitchen_wall", "bookshelf", "shoe_cabinet", "nightstand", "desk", "bed", "bed_drawers"],
+      "description": "wardrobe = tủ quần áo, kitchen_base = tủ bếp dưới, kitchen_wall = tủ bếp trên, bookshelf = kệ sách (không cánh), shoe_cabinet = tủ giày, nightstand = tủ đầu giường, desk = bàn học, bed = giường, bed_drawers = giường có ngăn kéo"
     },
     "name": { "type": "string", "description": "Tên hiển thị, ví dụ 'Tủ áo 2 cánh'" },
     "material": {
@@ -45,7 +45,7 @@
       "items": { "type": "string" }
     },
     "cabinet": {
-      "description": "Bắt buộc với wardrobe, kitchen_base, kitchen_wall, bookshelf, desk. null với bed, bed_drawers.",
+      "description": "Bắt buộc với wardrobe, kitchen_base, kitchen_wall, bookshelf, shoe_cabinet, nightstand, desk. null với bed, bed_drawers.",
       "anyOf": [
         { "type": "null" },
         {
