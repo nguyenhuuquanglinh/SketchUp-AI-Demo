@@ -133,8 +133,19 @@ module AICabinet
                 dt, DRAWER_LENGTH - gap, rail_z - DRAWER_FLOOR_GAP - gap, 'door', edges: :all)
             next if box_h <= @t || slide <= @t
 
-            add_drawer_box(label, left, dt, slide, slot_y + slide_gap, DRAWER_LENGTH - 2 * slide_gap, box_z0, box_h)
+            add_runners(label, left, dt, slide, slot_y, rail_z)
+            add_drawer_box(label, left, dt, slide, slot_y + @t + slide_gap,
+                           DRAWER_LENGTH - 2 * @t - 2 * slide_gap, box_z0, box_h)
           end
+        end
+
+        # Vách ray: 2 vách đứng ở hai đầu ô (phía chân, phía đầu) để bắt ray; cao từ mép dưới
+        # mặt hộc tới đáy thành giường, sâu theo ray. Hộp nằm giữa, cách mỗi vách một khe ray.
+        def add_runners(label, left, dt, depth, slot_y, rail_z)
+          x0 = left ? dt : @w - dt - depth
+          h = rail_z - DRAWER_FLOOR_GAP
+          add("Vách ray #{label} phía chân", :drawer_runner, x0, slot_y, DRAWER_FLOOR_GAP, depth, @t, h)
+          add("Vách ray #{label} phía đầu", :drawer_runner, x0, slot_y + DRAWER_LENGTH - @t, DRAWER_FLOOR_GAP, depth, @t, h)
         end
 
         # Hộp hộc nằm ngang: x0 = mặt trong của mặt hộc, chiều sâu hộp (theo x) = ray.

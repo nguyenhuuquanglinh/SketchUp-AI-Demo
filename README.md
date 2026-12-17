@@ -14,7 +14,7 @@ Hỗ trợ 9 loại nội thất:
 | Tủ giày | `shoe_cabinet` | Mặc định sâu 350 (gợi ý 300–380, không chặn), 4 tầng, 2 cánh |
 | Bàn học | `desk` | Mặt bàn vào bảng cắt, vách yếm, hộc treo bên phải 0–2 |
 | Tủ đầu giường | `nightstand` | Mặc định 2 hộc kéo, không cánh |
-| Giường có ngăn kéo | `bed_drawers` | Như giường, 1–4 ngăn kéo, tối đa 2 mỗi bên |
+| Giường có ngăn kéo | `bed_drawers` | Như giường, 1–4 ngăn kéo, tối đa 2 mỗi bên; mỗi ngăn có 2 vách ray để bắt ray |
 
 Tài liệu: [01 – phân tích khả thi](docs-AI/01-phan-tich-kha-thi-ai-sketchup.md) · [03 – thiết kế Docker + cầu nối](docs-AI/03-thiet-ke-docker-bridge.md) · [04 – plan triển khai](docs-AI/04-plan-implement-docker-bridge.md) · [SketchUp Ruby API trong dự án](docs-AI/sketchup-ruby-api/README.md)
 
