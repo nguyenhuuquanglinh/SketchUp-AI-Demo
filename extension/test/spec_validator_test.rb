@@ -196,4 +196,19 @@ class SpecValidatorTest < Minitest::Test
     errs = desk_errors({}, 'shelves' => 'x')
     assert_equal 1, errs.count { |e| e.start_with?('cabinet.sections[0].shelves') }, errs.inspect
   end
+  # Chiều cao ngoài khoảng: chỉ một lỗi cho cabinet.height, không kèm lỗi hộc với số âm.
+  def test_desk_out_of_range_height_single_error
+    errs = desk_errors('height' => 100)
+    assert_equal 1, errs.count { |e| e.start_with?('cabinet.height') }, errs.inspect
+    assert(errs.none? { |e| e.include?('khoảng để chân') }, errs.inspect)
+    errs = desk_errors('height' => 950)
+    assert_equal 1, errs.count { |e| e.start_with?('cabinet.height') }, errs.inspect
+  end
+
+  # Các tổ hợp cực trị mà prompt gợi ý cho AI phải hợp lệ (ván 17).
+  def test_desk_prompt_extremes_valid
+    [[720, 1, 150], [760, 1, 150], [720, 2, 125], [750, 2, 140], [760, 2, 145]].each do |h, n, dh|
+      assert_equal [], desk_errors({ 'height' => h }, 'drawers' => n, 'drawer_height' => dh), [h, n, dh].inspect
+    end
+  end
 end

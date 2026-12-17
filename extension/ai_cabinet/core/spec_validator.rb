@@ -166,8 +166,12 @@ module AICabinet
       def validate_desk(cab)
         return unless cab.is_a?(Hash)
 
+        # Ngoài khoảng chung của cabinet thì check_range đã báo: không báo thêm khoảng của bàn.
         DESK_LIMITS.each do |key, limits|
-          check_range('cabinet', key, cab[key], limits) if cab[key].is_a?(Numeric)
+          value = cab[key]
+          next unless value.is_a?(Numeric) && value.between?(*LIMITS.fetch("cabinet.#{key}"))
+
+          check_range('cabinet', key, value, limits)
         end
         if cab['plinth_height'].is_a?(Numeric) && cab['plinth_height'] != 0
           @errors << "cabinet.plinth_height = #{cab['plinth_height']} phải = 0 với bàn học"
@@ -207,6 +211,8 @@ module AICabinet
         height = cab['height']
         dh = section['drawer_height']
         return unless height.is_a?(Numeric) && t.is_a?(Numeric) && dh.is_a?(Numeric)
+        # Chiều cao bàn sai đã có lỗi riêng; tính chỗ để chân lúc này chỉ ra số vô nghĩa.
+        return unless height.between?(*DESK_LIMITS['height'])
 
         total = section['drawers'] * dh
         max = gen.max_drawers_height(height, t)
