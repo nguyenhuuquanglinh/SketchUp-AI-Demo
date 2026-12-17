@@ -8,7 +8,7 @@ module AICabinet
       CLEARANCE = 10 # ray ngắn hơn lòng tủ tối thiểu 10 mm
 
       BED_TYPES = %w[bed bed_drawers].freeze
-      SLIDE_NOTE_PATTERN = /\ARay [\d.]+ mm không vừa lòng (tủ sâu [\d.]+ mm|giường \(mỗi bên [\d.]+ mm\)), dùng ray [\d.]+ mm\z/.freeze
+      SLIDE_NOTE_PATTERN = /\ARay [\d.]+ mm không vừa lòng (tủ sâu [\d.]+ mm|bàn sâu [\d.]+ mm|giường \(mỗi bên [\d.]+ mm\)), dùng ray [\d.]+ mm\z/.freeze
       LOW_NOTE_PATTERN = /\AHộc K\d+-\d+ quá thấp để làm hộp với ván [\d.]+ mm\z/.freeze
       NARROW_NOTE_PATTERN = /\AKhoang K\d+ quá hẹp để làm hộp hộc\z/.freeze
       # Ghi chú lõi tự sinh (FurnitureFactory gỡ rồi tính lại mỗi lần build).
@@ -41,7 +41,10 @@ module AICabinet
         return [fmt(wanted), nil] unless inner_depth - CLEARANCE < wanted
 
         usable = (((inner_depth - CLEARANCE) / STEP).floor * STEP)
-        room = bed?(spec) ? "giường (mỗi bên #{fmt(inner_depth)} mm)" : "tủ sâu #{fmt(inner_depth)} mm"
+        room = if bed?(spec) then "giường (mỗi bên #{fmt(inner_depth)} mm)"
+               elsif spec['type'] == 'desk' then "bàn sâu #{fmt(inner_depth)} mm"
+               else "tủ sâu #{fmt(inner_depth)} mm"
+               end
         [usable, "Ray #{fmt(wanted)} mm không vừa lòng #{room}, dùng ray #{fmt(usable)} mm"]
       end
 

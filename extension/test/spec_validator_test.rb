@@ -187,4 +187,13 @@ class SpecValidatorTest < Minitest::Test
     errs = desk_errors({}, 'drawers' => 2, 'drawer_height' => 200)
     assert(errs.any? { |e| e.start_with?('cabinet.sections[0]') && e.include?('khoảng để chân') }, errs.inspect)
   end
+
+  def test_desk_bad_type_field_gives_single_error
+    errs = desk_errors({}, 'doors' => 'abc')
+    assert_equal 1, errs.count { |e| e.start_with?('cabinet.sections[0].doors') }, errs.inspect
+    errs = desk_errors({}, 'drawers' => 11)
+    assert_equal 1, errs.count { |e| e.start_with?('cabinet.sections[0]') }, errs.inspect
+    errs = desk_errors({}, 'shelves' => 'x')
+    assert_equal 1, errs.count { |e| e.start_with?('cabinet.sections[0].shelves') }, errs.inspect
+  end
 end

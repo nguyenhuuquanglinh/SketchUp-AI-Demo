@@ -17,6 +17,9 @@ module AIFurniture
           len chân 100, countertop = true.
         * kitchen_wall: tủ bếp trên. Cao 600-800, sâu 300-350, plinth_height = 0, countertop = false.
         * bookshelf: kệ sách, kệ trang trí, tủ không cánh. Sâu 250-350, doors = 0.
+        * desk: bàn học, bàn làm việc. Cao 720-760, sâu 500-650; cabinet.sections đúng 1 khoang,
+          drawers 0-2 (hộc treo bên phải), drawer_height 120-150, doors = 0, shelves = 0,
+          plinth_height = 0, countertop = false.
         * bed: giường. Nệm đơn 1000-1200, đôi 1400-1600, king 1800-2000; dài 2000.
           frame_height 300-450, headboard_height 900-1200. Với bed thường bed.drawers = 0.
         * bed_drawers: giường có ngăn kéo (hộc kéo dưới giường), frame_height 420-500,

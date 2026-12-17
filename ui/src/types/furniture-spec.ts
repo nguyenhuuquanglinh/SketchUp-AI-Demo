@@ -10,9 +10,9 @@
  */
 export interface FurnitureSpec {
   /**
-   * wardrobe = tủ quần áo, kitchen_base = tủ bếp dưới, kitchen_wall = tủ bếp trên, bookshelf = kệ sách (không cánh), bed = giường, bed_drawers = giường có ngăn kéo
+   * wardrobe = tủ quần áo, kitchen_base = tủ bếp dưới, kitchen_wall = tủ bếp trên, bookshelf = kệ sách (không cánh), desk = bàn học, bed = giường, bed_drawers = giường có ngăn kéo
    */
-  type: "wardrobe" | "kitchen_base" | "kitchen_wall" | "bookshelf" | "bed" | "bed_drawers";
+  type: "wardrobe" | "kitchen_base" | "kitchen_wall" | "bookshelf" | "desk" | "bed" | "bed_drawers";
   /**
    * Tên hiển thị, ví dụ 'Tủ áo 2 cánh'
    */
@@ -73,7 +73,7 @@ export interface FurnitureSpec {
    */
   notes: string[];
   /**
-   * Bắt buộc với wardrobe, kitchen_base, kitchen_wall, bookshelf. null với bed, bed_drawers.
+   * Bắt buộc với wardrobe, kitchen_base, kitchen_wall, bookshelf, desk. null với bed, bed_drawers.
    */
   cabinet: null | {
     /**

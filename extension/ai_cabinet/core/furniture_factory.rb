@@ -6,6 +6,7 @@ require_relative 'drawer_slide'
 require_relative 'spec_validator'
 require_relative 'generators/cabinet_generator'
 require_relative 'generators/bed_generator'
+require_relative 'generators/desk_generator'
 
 module AICabinet
   module Core
@@ -23,6 +24,7 @@ module AICabinet
         'kitchen_base' => Generators::CabinetGenerator,
         'kitchen_wall' => Generators::CabinetGenerator,
         'bookshelf' => Generators::CabinetGenerator,
+        'desk' => Generators::DeskGenerator,
         'bed' => Generators::BedGenerator,
         'bed_drawers' => Generators::BedGenerator
       }.freeze

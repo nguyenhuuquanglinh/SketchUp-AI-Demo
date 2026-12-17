@@ -150,7 +150,8 @@ module AICabinet
         inner_h = cab['height'].to_f - cab['plinth_height'].to_f - 2 * t
         sections.each_with_index do |s, i|
           drawers_h = s['drawers'].to_i * s['drawer_height'].to_f
-          if drawers_h > inner_h
+          # drawers ngoài 0..10 đã bị check_int báo, không báo thêm lỗi chiều cao.
+          if drawers_h > inner_h && s['drawers'].is_a?(Integer) && s['drawers'] <= 10
             @errors << "cabinet.sections[#{i}]: tổng chiều cao hộc kéo #{drawers_h.round} mm vượt lòng tủ #{inner_h.round} mm"
           end
           free_h = inner_h - drawers_h - s['shelves'].to_i * t
@@ -179,17 +180,21 @@ module AICabinet
         return unless s.is_a?(Hash)
 
         %w[shelves doors].each do |k|
-          @errors << "cabinet.sections[0].#{k} = #{s[k].inspect} phải = 0 với bàn học" if s[k] != 0
+          next unless s[k].is_a?(Integer) && s[k] != 0
+
+          @errors << "cabinet.sections[0].#{k} = #{s[k].inspect} phải = 0 với bàn học"
         end
         drawers = s['drawers']
-        if drawers.is_a?(Integer) && drawers > DESK_MAX_DRAWERS
+        # drawers > 10 đã bị check_int báo, không báo lần hai.
+        if drawers.is_a?(Integer) && drawers > DESK_MAX_DRAWERS && drawers <= 10
           @errors << "cabinet.sections[0].drawers = #{drawers} nằm ngoài khoảng 0..#{DESK_MAX_DRAWERS} với bàn học"
         end
         validate_desk_drawer_room(cab, s)
       end
 
       def validate_desk_drawer_room(cab, section)
-        return unless section['drawers'].is_a?(Integer) && section['drawers'].positive?
+        drawers = section['drawers']
+        return unless drawers.is_a?(Integer) && drawers.positive? && drawers <= DESK_MAX_DRAWERS
 
         gen = Generators::DeskGenerator
         t = @spec['material']['thickness']

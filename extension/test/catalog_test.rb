@@ -32,4 +32,26 @@ class CatalogTest < Minitest::Test
     assert_equal 'Giường', Catalog.label('bed')
     assert_equal 'Tủ quần áo', Catalog.label('wardrobe')
   end
+
+  def test_new_types_have_vietnamese_labels
+    assert_equal 'Giường có ngăn kéo', Catalog.label('bed_drawers')
+    assert_equal 'Bàn học', Catalog.label('desk')
+  end
+
+  def test_desk_registered_and_builds
+    assert_includes Catalog.types, 'desk'
+    result = FurnitureFactory.build('type' => 'desk')
+    assert result.ok?, result.errors.inspect
+    refute_empty result.panels
+  end
+
+  def test_desk_slide_note_says_ban_and_appears_once
+    spec = { 'type' => 'desk', 'cabinet' => { 'depth' => 400 }, 'production' => { 'drawer_slide_length' => 400 } }
+    first = FurnitureFactory.build(spec)
+    assert first.ok?, first.errors.inspect
+    notes = first.spec['notes'].select { |n| DrawerSlide.note?(n) }
+    assert_equal ['Ray 400 mm không vừa lòng bàn sâu 383 mm, dùng ray 350 mm'], notes
+    second = FurnitureFactory.build(first.spec)
+    assert_equal 1, second.spec['notes'].count { |n| DrawerSlide.note?(n) }
+  end
 end

@@ -40,6 +40,7 @@ const NEW_SECTION: SectionSpec = { width_ratio: 1, shelves: 2, doors: 1, drawers
 
 export function SpecForm({ spec, catalog, onChange, onTypeChange, workshop, design, appliedMaterial }: Props) {
   const setCabinet = (patch: Partial<CabinetSpec>) => onChange({ ...spec, cabinet: { ...spec.cabinet!, ...patch } })
+  const isDesk = spec.type === 'desk'
   const setBed = (patch: Partial<BedSpec>) => onChange({ ...spec, bed: { ...spec.bed!, ...patch } })
   const material = appliedMaterial ?? spec.material
 
@@ -99,37 +100,55 @@ export function SpecForm({ spec, catalog, onChange, onTypeChange, workshop, desi
             <NumberField label="Rộng" value={spec.cabinet.width} onChange={(v) => setCabinet({ width: v })} />
             <NumberField label="Cao" value={spec.cabinet.height} onChange={(v) => setCabinet({ height: v })} />
             <NumberField label="Sâu" value={spec.cabinet.depth} onChange={(v) => setCabinet({ depth: v })} />
-            <NumberField label="Len chân" value={spec.cabinet.plinth_height} onChange={(v) => setCabinet({ plinth_height: v })} />
-            <label className="field checkbox">
-              <input
-                type="checkbox"
-                checked={spec.cabinet.countertop}
-                onChange={(e) => setCabinet({ countertop: e.target.checked })}
-              />
-              <span>Mặt bàn</span>
-            </label>
+            {!isDesk && (
+              <>
+                <NumberField label="Len chân" value={spec.cabinet.plinth_height} onChange={(v) => setCabinet({ plinth_height: v })} />
+                <label className="field checkbox">
+                  <input
+                    type="checkbox"
+                    checked={spec.cabinet.countertop}
+                    onChange={(e) => setCabinet({ countertop: e.target.checked })}
+                  />
+                  <span>Mặt bàn</span>
+                </label>
+              </>
+            )}
           </div>
 
           <h3>Khoang (trái → phải)</h3>
           {spec.cabinet.sections.map((s, i) => (
             <div key={i} className="section-row">
               <strong>K{i + 1}</strong>
-              <NumberField label="Tỉ lệ rộng" step={0.5} value={s.width_ratio} onChange={(v) => setSection(i, { width_ratio: v })} />
-              <NumberField label="Đợt" value={s.shelves} onChange={(v) => setSection(i, { shelves: v })} />
-              <NumberField label="Cánh" value={s.doors} onChange={(v) => setSection(i, { doors: v })} />
-              <NumberField label="Hộc kéo" value={s.drawers} onChange={(v) => setSection(i, { drawers: v })} />
+              {!isDesk && (
+                <>
+                  <NumberField label="Tỉ lệ rộng" step={0.5} value={s.width_ratio} onChange={(v) => setSection(i, { width_ratio: v })} />
+                  <NumberField label="Đợt" value={s.shelves} onChange={(v) => setSection(i, { shelves: v })} />
+                  <NumberField label="Cánh" value={s.doors} onChange={(v) => setSection(i, { doors: v })} />
+                </>
+              )}
+              <NumberField
+                label={isDesk ? 'Số hộc' : 'Hộc kéo'}
+                min={0}
+                max={isDesk ? 2 : undefined}
+                value={s.drawers}
+                onChange={(v) => setSection(i, { drawers: v })}
+              />
               <NumberField label="Cao hộc" value={s.drawer_height} onChange={(v) => setSection(i, { drawer_height: v })} />
-              <button
-                className="icon"
-                title="Xóa khoang"
-                disabled={spec.cabinet!.sections.length <= 1}
-                onClick={() => setCabinet({ sections: spec.cabinet!.sections.filter((_, j) => j !== i) })}
-              >
-                ✕
-              </button>
+              {!isDesk && (
+                <button
+                  className="icon"
+                  title="Xóa khoang"
+                  disabled={spec.cabinet!.sections.length <= 1}
+                  onClick={() => setCabinet({ sections: spec.cabinet!.sections.filter((_, j) => j !== i) })}
+                >
+                  ✕
+                </button>
+              )}
             </div>
           ))}
-          <button onClick={() => setCabinet({ sections: [...spec.cabinet!.sections, NEW_SECTION] })}>+ Thêm khoang</button>
+          {!isDesk && (
+            <button onClick={() => setCabinet({ sections: [...spec.cabinet!.sections, NEW_SECTION] })}>+ Thêm khoang</button>
+          )}
         </>
       )}
 

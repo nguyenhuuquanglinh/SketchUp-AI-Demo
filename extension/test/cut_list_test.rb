@@ -27,6 +27,10 @@ class CutListTest < Minitest::Test
     'bed_drawers' => {
       'type' => 'bed_drawers',
       'bed' => { 'mattress_width' => 700, 'mattress_length' => 1600, 'frame_height' => 700, 'drawers' => 4 }
+    },
+    'desk' => {
+      'type' => 'desk',
+      'cabinet' => { 'width' => 2400, 'height' => 900, 'sections' => [{ 'drawers' => 2, 'drawer_height' => 140, 'doors' => 0, 'shelves' => 0 }] }
     }
   }.freeze
 
