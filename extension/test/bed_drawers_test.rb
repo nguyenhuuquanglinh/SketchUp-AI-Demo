@@ -223,6 +223,7 @@ class BedDrawersTest < Minitest::Test
     out = IO.popen([RbConfig.ruby, '-w', '-e', code], err: %i[child out], &:read)
     assert_equal '2', out
   end
+
   # Vách ray: mỗi ô ngăn kéo có 2 vách đứng ở hai đầu ô để bắt ray, cao từ 20 mm tới đáy thành giường.
   def runners(result)
     result.panels.select { |p| p.role == :drawer_runner }
@@ -272,5 +273,26 @@ class BedDrawersTest < Minitest::Test
     row = rows.find { |x| x[:name].start_with?('Vách ray') }
     refute_nil row, rows.map { |x| x[:name] }.inspect
     assert_equal 4, row[:quantity]
+  end
+  # Biên: ván 50, mặt hộc 25, khe ray 30, nệm hẹp và ngắn nhất, 4 ngăn → vách và hộp dương, không chồng tấm.
+  def test_runners_with_thick_board_and_wide_slide_gap
+    [420, 700].each do |fh|
+      r = FurnitureFactory.build('type' => 'bed_drawers',
+                                 'material' => { 'thickness' => 50, 'door_thickness' => 25 },
+                                 'production' => { 'drawer_slide_gap' => 30 },
+                                 'bed' => { 'mattress_width' => 700, 'mattress_length' => 1600,
+                                            'frame_height' => fh, 'drawers' => 4 })
+      assert r.ok?, r.errors.inspect
+      slide = DrawerSlide.fit(r.spec)[0]
+      list = runners(r)
+      assert_equal 8, list.size, fh
+      list.each do |p|
+        assert_in_delta slide, p.size_x, EPS, p.name
+        assert_in_delta fh - GEN::RAIL_HEIGHT - GEN::DRAWER_FLOOR_GAP, p.size_z, EPS, p.name
+      end
+      assert_equal 4, r.panels.count { |p| p.role == :drawer_bottom }, fh
+      parts = r.panels.reject { |p| p.role == :mattress }
+      parts.combination(2).each { |a, b| refute overlap?(a, b), "#{fh}: #{a.name} ↔ #{b.name}" }
+    end
   end
 end
