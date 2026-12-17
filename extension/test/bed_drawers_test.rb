@@ -4,6 +4,7 @@ require 'minitest/autorun'
 require_relative '../ai_cabinet/core/furniture_factory'
 require_relative '../ai_cabinet/core/hardware'
 require_relative '../ai_cabinet/core/drawer_slide'
+require_relative '../ai_cabinet/core/cut_list'
 
 # Giường có ngăn kéo (US-5, T504): mặt hộc dưới thành giường, hộp mở ngang giường,
 # 1–4 ngăn, tối đa 2 mỗi bên, xếp từ phía chân giường.
@@ -221,5 +222,77 @@ class BedDrawersTest < Minitest::Test
     RUBY
     out = IO.popen([RbConfig.ruby, '-w', '-e', code], err: %i[child out], &:read)
     assert_equal '2', out
+  end
+
+  # Vách ray: mỗi ô ngăn kéo có 2 vách đứng ở hai đầu ô để bắt ray, cao từ 20 mm tới đáy thành giường.
+  def runners(result)
+    result.panels.select { |p| p.role == :drawer_runner }
+  end
+
+  def test_each_drawer_has_two_runners
+    r = build
+    rail_bottom = r.spec['bed']['frame_height'] - GEN::RAIL_HEIGHT
+    list = runners(r)
+    assert_equal 4, list.size
+    list.each do |p|
+      assert_in_delta T, p.size_y, EPS, p.name
+      assert_in_delta GEN::DRAWER_FLOOR_GAP, p.z, EPS, p.name
+      assert_in_delta rail_bottom, p.max_z, EPS, p.name
+      assert_equal 'carcass', p.material
+    end
+    assert_equal ['Vách ray 1 phía chân', 'Vách ray 1 phía đầu', 'Vách ray 2 phía chân', 'Vách ray 2 phía đầu'],
+                 list.map(&:name).sort
+    assert_equal 8, runners(build('drawers' => 4)).size
+  end
+
+  # Hộp nằm giữa 2 vách của ô, cách mỗi vách đúng khe ray; vách sâu bằng hộp (theo x).
+  def test_box_sits_between_runners_with_slide_gap
+    r = build('drawers' => 4)
+    gap = r.spec['production']['drawer_slide_gap']
+    %w[1 2 3 4].each do |label|
+      foot = r.panels.find { |p| p.name == "Vách ray #{label} phía chân" }
+      head = r.panels.find { |p| p.name == "Vách ray #{label} phía đầu" }
+      bottom = r.panels.find { |p| p.name == "Đáy hộc #{label}" }
+      sides = r.panels.select { |p| p.name.start_with?("Thành hộc #{label} ") }
+      box_y0 = sides.map(&:y).min
+      box_y1 = sides.map(&:max_y).max
+      assert_in_delta foot.max_y + gap, box_y0, EPS, label
+      assert_in_delta head.y - gap, box_y1, EPS, label
+      assert_in_delta GEN::DRAWER_LENGTH, head.max_y - foot.y, EPS, label
+      [foot, head].each do |runner|
+        assert_in_delta sides.map(&:x).min, runner.x, EPS, label
+        assert_in_delta sides.map(&:max_x).max, runner.max_x, EPS, label
+      end
+      assert bottom.y > foot.max_y && bottom.max_y < head.y, label
+    end
+  end
+
+  def test_cut_list_has_runner_rows
+    r = build
+    rows = CutList.call(r.spec, r.panels)[:rows]
+    row = rows.find { |x| x[:name].start_with?('Vách ray') }
+    refute_nil row, rows.map { |x| x[:name] }.inspect
+    assert_equal 4, row[:quantity]
+  end
+  # Biên: ván 50, mặt hộc 25, khe ray 30, nệm hẹp và ngắn nhất, 4 ngăn → vách và hộp dương, không chồng tấm.
+  def test_runners_with_thick_board_and_wide_slide_gap
+    [420, 700].each do |fh|
+      r = FurnitureFactory.build('type' => 'bed_drawers',
+                                 'material' => { 'thickness' => 50, 'door_thickness' => 25 },
+                                 'production' => { 'drawer_slide_gap' => 30 },
+                                 'bed' => { 'mattress_width' => 700, 'mattress_length' => 1600,
+                                            'frame_height' => fh, 'drawers' => 4 })
+      assert r.ok?, r.errors.inspect
+      slide = DrawerSlide.fit(r.spec)[0]
+      list = runners(r)
+      assert_equal 8, list.size, fh
+      list.each do |p|
+        assert_in_delta slide, p.size_x, EPS, p.name
+        assert_in_delta fh - GEN::RAIL_HEIGHT - GEN::DRAWER_FLOOR_GAP, p.size_z, EPS, p.name
+      end
+      assert_equal 4, r.panels.count { |p| p.role == :drawer_bottom }, fh
+      parts = r.panels.reject { |p| p.role == :mattress }
+      parts.combination(2).each { |a, b| refute overlap?(a, b), "#{fh}: #{a.name} ↔ #{b.name}" }
+    end
   end
 end
