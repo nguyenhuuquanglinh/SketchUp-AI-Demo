@@ -54,6 +54,15 @@ module AICabinet
           },
           'bed' => nil
         },
+        'desk' => {
+          'name' => 'Bàn học',
+          'cabinet' => {
+            'width' => 1200, 'height' => 750, 'depth' => 600,
+            'plinth_height' => 0, 'countertop' => false,
+            'sections' => [{ 'drawers' => 1, 'drawer_height' => 140, 'doors' => 0, 'shelves' => 0 }]
+          },
+          'bed' => nil
+        },
         'bed' => {
           'name' => 'Giường',
           'cabinet' => nil,
