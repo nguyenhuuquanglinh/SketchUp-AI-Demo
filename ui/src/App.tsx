@@ -4,6 +4,7 @@ import { BuiltFurniture } from './components/BuiltFurniture'
 import { ChatPanel, type ChatMessage } from './components/ChatPanel'
 import { PreviewPanel } from './components/PreviewPanel'
 import { SavedDesigns } from './components/SavedDesigns'
+import { TemplateLibrary } from './components/TemplateLibrary'
 import { SpecForm } from './components/SpecForm'
 import { StatusBar } from './components/StatusBar'
 import { WorkshopManager } from './components/WorkshopManager'
@@ -38,6 +39,8 @@ export default function App() {
   const [workshop, setWorkshop] = useState<Workshop | null>(null)
   const [workshopError, setWorkshopError] = useState<string | null>(null)
   const [managingWorkshops, setManagingWorkshops] = useState(false)
+  /** Ô tên "Lưu thành mẫu": gắn với thiết kế lúc mở ô (null = bản nháp); đổi thiết kế thì ô tự ẩn. */
+  const [templateDraft, setTemplateDraft] = useState<{ forId: number | null; name: string } | null>(null)
 
   const loadWorkshops = async () => {
     const [list, active] = await Promise.all([api.listWorkshops(), api.activeWorkshop()])
@@ -96,6 +99,12 @@ export default function App() {
   }, [spec, design?.id, workshop])
 
   const reloadDesigns = () => setDesignsKey((k) => k + 1)
+  const templateForm = templateDraft && templateDraft.forId === (design?.id ?? null) ? templateDraft : null
+  /** Thiết kế tạo từ mẫu của xưởng khác nằm ở xưởng đó: báo để người dùng biết tìm ở đâu. */
+  const otherWorkshopHint = (d: Design) =>
+    d.workshop_id !== workshop?.id
+      ? ` Thiết kế này thuộc "${d.workshop?.name ?? 'xưởng khác'}": chọn xưởng đó ở thanh trên để thấy trong "Thiết kế đã lưu".`
+      : ''
   const unsaved = design !== null && stableJson(design.spec) !== stableJson(spec)
 
   const changeType = (type: FurnitureType) => {
@@ -114,12 +123,19 @@ export default function App() {
       setMessages((m) => [...m, { role: 'error', text: r.errors.join('\n') }])
       return
     }
+    // Chat trên mẫu: server tạo thiết kế mới, mẫu giữ nguyên.
+    const fromTemplate = design?.is_template ? design.name : null
     setSpec(r.data.spec)
     setDesign(r.data.design)
     reloadDesigns()
     setMessages((m) => [
       ...m,
-      { role: 'assistant', text: `Đã tạo: ${r.data.spec.name} (đã lưu). Kiểm tra thông số rồi bấm "Dựng trong SketchUp".` },
+      {
+        role: 'assistant',
+        text: fromTemplate
+          ? `Đã tạo thiết kế mới từ mẫu "${fromTemplate}": ${r.data.spec.name} (đã lưu, mẫu giữ nguyên).${otherWorkshopHint(r.data.design)}`
+          : `Đã tạo: ${r.data.spec.name} (đã lưu). Kiểm tra thông số rồi bấm "Dựng trong SketchUp".`,
+      },
     ])
   }
 
@@ -148,17 +164,45 @@ export default function App() {
       return null
     })
 
-  const toggleTemplate = () =>
+  // Lưu thành mẫu là bản sao: thiết kế đang mở (hoặc bản nháp) giữ nguyên.
+  const saveAsTemplate = () =>
     run(async () => {
-      if (!spec) return null
-      const r = design
-        ? await api.updateDesign(design.id, { name: spec.name, spec, is_template: !design.is_template })
-        : await api.createDesign(spec.name, spec, true)
+      if (!spec || !templateForm) return null
+      const name = templateForm.name.trim()
+      if (!name) return 'Nhập tên mẫu'
+      if (design && unsaved) return 'Lưu thay đổi trước khi lưu thành mẫu.'
+      const r = design ? await api.saveAsTemplate(design.id, name) : await api.createDesign(name, { ...spec, name }, true)
+      if (!r.ok) return r.errors.join('\n')
+      setTemplateDraft(null)
+      reloadDesigns()
+      setNotice({ text: `Đã lưu mẫu "${r.data.name}" vào thư viện của ${r.data.workshop?.name ?? 'xưởng'}.` })
+      return null
+    })
+
+  // Dùng mẫu → thiết kế mới (mẫu gốc không đổi). Đang xem mẫu mà đã sửa thông số thì mang theo phần sửa.
+  const applyTemplate = (id: number) =>
+    run(async () => {
+      const edited = design?.id === id && unsaved ? (spec ?? undefined) : undefined
+      const r = await api.useTemplate(id, edited)
+      if (!r.ok) return r.errors.join('\n')
+      setDesign(r.data)
+      setSpec(r.data.spec)
+      setMessages([])
+      reloadDesigns()
+      setNotice({ text: `Đã tạo thiết kế mới từ mẫu "${r.data.name}".${otherWorkshopHint(r.data)}` })
+      return null
+    })
+
+  // Mẫu tạo bằng nút "Đánh dấu là mẫu" cũ là thiết kế đang làm: cho đưa về danh sách thiết kế thường.
+  const unmarkTemplate = () =>
+    run(async () => {
+      if (!design?.is_template) return null
+      const r = await api.updateDesign(design.id, { is_template: false })
       if (!r.ok) return r.errors.join('\n')
       setDesign(r.data)
       setSpec(r.data.spec)
       reloadDesigns()
-      setNotice({ text: r.data.is_template ? `"${r.data.name}" đã thành mẫu.` : `Đã bỏ "${r.data.name}" khỏi mẫu.` })
+      setNotice({ text: `Đã bỏ "${r.data.name}" khỏi thư viện mẫu, chuyển về thiết kế đã lưu.` })
       return null
     })
 
@@ -200,6 +244,7 @@ export default function App() {
 
   // Phương án được chọn thành bản nháp mới (không ghi đè thiết kế đang mở); các phương án khác bỏ đi.
   const pickOption = (option: DesignOption) => {
+    setTemplateDraft(null)
     setDesign(null)
     setSpec(option.spec)
     setMessages([
@@ -208,6 +253,7 @@ export default function App() {
   }
 
   const newDraft = () => {
+    setTemplateDraft(null)
     setDesign(null)
     setMessages([])
     setSpec(catalog[0]?.default_spec ?? null)
@@ -234,6 +280,22 @@ export default function App() {
       <main className="layout">
         <aside>
           <button onClick={newDraft}>+ Thiết kế mới</button>
+          <TemplateLibrary
+            catalog={catalog}
+            workshops={workshops}
+            activeWorkshopId={workshop?.id}
+            reloadKey={designsKey}
+            currentId={design?.id}
+            onOpen={openDesign}
+            onUse={applyTemplate}
+            onRenamed={(d) => {
+              if (design?.id !== d.id) return
+              // Server đổi cả spec.name của mẫu: cập nhật ô "Tên", giữ các sửa chưa lưu khác.
+              setDesign(d)
+              setSpec((s) => (s ? { ...s, name: d.name } : d.spec))
+            }}
+            onDeleted={(id) => design?.id === id && setDesign(null)}
+          />
           <SavedDesigns
             catalog={catalog}
             current={design}
@@ -282,19 +344,58 @@ export default function App() {
 
           <div className="actions">
             <p className="muted">
-              {design ? `Đang mở: ${design.name}${design.is_template ? ' (mẫu)' : ''}${unsaved ? ' · có thay đổi chưa lưu' : ''}` : 'Bản nháp chưa lưu'}
+              {design?.is_template
+                ? `Đang xem mẫu: ${design.name} – dùng mẫu để tạo thiết kế mới`
+                : design
+                  ? `Đang mở: ${design.name}${unsaved ? ' · có thay đổi chưa lưu' : ''}`
+                  : 'Bản nháp chưa lưu'}
             </p>
             <div className="row">
-              <button disabled={busy || !spec || !preview?.ok} onClick={save}>
-                Lưu
-              </button>
-              <button disabled={busy || !spec || !preview?.ok} onClick={toggleTemplate}>
-                {design?.is_template ? 'Bỏ đánh dấu mẫu' : 'Đánh dấu là mẫu'}
-              </button>
+              {design?.is_template ? (
+                <>
+                  <button disabled={busy || !spec || !preview?.ok} onClick={() => applyTemplate(design.id)}>
+                    Dùng mẫu này
+                  </button>
+                  <button disabled={busy} onClick={unmarkTemplate} title="Đưa mẫu này về danh sách thiết kế đã lưu">
+                    Bỏ khỏi mẫu
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button disabled={busy || !spec || !preview?.ok} onClick={save}>
+                    Lưu
+                  </button>
+                  <button
+                    disabled={busy || !spec || !preview?.ok || unsaved}
+                    title={unsaved ? 'Lưu thay đổi trước' : undefined}
+                    onClick={() => setTemplateDraft({ forId: design?.id ?? null, name: spec?.name ?? '' })}
+                  >
+                    Lưu thành mẫu
+                  </button>
+                </>
+              )}
               <button className="primary" disabled={busy || buildBlocker !== undefined} title={buildBlocker} onClick={build}>
                 Dựng trong SketchUp
               </button>
             </div>
+            {templateForm && !design?.is_template && (
+              <div className="row template-name">
+                <input
+                  aria-label="Tên mẫu"
+                  value={templateForm.name}
+                  onChange={(e) => setTemplateDraft({ ...templateForm, name: e.target.value })}
+                  onKeyDown={(e) => e.key === 'Enter' && saveAsTemplate()}
+                  autoFocus
+                />
+                <button disabled={busy} onClick={saveAsTemplate}>
+                  Lưu mẫu
+                </button>
+                <button disabled={busy} onClick={() => setTemplateDraft(null)}>
+                  Huỷ
+                </button>
+              </div>
+            )}
+            {unsaved && templateForm && !design?.is_template && <p className="muted">Lưu thay đổi trước khi lưu thành mẫu.</p>}
             {buildBlocker && !connected && <p className="muted">{buildBlocker}</p>}
             {notice && <p className={notice.error ? 'error-text' : 'muted'}>{notice.text}</p>}
           </div>

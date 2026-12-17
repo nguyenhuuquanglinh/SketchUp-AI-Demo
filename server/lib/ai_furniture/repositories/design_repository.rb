@@ -16,10 +16,13 @@ module AIFurniture
         @db = db
       end
 
-      def list(template: nil, workshop_id: nil)
+      # `q`: tìm trong tên, không phân biệt hoa thường; `%` và `_` là ký tự thường, không phải ký tự đại diện.
+      def list(template: nil, workshop_id: nil, type: nil, q: nil)
         dataset = with_workshop.order(Sequel.desc(Sequel[:designs][:updated_at]), Sequel.desc(Sequel[:designs][:id]))
         dataset = dataset.where(Sequel[:designs][:is_template] => template) unless template.nil?
         dataset = dataset.where(Sequel[:designs][:workshop_id] => workshop_id) unless workshop_id.nil?
+        dataset = dataset.where(Sequel[:designs][:furniture_type] => type) unless type.nil?
+        dataset = dataset.where(Sequel.ilike(Sequel[:designs][:name], "%#{escape_like(q)}%")) unless q.nil?
         dataset.all.map { |row| present(row) }
       end
 
@@ -65,6 +68,10 @@ module AIFurniture
       end
 
       private
+
+      def escape_like(text)
+        text.gsub(/[\\%_]/) { |c| "\\#{c}" }
+      end
 
       # designs kèm tên xưởng (một truy vấn, không N+1).
       def with_workshop

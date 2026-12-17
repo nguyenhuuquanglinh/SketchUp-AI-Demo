@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'erb'
 require_relative '../db_test_helper'
 
 class DesignsRoutesTest < Minitest::Test
@@ -298,5 +299,83 @@ class DesignsRoutesTest < Minitest::Test
 
   def workshops_repo
     AIFurniture::Repositories::WorkshopRepository.new(AIFurniture::DB.connection)
+  end
+
+  def second_workshop
+    workshops = AIFurniture::Repositories::WorkshopRepository.new(AIFurniture::DB.connection)
+    base = workshops.active!
+    workshops.create(JSON.parse(JSON.generate(base)).slice(*AIFurniture::Repositories::WorkshopRepository::FIELDS, 'materials')
+                         .merge('name' => 'Xưởng B'))
+  end
+
+  def test_list_templates_defaults_to_active_workshop
+    other = second_workshop
+    a = repo.create(name: 'Mẫu A', spec: valid_spec, revision: { source: 'manual' }, is_template: true)
+    b = repo.create(name: 'Mẫu B', spec: valid_spec, revision: { source: 'manual' }, is_template: true, workshop_id: other[:id])
+
+    get '/api/v1/designs?template=true'
+    assert_equal [a[:id]], json['designs'].map { |d| d['id'] }
+    get "/api/v1/designs?template=true&workshop_id=#{other[:id]}"
+    assert_equal [b[:id]], json['designs'].map { |d| d['id'] }
+  end
+
+  def test_saved_list_excludes_templates
+    plain = repo.create(name: 'Thường', spec: valid_spec, revision: { source: 'manual' })
+    repo.create(name: 'Mẫu', spec: valid_spec, revision: { source: 'manual' }, is_template: true)
+    get '/api/v1/designs?template=false'
+    assert_equal [plain[:id]], json['designs'].map { |d| d['id'] }
+  end
+
+  def test_filter_by_type_and_name
+    wardrobe = repo.create(name: 'Tủ áo chuẩn', spec: valid_spec, revision: { source: 'manual' }, is_template: true)
+    repo.create(name: 'Tủ áo nhỏ', spec: valid_spec('bed'), revision: { source: 'manual' }, is_template: true)
+    repo.create(name: 'Kệ', spec: valid_spec, revision: { source: 'manual' }, is_template: true)
+
+    get "/api/v1/designs?template=true&type=wardrobe&q=#{ERB::Util.url_encode(' tủ áo ')}"
+    assert_equal [wardrobe[:id]], json['designs'].map { |d| d['id'] }
+    get '/api/v1/designs?template=true&q='
+    assert_equal 3, json['designs'].size
+  end
+
+  def template_in_second_workshop
+    other = second_workshop
+    spec = valid_spec
+    spec['material'] = spec['material'].merge('name' => 'MDF xưởng B')
+    [other, repo.create(name: 'Tủ áo chuẩn', spec: spec, revision: { source: 'manual' }, is_template: true, workshop_id: other[:id])]
+  end
+
+  def wide_spec
+    AICabinet::Core::FurnitureFactory.build('type' => 'wardrobe', 'cabinet' => { 'width' => 2400 }).spec
+  end
+
+  def test_ai_on_template_creates_new_design
+    other, tpl = template_in_second_workshop
+    use_design_service(TestDoubles::FakeDesignService.new(ok: true, spec: wide_spec, errors: [], usage: {}))
+
+    post_json '/api/v1/design', 'prompt' => 'như mẫu này nhưng rộng 2m4', 'design_id' => tpl[:id], 'current_spec' => tpl[:spec]
+    assert_equal 200, last_response.status
+    made = json['design']
+    refute_equal tpl[:id], made['id']
+    assert_equal false, made['is_template']
+    assert_equal other[:id], made['workshop_id']
+    assert_equal 2400, made['spec']['cabinet']['width']
+    assert_equal 'MDF xưởng B', made['spec']['material']['name']
+    assert_equal 'ai', repo.find(made['id'])[:revisions].first[:source]
+
+    after = repo.find(tpl[:id])
+    assert_equal tpl[:spec], after[:spec]
+    assert_equal 1, after[:revisions].size
+    assert_equal true, after[:is_template]
+  end
+
+  def test_ai_on_template_sees_template_locked_workshop
+    _other, tpl = template_in_second_workshop
+    service = TestDoubles::FakeDesignService.new(ok: true, spec: wide_spec, errors: [], usage: {})
+    use_design_service(service)
+
+    post_json '/api/v1/design', 'prompt' => 'thêm 1 cánh', 'design_id' => tpl[:id]
+    workshop = service.calls.last[:workshop]
+    assert_equal true, workshop[:locked]
+    assert_equal ['MDF xưởng B'], workshop[:materials].map { |m| m[:name] }
   end
 end

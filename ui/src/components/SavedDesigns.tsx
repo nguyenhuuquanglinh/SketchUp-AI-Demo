@@ -14,19 +14,16 @@ interface Props {
   onRestore: (revision: Revision) => void
 }
 
-type Filter = 'all' | 'templates'
-
 const formatTime = (iso: string) => new Date(iso).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })
 
 export function SavedDesigns({ catalog, current, reloadKey, workshopId, onOpen, onDeleted, onRestore }: Props) {
-  const [filter, setFilter] = useState<Filter>('all')
   const [items, setItems] = useState<DesignSummary[]>([])
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     if (workshopId === undefined) return // chờ xưởng đang dùng, tránh nháy thiết kế của mọi xưởng
     let cancelled = false
-    api.listDesigns(filter === 'templates' ? true : undefined, workshopId).then((r) => {
+    api.listDesigns(false, workshopId).then((r) => {
       if (cancelled) return
       if (r.ok) {
         setItems(r.data)
@@ -38,7 +35,7 @@ export function SavedDesigns({ catalog, current, reloadKey, workshopId, onOpen, 
     return () => {
       cancelled = true
     }
-  }, [filter, reloadKey, workshopId])
+  }, [reloadKey, workshopId])
 
   const label = (type: string) => catalog.find((c) => c.type === type)?.label ?? type
 
@@ -56,24 +53,13 @@ export function SavedDesigns({ catalog, current, reloadKey, workshopId, onOpen, 
   return (
     <section className="card">
       <h2>Thiết kế đã lưu</h2>
-      <div className="tabs">
-        <button className={filter === 'all' ? 'active' : ''} onClick={() => setFilter('all')}>
-          Tất cả
-        </button>
-        <button className={filter === 'templates' ? 'active' : ''} onClick={() => setFilter('templates')}>
-          Mẫu
-        </button>
-      </div>
       {error && <p className="error-text">{error}</p>}
       {items.length === 0 && !error && <p className="muted">Chưa có thiết kế nào.</p>}
       <ul className="list">
         {items.map((d) => (
           <li key={d.id} className={current?.id === d.id ? 'selected' : ''}>
             <button className="list-main" onClick={() => onOpen(d.id)} title="Mở thiết kế">
-              <strong>
-                {d.is_template && '★ '}
-                {d.name}
-              </strong>
+              <strong>{d.name}</strong>
               <span className="muted">
                 {label(d.furniture_type)} · {formatTime(d.updated_at)}
               </span>
@@ -85,7 +71,7 @@ export function SavedDesigns({ catalog, current, reloadKey, workshopId, onOpen, 
         ))}
       </ul>
 
-      {current && current.revisions.length > 1 && (
+      {current && !current.is_template && current.revisions.length > 1 && (
         <>
           <h3>Lịch sử "{current.name}"</h3>
           <ul className="list">

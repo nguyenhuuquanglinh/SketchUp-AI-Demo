@@ -104,4 +104,26 @@ class DesignRepositoryTest < Minitest::Test
   def test_update_missing_returns_nil
     assert_nil repo.update(999_999, name: 'x')
   end
+
+  def test_list_filters_by_type
+    create('Tủ áo mẫu', 'wardrobe', is_template: true)
+    create('Giường mẫu', 'bed', is_template: true)
+    assert_equal ['Tủ áo mẫu'], repo.list(template: true, type: 'wardrobe').map { |d| d[:name] }
+    assert_empty repo.list(type: 'khong_co')
+  end
+
+  def test_list_filters_by_name_case_insensitive
+    create('Tủ áo 3 cánh')
+    create('Giường 1m6', 'bed')
+    assert_equal ['Tủ áo 3 cánh'], repo.list(q: 'tủ ÁO').map { |d| d[:name] }
+  end
+
+  def test_list_name_filter_treats_percent_and_underscore_literally
+    create('Giảm 50%')
+    create('Tủ 500')
+    create('Tủ_A')
+    create('TủBA')
+    assert_equal ['Giảm 50%'], repo.list(q: '50%').map { |d| d[:name] }
+    assert_equal ['Tủ_A'], repo.list(q: 'ủ_').map { |d| d[:name] }
+  end
 end
