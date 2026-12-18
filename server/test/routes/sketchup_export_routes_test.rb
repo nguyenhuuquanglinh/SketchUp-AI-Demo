@@ -129,4 +129,12 @@ class SketchupExportRoutesTest < Minitest::Test
     post_json '/api/v1/sketchup/export', 'format' => 'skp'
     assert_equal 502, last_response.status
   end
+  def test_non_object_result_from_bridge_is_502
+    ['x', ['a'], nil].each do |bad|
+      @client = TestDoubles::FakeSketchupClient.new('export_model' => bad)
+      use_sketchup(@client)
+      post_json '/api/v1/sketchup/export', 'format' => 'skp'
+      assert_equal 502, last_response.status, bad.inspect
+    end
+  end
 end

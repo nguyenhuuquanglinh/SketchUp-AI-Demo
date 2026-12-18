@@ -30,6 +30,8 @@ module AIFurniture
 
       # Kết quả của export_model → [tên file, nội dung]; sai thì nil (không tin dữ liệu từ cầu nối).
       def self.decode_export(result, format)
+        return nil unless result.is_a?(Hash)
+
         filename = result['filename']
         return nil unless filename.is_a?(String) && File.extname(filename) == ".#{format}"
         return nil unless SAFE_STEM.match?(File.basename(filename, ".#{format}"))
