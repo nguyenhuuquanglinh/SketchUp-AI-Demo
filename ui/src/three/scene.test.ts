@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest'
+import type { PanelInfo } from '../types'
+import { panelToBox, sceneBounds } from './scene'
+
+function panel(name: string, role: string, pos: number[], size: number[]): PanelInfo {
+  return {
+    name,
+    role,
+    material: 'MDF',
+    x: pos[0],
+    y: pos[1],
+    z: pos[2],
+    size_x: size[0],
+    size_y: size[1],
+    size_z: size[2],
+  }
+}
+
+// Tủ 600 rộng × 580 sâu × 2000 cao: hông trái, hông phải, hậu.
+const left = panel('Hông trái', 'side', [0, 0, 0], [18, 580, 2000])
+const right = panel('Hông phải', 'side', [582, 0, 0], [18, 580, 2000])
+const back = panel('Hậu', 'back', [18, 574, 0], [564, 6, 2000])
+const cabinet = [left, right, back]
+
+function close(actual: number[], expected: number[]) {
+  expect(actual).toHaveLength(expected.length)
+  actual.forEach((v, i) => expect(v).toBeCloseTo(expected[i], 9))
+}
+
+describe('sceneBounds', () => {
+  it('lấy khối bao nhỏ nhất chứa mọi tấm (mm, trục lõi)', () => {
+    const b = sceneBounds(cabinet)
+    expect(b).toEqual({ min: [0, 0, 0], max: [600, 580, 2000] })
+  })
+
+  it('không có tấm thì trả null', () => {
+    expect(sceneBounds([])).toBeNull()
+  })
+})
+
+describe('panelToBox', () => {
+  const b = sceneBounds(cabinet)!
+
+  it('đổi mm sang mét và trục (x, y, z) → (x, z, y) cho kích thước', () => {
+    close(panelToBox(left, b).size, [0.018, 2.0, 0.58])
+  })
+
+  it('đặt món đồ giữa gốc theo phương ngang, đáy trên sàn', () => {
+    // tâm hông trái: x = 9 − 300, cao 1000, sâu: −(290) + 290 = 0
+    close(panelToBox(left, b).center, [-0.291, 1.0, 0])
+  })
+
+  it('hông trái ở bên trái, hông phải ở bên phải khi nhìn từ trước (không lật gương)', () => {
+    expect(panelToBox(left, b).center[0]).toBeLessThan(0)
+    expect(panelToBox(right, b).center[0]).toBeGreaterThan(0)
+  })
+
+  it('tấm hậu (y lớn) lùi về −Z, mặt trước quay về +Z (phía người xem)', () => {
+    const z = panelToBox(back, b).center[2]
+    close([z], [-(574 + 3 - 290) / 1000])
+    expect(z).toBeLessThan(0)
+  })
+
+  it('món đồ không bắt đầu ở gốc vẫn được đưa về giữa, đáy trên sàn', () => {
+    // giường: các khối từ z = 100 (chân cao) và x âm
+    const slat = panel('Nan', 'slat', [-800, 200, 100], [1600, 80, 20])
+    const leg = panel('Chân', 'leg', [-800, 0, 50], [60, 60, 50])
+    const bb = sceneBounds([slat, leg])!
+    const box = panelToBox(leg, bb)
+    // đáy chân (z = 50) là đáy khối bao → Y₃D đáy = 0
+    expect(box.center[1] - box.size[1] / 2).toBeCloseTo(0, 9)
+    // tâm khối bao theo X là x = 0 → chân ở X₃D = (−800 + 30) / 1000
+    expect(box.center[0]).toBeCloseTo(-0.77, 9)
+  })
+})
