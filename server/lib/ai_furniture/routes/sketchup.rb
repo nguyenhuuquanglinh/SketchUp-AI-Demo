@@ -22,6 +22,7 @@ module AIFurniture
       REVIEW_MAX_BYTES = 8 * 1024 * 1024
       REVIEW_NOTE_MAX = 500
       REVIEW_STEM = 'anh-chup'
+      CAPTURE_STEM = 'khung-nhin'
       PNG_SIGNATURE = "\x89PNG\r\n\x1a\n".b.freeze
       BAD_CAPTURE = 'Cầu nối trả ảnh chụp không hợp lệ'
       AI_NOT_CONFIGURED = 'Chưa cấu hình Claude: điền ANTHROPIC_API_KEY trong .env (hoặc đăng nhập `ant auth login` ' \
@@ -122,6 +123,18 @@ module AIFurniture
           # current: spec hiện tại sau khi áp xưởng, để UI so sánh cùng dạng với spec đề xuất.
           json(ok: true, explanation: review[:explanation], spec: proposed.spec, current: current,
                image_base64: [image].pack('m0'), usage: review[:usage] || {})
+        end
+
+        # Chỉ chụp khung nhìn (US-10, tool capture_view của MCP server): không gọi AI, không lưu ảnh.
+        # Body JSON bắt buộc (dù rỗng) để trang web lạ không POST được bằng text/plain.
+        app.post '/api/v1/sketchup/capture' do
+          json_body
+          captured = sketchup('capture_view', { 'filename' => Sketchup.export_stem(CAPTURE_STEM) },
+                              read_timeout: REVIEW_TIMEOUT, max_bytes: REVIEW_MAX_BYTES)
+          _filename, image = Sketchup.decode_export(captured, 'png')
+          error_json(502, BAD_CAPTURE) unless image&.start_with?(PNG_SIGNATURE)
+
+          json(ok: true, format: 'png', bytes: image.bytesize, image_base64: [image].pack('m0'))
         end
 
         app.get '/api/v1/sketchup/furniture' do
