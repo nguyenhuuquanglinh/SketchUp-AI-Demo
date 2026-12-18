@@ -64,13 +64,16 @@ module AIFurniture
     # không thì áp xưởng đang dùng (`workshop:` nếu caller đã đọc sẵn, để cùng một xưởng với workshop_id lưu).
     # Spec sau khi áp mà sai thì 422.
     def spec_for_request!(spec, design_id = nil, workshop: nil)
-      profiled =
-        if design_id.nil?
-          Services::WorkshopProfile.apply(spec, workshop || workshops.active!(count: false))
-        else
-          Services::WorkshopProfile.keep_snapshot(spec, find_design!(design_id)[:spec])
-        end
-      validated_spec!(profiled)
+      validated_spec!(profiled_spec(spec, design_id, workshop: workshop))
+    end
+
+    # Spec sau khi áp xưởng (thiết kế mới) hoặc giữ vật liệu + production đã lưu (design_id), chưa kiểm.
+    def profiled_spec(spec, design_id = nil, workshop: nil)
+      if design_id.nil?
+        Services::WorkshopProfile.apply(spec, workshop || workshops.active!(count: false))
+      else
+        Services::WorkshopProfile.keep_snapshot(spec, find_design!(design_id)[:spec])
+      end
     end
 
     # Gọi SketchUp, chuyển lỗi cầu nối thành mã HTTP.

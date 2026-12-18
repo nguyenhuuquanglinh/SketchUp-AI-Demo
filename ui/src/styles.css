@@ -559,3 +559,25 @@ button.danger {
 .export-buttons p {
   margin: 4px 0 0;
 }
+
+/* Chụp khung nhìn gửi AI (US-9) */
+.view-review textarea {
+  width: 100%;
+  box-sizing: border-box;
+}
+.review-result {
+  margin-top: 10px;
+}
+.review-shot {
+  display: block;
+  max-width: 360px;
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+.review-explanation {
+  white-space: pre-wrap;
+}
+.review-changes code {
+  font-size: 0.85em;
+}

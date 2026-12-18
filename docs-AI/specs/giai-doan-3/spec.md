@@ -120,3 +120,64 @@ Xuất riêng một món (chỉ xuất toàn bộ model đang mở) · chọn k�
 | D10 | `.skp` bằng `save` hay `save_copy`? | `save_copy` | `save` đổi đường dẫn file đang mở của người dùng sang thư mục xuất |
 | D11 | Ảnh kích thước nào, góc nào? | PNG 1920 × 1080, khung nhìn hiện tại | Không đổi camera người dùng đang đặt; một nút, không thêm lựa chọn |
 | D12 | Giữ bản sao trên máy? | Giữ trong thư mục xuất, không tự xoá | Có bản dự phòng khi tải về lỗi; dọn tay khi cần (ghi README) |
+
+---
+
+# US-9 – Chụp khung nhìn gửi AI (bổ sung v0.3 · 2026-12-18)
+
+> AI生成要確認 — bản nháp, chủ dự án duyệt. Nguồn: docs-AI/05-prompt-ke-hoach-chuc-nang.md dòng F6 ("Lệnh cầu nối `capture_view` (`view.write_image`), AI xem ảnh và đề xuất sửa spec"). Chủ dự án giao làm liền mạch, không dừng hỏi: các điểm cần quyết đã chốt theo phương án an toàn, ghi ở mục 9.6.
+
+## 9.1 Vấn đề & mục tiêu
+
+Sau khi dựng trong SketchUp, người thiết kế thường thấy chỗ chưa ổn bằng mắt (tủ lệch so với cửa sổ, khoang quá hẹp, cánh to bất thường…) nhưng phải tự diễn đạt lại bằng lời cho AI. **Mục tiêu:** một nút "Chụp và hỏi AI" chụp khung nhìn SketchUp hiện tại, gửi ảnh + spec đang mở + ghi chú tuỳ chọn cho AI; AI trả **spec đề xuất** (đã kiểm bằng lõi) kèm giải thích ngắn tiếng Việt; người dùng xem các trường thay đổi rồi tự quyết "Áp dụng" hay "Bỏ qua".
+
+## 9.2 User story & kịch bản nghiệm thu
+
+### US-9 (P2) – Chụp khung nhìn gửi AI
+**Là** người thiết kế, **tôi muốn** gửi ảnh chụp khung nhìn SketchUp kèm thiết kế đang mở cho AI **để** nhận đề xuất sửa spec dựa trên cái tôi đang nhìn thấy, mà không phải mô tả lại bằng lời.
+
+| # | Given | When | Then |
+|---|---|---|---|
+| AS-9.1 | SketchUp đã kết nối, model có món do AI Furniture dựng, spec trên web hợp lệ | Bấm "Chụp và hỏi AI" (có thể nhập ghi chú, vd "tủ trông thấp quá") | Hiện ảnh chụp thu nhỏ, đoạn giải thích tiếng Việt của AI và **bảng các trường thay đổi** (trường · hiện tại · đề xuất); form và xem trước **chưa đổi** |
+| AS-9.2 | Đang xem đề xuất hợp lệ | Bấm "Áp dụng" | Spec đề xuất nạp vào form và khung Xem trước; **không** tự dựng trong SketchUp, không tự lưu (thiết kế đã lưu hiện "có thay đổi chưa lưu") |
+| AS-9.3 | Đang xem đề xuất | Bấm "Bỏ qua" | Đề xuất biến mất, form giữ nguyên |
+| AS-9.4 | AI trả spec sai ràng buộc lõi (vd rộng 9000 mm) | Bấm "Chụp và hỏi AI" | Báo lỗi tiếng Việt kèm danh sách lỗi kiểm tra; không có nút "Áp dụng", form giữ nguyên |
+| AS-9.5 | SketchUp chưa kết nối | Xem khu "Chụp và hỏi AI" | Nút mờ, gợi ý tiếng Việt "Cần kết nối SketchUp để chụp khung nhìn…" |
+| AS-9.6 | Đã kết nối nhưng model chưa có món nào do AI Furniture dựng | Bấm nút | Báo "Model chưa có món nội thất nào: bấm \"Dựng trong SketchUp\" trước" |
+| AS-9.7 | Server chưa cấu hình Claude (không có `ANTHROPIC_API_KEY` / thông tin đăng nhập) | Bấm nút | Báo tiếng Việt cách điền `ANTHROPIC_API_KEY` trong `.env` rồi `make restart`; **không** gửi lệnh chụp tới cầu nối |
+| AS-9.8 | Vừa hỏi xong chưa đủ 10 giây | Bấm lại | Báo "Vừa hỏi AI xong, đợi N giây rồi thử lại" (HTTP 429), không chụp, không gọi AI |
+| AS-9.9 | Ảnh chụp vượt giới hạn, tên file sai, lệnh gửi cầu nối có tham số lạ | Cầu nối / server xử lý | Từ chối với mã lỗi (`invalid_params` / `too_large`), không ghi file ngoài thư mục chụp tạm, không giữ ảnh lại trên đĩa |
+
+## 9.3 Yêu cầu chức năng
+
+* **FR-41** Cầu nối có lệnh whitelist mới **`capture_view`**, `params = { filename: <gốc tên do server sinh> }`. Dùng lại cơ chế của `export_model` (regex gốc tên, thư mục cố định, đường dẫn cuối nằm trong thư mục, không ghi xuyên symlink, model rỗng → `empty_model`). Không nhận đường dẫn, kích thước hay định dạng từ mạng.
+* **FR-42** Ảnh: `View#write_image` PNG **1280 × 720**, khung nhìn hiện tại, không đổi camera. Ghi vào thư mục tạm cố định `~/Documents/AI-Furniture/exports/captures/`, đọc xong **xoá ngay** (kể cả khi lỗi). Ảnh > **5 MiB** → `too_large`. Kết quả: `{ format: "png", filename, bytes, data_base64 }` (không kèm `saved_to` vì file không còn).
+* **FR-43** Server có route **`POST /api/v1/sketchup/review`** (`{ spec, note?, design_id? }`): kiểm spec hiện tại bằng lõi (sai → 422, không chụp); `note` là chuỗi ≤ 500 ký tự (sai → 400); chưa cấu hình Claude → 503 kèm hướng dẫn `ANTHROPIC_API_KEY`, không chụp; giới hạn **một lần mỗi 10 giây** cho cả server (→ 429); gọi `capture_view` với trần phản hồi 8 MiB, kiểm ảnh là PNG (chữ ký 8 byte); gọi AI; trả `{ ok, explanation, spec, image_base64, usage }`.
+* **FR-44** Dịch vụ AI gửi **một** tin nhắn user gồm khối ảnh `{"type":"image","source":{"type":"base64","media_type":"image/png","data":…}}` và khối text (thông số xưởng, spec hiện tại, ghi chú). Model giữ theo cấu hình hiện có (`CLAUDE_MODEL`, mặc định `claude-opus-5-5`). Đầu ra ép theo JSON schema `{ explanation: string, spec: FurnitureSpec }`.
+* **FR-45** Spec đề xuất đi qua **cùng đường kiểm** như `/design`: áp xưởng đang dùng (thiết kế đã lưu: giữ vật liệu đã khoá) rồi `SpecValidator`. Sai → 422 với danh sách lỗi, không trả spec. Server **không** lưu thiết kế, không gửi lệnh dựng.
+* **FR-46** UI: khu **"Chụp và hỏi AI"** dưới khung Xem trước: ô ghi chú (≤ 500 ký tự), nút "Chụp và hỏi AI" (mờ khi chưa kết nối / spec sai / đang chờ), ảnh thu nhỏ, giải thích, bảng trường thay đổi (so với spec lúc gửi), nút **"Áp dụng"** và **"Bỏ qua"**; lỗi hiện tiếng Việt.
+* **FR-47** Logic so sánh spec (danh sách trường thay đổi theo đường dẫn `cabinet.sections[0].shelves`) là hàm thuần có test vitest chạy trong `make test`.
+
+## 9.4 Ngoài phạm vi (US-9)
+
+Chọn góc chụp / đổi camera / chụp nhiều góc · gửi ảnh từ khung 3D trên web · lưu ảnh chụp vào thiết kế hoặc lịch sử revision · hội thoại nhiều lượt về ảnh · AI tự dựng lại trong SketchUp · giới hạn tần suất theo người dùng (app một người dùng, chạy local) · chọn từng trường để áp dụng một phần.
+
+## 9.5 Tiêu chí thành công (đo được)
+
+* Test extension: `capture_view` gọi `write_image` đúng 1280 × 720, trả base64 đúng nội dung, **thư mục chụp rỗng sau lệnh** (cả khi lỗi); tên sai / model rỗng / ảnh quá lớn bị từ chối; lệnh nằm trong whitelist.
+* Test server (Claude và cầu nối đều giả): tin nhắn gửi AI có khối ảnh base64 `image/png` + spec hiện tại + ghi chú; spec AI sai → 422 không có `spec`; chưa cấu hình → 503 và **không** gọi cầu nối; lần hai trong 10 s → 429; ảnh không phải PNG → 502.
+* vitest cho hàm so sánh spec; `tsc` + oxlint sạch (trừ cảnh báo cũ).
+* Playwright trên stack dev với `page.route` giả `/api/v1/sketchup/review` và `/api/v1/sketchup/status`: thấy ảnh, giải thích, bảng thay đổi; "Áp dụng" đổi form; "Bỏ qua" giữ form; lỗi 422 / 503 hiện tiếng Việt.
+* `make test` xanh.
+
+## 9.6 Quyết định đã chốt (thay cho câu hỏi — chủ dự án giao làm không dừng, 2026-12-18)
+
+| # | Câu hỏi | Chốt | Lý do |
+|---|---|---|---|
+| D13 | Lệnh mới hay dùng `export_model` format png? | Lệnh mới `capture_view`, **kế thừa** `ExportModel` (dùng lại kiểm tên, thư mục, symlink, base64) | Khác kích thước, trần và vòng đời file; tách lệnh để `export_model` giữ nguyên hành vi đã kiểm, không thêm tham số kích thước nhận từ mạng |
+| D14 | Kích thước ảnh, trần | 1280 × 720, trần 5 MiB ở extension, 8 MiB phản hồi ở server | Đủ rõ cho AI xem bố cục, nhỏ hơn giới hạn ảnh của Claude API (5 MB/ảnh), ít token hơn 1920 × 1080 |
+| D15 | Giữ ảnh trên máy? | Không: ghi vào `exports/captures/` rồi xoá ngay sau khi đọc | Ảnh chỉ để hỏi AI một lần; không để rác, không lộ ảnh cũ |
+| D16 | AI trả spec sai thì sao? | Một lần gọi, không gửi ảnh lại để AI sửa; trả 422 với lỗi kiểm tra | Mỗi lần gửi ảnh tốn token; người dùng có thể bấm lại hoặc sửa tay |
+| D17 | Áp dụng thế nào? | Nạp spec đề xuất vào form + xem trước; không tự lưu, không tự dựng | Người dùng kiểm lại rồi mới "Lưu" / "Dựng" như mọi đường khác |
+| D18 | Prompt injection qua ảnh / ghi chú | Ảnh và ghi chú chỉ là dữ liệu cho một lời gọi AI có đầu ra ép theo JSON schema; server chỉ đọc `explanation` (hiện dạng text, không HTML) và `spec` (qua SpecValidator); không có tool, không lệnh nào khác được chạy theo đầu ra AI | Nội dung trong ảnh hay ghi chú không làm server làm gì ngoài trả một spec đã kiểm |
+| D19 | Giới hạn tần suất | 1 lần / 10 s cho cả server (trong bộ nhớ tiến trình); ghi chú ≤ 500 ký tự | App local một người dùng; chặn bấm liên tục tốn token / làm đơ SketchUp |

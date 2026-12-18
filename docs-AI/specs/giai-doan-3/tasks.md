@@ -46,3 +46,23 @@
 
 - Không phụ thuộc story đang dở: cần cầu nối (base code), `build_furniture` (base code), khung Xem trước (US-1/US-7, đã merge).
 - Thứ tự: T801 (rủi ro bảo mật R5 trước) → T802 → T803 (lát cắt dọc `.skp` web → server → cầu nối giả lập) → T804 (mở rộng định dạng) → T805.
+
+---
+
+## US-9 (P2) – Chụp khung nhìn gửi AI
+**Mục tiêu:** bấm "Chụp và hỏi AI": server chụp khung nhìn SketchUp qua lệnh whitelist `capture_view`, gửi ảnh + spec + ghi chú cho Claude, trả spec đề xuất đã kiểm; người dùng xem bảng thay đổi rồi "Áp dụng" / "Bỏ qua".
+**Kiểm độc lập:** test extension + server với cầu nối và Claude giả; Playwright với `page.route` giả `/sketchup/review`. `make test` xanh.
+
+- [x] T901 [US-9] Lệnh cầu nối `capture_view` kế thừa `ExportModel`: PNG 1280 × 720 vào `exports/captures/`, đọc base64 rồi xoá file, trần 5 MiB, model rỗng / tên sai bị từ chối — `extension/ai_cabinet/bridge/commands.rb`, `extension/test/bridge_capture_test.rb` (FR-41, FR-42, AS-9.6, AS-9.9)
+- [x] T902 [US-9] `ViewReviewService`: tin nhắn có khối ảnh base64 PNG + spec + ghi chú, schema `{explanation, spec}`, `configured?`; `REVIEW_SYSTEM_PROMPT` — `server/lib/ai_furniture/services/view_review_service.rb`, `server/lib/ai_furniture/services/prompt.rb`, `server/test/view_review_service_test.rb` (FR-44, AS-9.1, AS-9.7)
+- [x] T903 [US-9] Route `POST /api/v1/sketchup/review` + `RateLimiter` + `max_bytes` từng lời gọi của `SketchupClient`; kiểm spec, ghi chú, cấu hình, PNG, spec đề xuất — `server/lib/ai_furniture/routes/sketchup.rb`, `server/lib/ai_furniture/services/rate_limiter.rb`, `server/lib/ai_furniture/services/sketchup_client.rb`, `server/app.rb`, `server/test/routes/sketchup_review_routes_test.rb`, `server/test/test_helper.rb` (FR-43, FR-45, AS-9.1, AS-9.4, AS-9.6..AS-9.9)
+- [x] T904 [P] [US-9] Hàm thuần `specDiff` + vitest — `ui/src/specDiff.ts`, `ui/src/specDiff.test.ts` (FR-47, AS-9.1)
+- [x] T905 [US-9] UI: `api.reviewView`, `ViewReview` (ghi chú, nút, ảnh thu nhỏ, giải thích, bảng thay đổi, Áp dụng / Bỏ qua, lỗi tiếng Việt) trong `App` — `ui/src/api/client.ts`, `ui/src/types/index.ts`, `ui/src/components/ViewReview.tsx`, `ui/src/App.tsx`, `ui/src/styles.css` (FR-46, AS-9.1..AS-9.5, AS-9.7)
+- [x] T906 [US-9] Tài liệu: README mục "Chụp và hỏi AI", bảng lệnh cầu nối `docs-AI/03-thiet-ke-docker-bridge.md`, `docs-AI/sketchup-ruby-api/04-huong-mo-rong.md`, checklist kiểm tay `docs-AI/kiem-tra-tay-sketchup-pro.md` (FR-41..FR-47)
+
+**Checkpoint:** Playwright (mock `/sketchup/review`): ảnh + giải thích + bảng thay đổi; Áp dụng đổi form; lỗi 422 / 503 tiếng Việt.
+
+### Phụ thuộc US-9
+
+- Cần `export_model` (US-8, đã merge) để kế thừa; `DesignService` / `WorkshopProfile` (giai đoạn 2, đã merge).
+- Thứ tự: T901 (cầu nối, chặn file) → T902 (rủi ro R7 định dạng ảnh) → T903 (lát cắt dọc server) → T904 → T905 (UI) → T906.

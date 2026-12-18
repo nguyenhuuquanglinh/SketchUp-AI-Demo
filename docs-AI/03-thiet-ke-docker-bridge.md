@@ -59,7 +59,7 @@ Lý do có Docker: trên máy chỉ có Ruby 2.6 của hệ thống. Không mu�
 │  SketchUp + extension ai_cabinet                                         │
 │   bridge/server.rb   TCPServer 127.0.0.1:9876, poll bằng UI.start_timer  │
 │   bridge/commands    ping, model_info, build_furniture, list_furniture,  │
-│                      delete_furniture, export_model                      │
+│                      delete_furniture, export_model, capture_view        │
 │   core/              tính tấm ván (dùng chung với api)                   │
 │   sketchup/          FurnitureBuilder (gọi SketchUp API)                 │
 │   Menu: mở UI trong cửa sổ SketchUp / trình duyệt, cài đặt kết nối       │
@@ -89,6 +89,7 @@ Trình duyệt chỉ nói chuyện với `web` (cổng 5173). Vite proxy chuyể
   - `list_furniture` → các group có attribute `ai_cabinet` (id, tên, loại, kích thước bao)
   - `delete_furniture(persistent_id)` → xóa một món (trong 1 operation)
   - `export_model(format, filename)` (US-8) → xuất **toàn bộ model** ra `skp` (`Model#save_copy`), `dae` (`Model#export`, tuỳ chọn COLLADA cố định) hoặc `png` (`View#write_image` 1920 × 1080, khung nhìn hiện tại). Chỉ ghi vào thư mục cố định `~/Documents/AI-Furniture/exports/`; `filename` là gốc tên do server sinh, phải khớp `\A[a-z0-9]+(-[a-z0-9]+)*\z` (≤ 80), đuôi do extension gắn, trùng thì thêm `-2`…, không ghi đè. Trả `{format, filename, bytes, saved_to, data_base64}`; file > 20 MiB → lỗi `too_large` (file vẫn ở thư mục xuất); model không có món AI → `empty_model`. Server (`SketchupClient`) từ chối phản hồi > 32 MiB.
+  - `capture_view(filename)` (US-9) → ảnh PNG **1280 × 720** của khung nhìn hiện tại (`View#write_image`, không đổi camera) để gửi AI xem. Kế thừa `ExportModel` (cùng kiểm `filename`, thư mục cố định, symlink, `empty_model`); không nhận kích thước / định dạng từ mạng. Ghi tạm vào `~/Documents/AI-Furniture/exports/captures/` và **xoá ngay** sau khi đọc (kể cả khi lỗi). Trả `{format: "png", filename, bytes, data_base64}`; ảnh > 5 MiB → `too_large`. Server gọi với trần phản hồi 8 MiB, kiểm chữ ký PNG.
 - **Cài đặt:** port (mặc định 9876) và token lưu bằng `Sketchup.write_default`. Menu `Extensions → AI Furniture → Cài đặt kết nối…` mở `UI.inputbox` để dán token. Bridge tự bật khi extension nạp nếu đã có token; menu có mục bật/tắt và hiển thị trạng thái.
 - **Menu mở UI:** "Mở giao diện trong SketchUp" (HtmlDialog `set_url` tới URL web, mặc định `http://localhost:5173`) và "Mở trong trình duyệt" (`UI.openURL`).
 - Bỏ phần callback JS↔Ruby cũ trong HtmlDialog: UI không còn gọi `window.sketchup`.

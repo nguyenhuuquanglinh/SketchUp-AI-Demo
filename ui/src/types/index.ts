@@ -174,6 +174,19 @@ export interface DesignResult {
   design: Design
 }
 
+/** POST /sketchup/review: AI xem ảnh chụp khung nhìn, đề xuất spec (đã kiểm bằng lõi). */
+export interface ViewReviewResult {
+  ok: true
+  explanation: string
+  /** Spec đề xuất. */
+  spec: FurnitureSpec
+  /** Spec hiện tại sau khi server áp xưởng: so sánh với `spec` cùng dạng. */
+  current: FurnitureSpec
+  /** Ảnh PNG đã gửi AI (base64). */
+  image_base64: string
+  usage: { model?: string; input_tokens?: number; output_tokens?: number }
+}
+
 export interface HealthResult {
   ok: true
   sketchup: { connected: boolean; version?: string; sketchup_version?: string; message?: string }

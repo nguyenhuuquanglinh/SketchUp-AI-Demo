@@ -182,24 +182,34 @@ module AICabinet
             raise CommandError.new('invalid_params', "format phải là một trong: #{EXTENSIONS.keys.join(', ')}")
           end
 
-          stem = params['filename']
-          unless stem.is_a?(String) && stem.size <= MAX_FILENAME && FILENAME.match?(stem)
-            raise CommandError.new('invalid_params', 'filename không hợp lệ (chỉ a-z, 0-9, dấu gạch, tối đa 80 ký tự)')
-          end
-          if Helpers.furniture_groups(model).empty?
-            raise CommandError.new('empty_model', 'Model chưa có món nội thất nào: bấm "Dựng trong SketchUp" trước')
-          end
-
+          stem = valid_stem!(params['filename'])
+          require_furniture!(model)
           path = target_path(stem, EXTENSIONS[format])
-          ok = write(format, model, path)
-          unless ok && File.file?(path) && File.size(path).positive?
-            raise CommandError.new('export_failed', "SketchUp không xuất được file #{File.basename(path)}")
-          end
-
+          check_written!(write(format, model, path), path)
           read_result(format, path)
         end
 
         private
+
+        def valid_stem!(stem)
+          unless stem.is_a?(String) && stem.size <= MAX_FILENAME && FILENAME.match?(stem)
+            raise CommandError.new('invalid_params', 'filename không hợp lệ (chỉ a-z, 0-9, dấu gạch, tối đa 80 ký tự)')
+          end
+
+          stem
+        end
+
+        def require_furniture!(model)
+          return unless Helpers.furniture_groups(model).empty?
+
+          raise CommandError.new('empty_model', 'Model chưa có món nội thất nào: bấm "Dựng trong SketchUp" trước')
+        end
+
+        def check_written!(ok, path)
+          return if ok && File.file?(path) && File.size(path).positive?
+
+          raise CommandError.new('export_failed', "SketchUp không xuất được file #{File.basename(path)}")
+        end
 
         def target_path(stem, ext)
           dir = File.expand_path(self.class.export_dir)
@@ -231,11 +241,7 @@ module AICabinet
 
         def read_result(format, path)
           bytes = File.size(path)
-          if bytes > MAX_BYTES
-            raise CommandError.new('too_large',
-                                   "File xuất lớn hơn #{MAX_BYTES / 1024 / 1024} MiB, không gửi qua cầu nối được. " \
-                                   "Bản sao nằm ở #{path}")
-          end
+          raise CommandError.new('too_large', too_large_message(path)) if bytes > self.class::MAX_BYTES
 
           {
             'format' => format,
@@ -245,9 +251,50 @@ module AICabinet
             'data_base64' => [File.binread(path)].pack('m0')
           }
         end
+
+        def too_large_message(path)
+          "File xuất lớn hơn #{MAX_BYTES / 1024 / 1024} MiB, không gửi qua cầu nối được. Bản sao nằm ở #{path}"
+        end
       end
 
-      ALL = [Ping, ModelInfo, BuildFurniture, ListFurniture, DeleteFurniture, ExportModel].freeze
+      # Chụp khung nhìn hiện tại (PNG 1280 × 720) để gửi AI xem. Dùng lại mọi kiểm tra của ExportModel
+      # (gốc tên do server sinh, thư mục cố định, không ghi xuyên symlink, model rỗng); khác ở chỗ:
+      # chỉ nhận "filename" (kích thước / định dạng cố định), ảnh ghi tạm vào exports/captures/
+      # và luôn bị xoá ngay sau khi đọc, trần 5 MiB.
+      class CaptureView < ExportModel
+        NAME = 'capture_view'
+        IMAGE_WIDTH = 1280
+        IMAGE_HEIGHT = 720
+        MAX_BYTES = 5 * 1024 * 1024
+
+        def self.export_dir
+          File.join(ExportModel.export_dir, 'captures')
+        end
+
+        def call(params, model)
+          Helpers.require_model!(model)
+          stem = valid_stem!(params['filename'])
+          require_furniture!(model)
+          path = target_path(stem, '.png')
+          begin
+            # Khung nhìn hiện tại, không đổi camera của người dùng.
+            ok = model.active_view.write_image(filename: path, width: IMAGE_WIDTH, height: IMAGE_HEIGHT,
+                                               antialias: true, transparent: false)
+            check_written!(ok, path)
+            read_result('png', path).reject { |key, _| key == 'saved_to' }
+          ensure
+            File.delete(path) if File.file?(path) && !File.symlink?(path)
+          end
+        end
+
+        private
+
+        def too_large_message(_path)
+          "Ảnh chụp lớn hơn #{MAX_BYTES / 1024 / 1024} MiB, không gửi được"
+        end
+      end
+
+      ALL = [Ping, ModelInfo, BuildFurniture, ListFurniture, DeleteFurniture, ExportModel, CaptureView].freeze
     end
   end
 end

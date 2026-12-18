@@ -41,6 +41,29 @@ module TestDoubles
     end
   end
 
+  # ViewReviewService giả: result là Hash trả về, hoặc Exception để raise.
+  class FakeViewReviewService
+    attr_reader :calls
+    attr_accessor :configured
+
+    def initialize(result, configured: true)
+      @result = result
+      @configured = configured
+      @calls = []
+    end
+
+    def configured?
+      @configured
+    end
+
+    def call(image_png:, current_spec:, note: nil, workshop: nil)
+      @calls << { image_png: image_png, current_spec: current_spec, note: note, workshop: workshop }
+      raise @result if @result.is_a?(Exception)
+
+      @result
+    end
+  end
+
   class FakeDesignOptionsService
     attr_reader :calls
 
@@ -85,5 +108,13 @@ module RouteTestHelpers
 
   def use_design_options_service(service)
     AIFurniture::App.set :design_options_service, service
+  end
+
+  def use_view_review_service(service)
+    AIFurniture::App.set :view_review_service, service
+  end
+
+  def use_review_limiter(limiter)
+    AIFurniture::App.set :review_limiter, limiter
   end
 end

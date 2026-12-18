@@ -224,6 +224,22 @@ curl -X POST localhost:4567/api/v1/sketchup/export -H 'Content-Type: application
   -d '{"format":"skp","name":"Tủ áo"}' -OJ
 ```
 
+## Chụp và hỏi AI
+
+Dưới khung Xem trước có khu **Chụp và hỏi AI**: server chụp **khung nhìn SketchUp hiện tại** (PNG 1280 × 720) qua cầu nối, gửi ảnh cùng spec đang mở và ghi chú (không bắt buộc, ≤ 500 ký tự) cho Claude. AI trả **spec đề xuất** kèm giải thích ngắn tiếng Việt; web hiện ảnh thu nhỏ, giải thích và bảng các trường thay đổi.
+
+- **Áp dụng**: nạp spec đề xuất vào form và xem trước — chưa lưu, chưa dựng; kiểm tra rồi bấm Lưu / Dựng như thường. **Bỏ qua**: giữ nguyên form.
+- Spec AI đề xuất đi qua cùng đường kiểm như `/design` (áp xưởng / giữ vật liệu đã khoá, rồi SpecValidator). Sai thì web báo lỗi, không áp dụng gì.
+- Cần: SketchUp đã kết nối và model có món do AI Furniture dựng; Claude đã cấu hình (`ANTHROPIC_API_KEY` trong `.env`, hoặc mount `~/.config/anthropic` sau `ant auth login`, rồi `make restart`). Chưa cấu hình thì server báo cách điền key và **không** chụp.
+- Tối đa 1 lần mỗi 10 giây. Ảnh chỉ ghi tạm vào `~/Documents/AI-Furniture/exports/captures/` và bị xoá ngay sau khi đọc (giả lập: `tmp/bridge-exports/captures/`); ảnh > 5 MiB bị từ chối.
+- Cầu nối giả lập chỉ trả **ảnh giữ chỗ** (không phải ảnh thật) — đủ để thử luồng, không đủ để thử AI xem ảnh.
+
+```bash
+curl -X POST localhost:4567/api/v1/sketchup/review -H 'Content-Type: application/json' \
+  -d '{"spec": {...spec đang mở...}, "note": "tủ trông thấp quá"}'
+# → {"ok":true,"explanation":"…","spec":{…đề xuất…},"current":{…},"image_base64":"…","usage":{…}}
+```
+
 ## Phát triển
 
 - Nạp lại code Ruby trong SketchUp mà không phải khởi động lại: gõ `AICabinet.reload` trong Ruby Console.
