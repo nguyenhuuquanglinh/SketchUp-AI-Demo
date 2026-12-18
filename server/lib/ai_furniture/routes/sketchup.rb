@@ -119,7 +119,8 @@ module AIFurniture
           proposed = AICabinet::Core::FurnitureFactory.build(profiled_spec(review[:spec], design_id, workshop: workshop))
           error_json(422, ['AI đề xuất spec chưa hợp lệ, chưa áp dụng gì:', *proposed.errors]) unless proposed.ok?
 
-          json(ok: true, explanation: review[:explanation], spec: proposed.spec,
+          # current: spec hiện tại sau khi áp xưởng, để UI so sánh cùng dạng với spec đề xuất.
+          json(ok: true, explanation: review[:explanation], spec: proposed.spec, current: current,
                image_base64: [image].pack('m0'), usage: review[:usage] || {})
         end
 

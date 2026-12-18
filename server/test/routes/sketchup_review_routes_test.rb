@@ -44,6 +44,8 @@ class SketchupReviewRoutesTest < Minitest::Test
     assert json['ok']
     assert_equal 'Nâng tủ lên 2200 mm cho cân với trần.', json['explanation']
     assert_equal 2200, json['spec']['cabinet']['height']
+    assert_equal 2000, json['current']['cabinet']['height']
+    assert_equal json['spec']['production'], json['current']['production'], 'cùng dạng để so sánh'
     assert_equal PNG, json['image_base64'].unpack1('m0')
     assert_equal 'claude-opus-5-5', json['usage']['model']
     call = @ai.calls.first

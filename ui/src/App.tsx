@@ -9,6 +9,7 @@ import { SpecForm } from './components/SpecForm'
 import { StatusBar } from './components/StatusBar'
 import { WorkshopManager } from './components/WorkshopManager'
 import { OptionsPicker } from './components/OptionsPicker'
+import { ViewReview } from './components/ViewReview'
 import { useSketchupStatus } from './hooks/useSketchupStatus'
 import type { CatalogEntry, Design, DesignOption, FurnitureSpec, FurnitureType, PreviewResult, Revision, Workshop } from './types'
 
@@ -345,6 +346,18 @@ export default function App() {
             designId={design?.id}
             connected={connected}
             name={spec?.name || design?.name}
+          />
+
+          <ViewReview
+            key={design?.id ?? 'draft'}
+            connected={connected}
+            spec={spec}
+            specValid={preview?.ok === true}
+            designId={design?.id}
+            onApply={(proposed) => {
+              setSpec(proposed)
+              setNotice({ text: 'Đã nạp đề xuất của AI vào form (chưa lưu, chưa dựng): kiểm tra rồi Lưu / Dựng.' })
+            }}
           />
 
           <div className="actions">

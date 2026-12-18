@@ -10,6 +10,7 @@ import type {
   HealthResult,
   PreviewResult,
   Room,
+  ViewReviewResult,
   Workshop,
   WorkshopInput,
 } from '../types'
@@ -188,6 +189,14 @@ export const api = {
 
   sketchupStatus: () =>
     request<{ connected: true; version: string; sketchup_version: string }>('GET', '/sketchup/status'),
+
+  /** Chụp khung nhìn SketchUp, gửi ảnh + spec + ghi chú cho AI; không lưu, không dựng. */
+  reviewView: (spec: FurnitureSpec, note: string, designId?: number) =>
+    request<ViewReviewResult>('POST', '/sketchup/review', {
+      spec,
+      ...(note.trim() ? { note: note.trim() } : {}),
+      ...(designId === undefined ? {} : { design_id: designId }),
+    }),
 
   build: (spec: FurnitureSpec, designId?: number) =>
     request<BuildResult>('POST', '/sketchup/build', { spec, ...(designId === undefined ? {} : { design_id: designId }) }),
