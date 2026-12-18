@@ -146,4 +146,44 @@ class BridgeExportTest < Minitest::Test
     @model.define_singleton_method(:save_copy) { |_path| true }
     assert_error export('format' => 'skp', 'filename' => 'a'), 'export_failed'
   end
+  def last_call(op)
+    @model.call_log.entries.reverse.find { |e| e['op'] == op }
+  end
+
+  def test_dae_uses_model_export_with_fixed_collada_options
+    build_one
+    response = export('format' => 'dae', 'filename' => 'tu-ao')
+    assert response['ok'], response.inspect
+    path = File.join(@dir, 'tu-ao.dae')
+    assert_equal 'tu-ao.dae', response['result']['filename']
+    assert_equal File.binread(path), response['result']['data_base64'].unpack1('m0')
+    call = last_call('export')
+    assert_equal path, call['path']
+    options = call['options']
+    assert_equal false, options['selectionset_only']
+    assert_equal true, options['triangulated_faces']
+    assert_equal false, options['hidden_geometry']
+    assert_equal false, options['author_attribution']
+  end
+
+  def test_png_writes_current_view_at_1920x1080
+    build_one
+    response = export('format' => 'png', 'filename' => 'tu-ao')
+    assert response['ok'], response.inspect
+    path = File.join(@dir, 'tu-ao.png')
+    assert_equal 'tu-ao.png', response['result']['filename']
+    assert_equal "\x89PNG".b, File.binread(path)[0, 4]
+    call = last_call('write_image')
+    assert_equal path, call['options']['filename']
+    assert_equal 1920, call['options']['width']
+    assert_equal 1080, call['options']['height']
+    assert_equal false, call['options']['transparent']
+    refute(@model.call_log.entries.any? { |e| e['op'].start_with?('camera') }, 'không đổi camera người dùng')
+  end
+
+  def test_dae_export_returning_false_is_export_failed
+    build_one
+    @model.define_singleton_method(:export) { |_path, _options = nil| false }
+    assert_error export('format' => 'dae', 'filename' => 'a'), 'export_failed'
+  end
 end

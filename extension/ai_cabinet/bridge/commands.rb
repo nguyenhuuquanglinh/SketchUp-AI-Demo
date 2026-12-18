@@ -146,7 +146,20 @@ module AICabinet
       # (regex + đường dẫn cuối phải nằm đúng trong thư mục xuất), đuôi file gắn theo format.
       class ExportModel
         NAME = 'export_model'
-        EXTENSIONS = { 'skp' => '.skp' }.freeze
+        EXTENSIONS = { 'skp' => '.skp', 'dae' => '.dae', 'png' => '.png' }.freeze
+        # Tuỳ chọn COLLADA cố định (Model#export): cả model, không hình ẩn, không ghi tác giả.
+        DAE_OPTIONS = {
+          triangulated_faces: true,
+          doublesided_faces: true,
+          edges: false,
+          author_attribution: false,
+          texture_maps: true,
+          selectionset_only: false,
+          preserve_instancing: true,
+          hidden_geometry: false
+        }.freeze
+        IMAGE_WIDTH = 1920
+        IMAGE_HEIGHT = 1080
         FILENAME = /\A[a-z0-9]+(?:-[a-z0-9]+)*\z/.freeze
         MAX_FILENAME = 80
         MAX_BYTES = 20 * 1024 * 1024
@@ -203,7 +216,12 @@ module AICabinet
 
         def write(format, model, path)
           case format
-          when 'skp' then model.save_copy(path)
+          when 'skp' then model.save_copy(path) # save_copy: model đang mở giữ đường dẫn cũ
+          when 'dae' then model.export(path, DAE_OPTIONS.dup)
+          when 'png'
+            # Khung nhìn hiện tại, không đổi camera của người dùng.
+            model.active_view.write_image(filename: path, width: IMAGE_WIDTH, height: IMAGE_HEIGHT,
+                                          antialias: true, transparent: false)
           end
         end
 

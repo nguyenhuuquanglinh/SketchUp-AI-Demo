@@ -103,6 +103,11 @@ module Sketchup
       (inches.to_f * 25.4).round(3)
     end
 
+    # Khoá Symbol → String để ghi thẳng ra JSON.
+    def self.stringify(hash)
+      hash.each_with_object({}) { |(k, v), h| h[k.to_s] = v }
+    end
+
     def self.point_mm(point)
       point.to_a.map { |v| mm(v) }
     end
@@ -326,6 +331,19 @@ module Sketchup
     end
   end
 
+  # Khung nhìn: write_image ghi một PNG giữ chỗ (chỉ chữ ký PNG + chữ, không phải ảnh thật).
+  class View
+    def initialize(log)
+      @log = log
+    end
+
+    def write_image(options)
+      File.binwrite(options[:filename], "\x89PNG\r\n\x1a\n(cau noi gia lap)".b)
+      @log.record('write_image', options: CallLog.stringify(options))
+      true
+    end
+  end
+
   class Model
     attr_reader :materials, :definitions, :active_entities, :selection, :operations, :call_log
 
@@ -368,6 +386,17 @@ module Sketchup
       @operations << [:abort]
       @call_log.record('abort_operation')
       true
+    end
+
+    # .dae: giả lập ghi một file COLLADA giữ chỗ, ghi lại tuỳ chọn.
+    def export(path, options = {})
+      File.binwrite(path, %(<?xml version="1.0"?><COLLADA><!-- cau noi gia lap --></COLLADA>\n))
+      @call_log.record('export', path: path, options: CallLog.stringify(options))
+      true
+    end
+
+    def active_view
+      @active_view ||= View.new(@call_log)
     end
 
     # Bản sao .skp: giả lập ghi một file giữ chỗ (không phải định dạng SketchUp thật).
