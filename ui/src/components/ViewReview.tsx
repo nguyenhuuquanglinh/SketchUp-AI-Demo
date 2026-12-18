@@ -23,7 +23,10 @@ export function ViewReview({ connected, spec, specValid, designId, onApply }: Pr
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [errors, setErrors] = useState<string[]>([])
-  const [result, setResult] = useState<ViewReviewResult | null>(null)
+  /** Đề xuất kèm spec đã gửi: form đổi (sửa tay, mở thiết kế khác…) thì đề xuất cũ không còn hiện. */
+  const [answer, setAnswer] = useState<{ sent: FurnitureSpec; result: ViewReviewResult } | null>(null)
+  const result = answer && answer.sent === spec ? answer.result : null
+  const setResult = (r: ViewReviewResult | null) => setAnswer(r && spec ? { sent: spec, result: r } : null)
 
   const blocker = !connected ? REVIEW_HINT_DISCONNECTED : !spec || !specValid ? 'Spec chưa hợp lệ' : undefined
 
