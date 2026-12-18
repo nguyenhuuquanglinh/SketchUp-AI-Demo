@@ -69,9 +69,21 @@ services:
     networks:
       - internal-network
 
+  # MCP server (US-10) chỉ để chạy test trong `make test`; không chạy khi `make up`.
+  # Claude Desktop khởi chạy MCP server bằng Node trên máy thật (xem README).
+  mcp:
+    build:
+      context: ./containers/web
+    working_dir: /app/mcp
+    profiles: ["tools"]
+    volumes:
+      - ./mcp:/app/mcp
+      - mcp_node_modules:/app/mcp/node_modules
+
 volumes:
   bundle:
   node_modules:
+  mcp_node_modules:
 
 networks:
   internal-network:
