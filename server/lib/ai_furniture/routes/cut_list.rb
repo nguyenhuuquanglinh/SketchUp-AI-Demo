@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-require 'erb'
-
 module AIFurniture
   module Routes
     # Xuất bảng cắt: từ spec gửi lên, hoặc từ thiết kế đã lưu.
@@ -31,10 +29,7 @@ module AIFurniture
           end
 
           def cut_list_disposition(title, format)
-            safe = title.gsub(%r{["/\\]}, '-')
-            safe = 'Thiết kế' if safe.strip.empty?
-            encoded = ERB::Util.url_encode("#{safe} - bảng cắt.#{format}")
-            %(attachment; filename="bang-cat.#{format}"; filename*=UTF-8''#{encoded})
+            download_disposition(title, 'bảng cắt', format, 'bang-cat')
           end
         end
 

@@ -26,6 +26,7 @@ require_relative 'lib/ai_furniture/routes/sketchup'
 require_relative 'lib/ai_furniture/routes/designs'
 require_relative 'lib/ai_furniture/routes/workshops'
 require_relative 'lib/ai_furniture/routes/cut_list'
+require_relative 'lib/ai_furniture/routes/drawing'
 
 module AIFurniture
   # Backend: UI web (qua proxy của Vite) → API này → Claude / PostgreSQL / SketchUp.
@@ -57,6 +58,7 @@ module AIFurniture
     register Routes::Designs
     register Routes::Workshops
     register Routes::CutList
+    register Routes::Drawing
 
     helpers do
       def db_status
