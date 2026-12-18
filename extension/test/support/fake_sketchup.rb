@@ -369,5 +369,12 @@ module Sketchup
       @call_log.record('abort_operation')
       true
     end
+
+    # Bản sao .skp: giả lập ghi một file giữ chỗ (không phải định dạng SketchUp thật).
+    def save_copy(path)
+      File.binwrite(path, "FAKE-SKP (cau noi gia lap)\n")
+      @call_log.record('save_copy', path: path)
+      true
+    end
   end
 end

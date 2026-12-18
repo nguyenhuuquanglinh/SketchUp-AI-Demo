@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'json'
+require 'fileutils'
 require_relative '../version'
 require_relative '../sketchup/furniture_builder'
 
@@ -140,7 +141,91 @@ module AICabinet
         end
       end
 
-      ALL = [Ping, ModelInfo, BuildFurniture, ListFurniture, DeleteFurniture].freeze
+      # Xuất toàn bộ model đang mở ra file trong thư mục xuất CỐ ĐỊNH, trả nội dung base64.
+      # Web không bao giờ gửi đường dẫn: server sinh gốc tên an toàn, ở đây kiểm lại
+      # (regex + đường dẫn cuối phải nằm đúng trong thư mục xuất), đuôi file gắn theo format.
+      class ExportModel
+        NAME = 'export_model'
+        EXTENSIONS = { 'skp' => '.skp' }.freeze
+        FILENAME = /\A[a-z0-9]+(?:-[a-z0-9]+)*\z/.freeze
+        MAX_FILENAME = 80
+        MAX_BYTES = 20 * 1024 * 1024
+        MAX_SUFFIX = 99
+        DEFAULT_DIR = File.join(Dir.home, 'Documents', 'AI-Furniture', 'exports').freeze
+
+        class << self
+          # Test và cầu nối giả lập gán thư mục khác; trong SketchUp luôn là DEFAULT_DIR.
+          attr_writer :export_dir
+
+          def export_dir
+            @export_dir || DEFAULT_DIR
+          end
+        end
+
+        def call(params, model)
+          Helpers.require_model!(model)
+          format = params['format']
+          unless EXTENSIONS.key?(format)
+            raise CommandError.new('invalid_params', "format phải là một trong: #{EXTENSIONS.keys.join(', ')}")
+          end
+
+          stem = params['filename']
+          unless stem.is_a?(String) && stem.size <= MAX_FILENAME && FILENAME.match?(stem)
+            raise CommandError.new('invalid_params', 'filename không hợp lệ (chỉ a-z, 0-9, dấu gạch, tối đa 80 ký tự)')
+          end
+          if Helpers.furniture_groups(model).empty?
+            raise CommandError.new('empty_model', 'Model chưa có món nội thất nào: bấm "Dựng trong SketchUp" trước')
+          end
+
+          path = target_path(stem, EXTENSIONS[format])
+          ok = write(format, model, path)
+          unless ok && File.file?(path) && File.size(path).positive?
+            raise CommandError.new('export_failed', "SketchUp không xuất được file #{File.basename(path)}")
+          end
+
+          read_result(format, path)
+        end
+
+        private
+
+        def target_path(stem, ext)
+          dir = File.expand_path(self.class.export_dir)
+          FileUtils.mkdir_p(dir)
+          (1..MAX_SUFFIX).each do |n|
+            name = n == 1 ? "#{stem}#{ext}" : "#{stem}-#{n}#{ext}"
+            path = File.expand_path(name, dir)
+            # Phòng thủ thêm: regex đã chặn "/" và "..", vẫn kiểm đường dẫn cuối nằm đúng trong thư mục.
+            raise CommandError.new('invalid_params', 'filename không hợp lệ') unless File.dirname(path) == dir
+            return path unless File.exist?(path)
+          end
+          raise CommandError.new('export_failed', 'Thư mục xuất đã có quá nhiều file trùng tên')
+        end
+
+        def write(format, model, path)
+          case format
+          when 'skp' then model.save_copy(path)
+          end
+        end
+
+        def read_result(format, path)
+          bytes = File.size(path)
+          if bytes > MAX_BYTES
+            raise CommandError.new('too_large',
+                                   "File xuất lớn hơn #{MAX_BYTES / 1024 / 1024} MiB, không gửi qua cầu nối được. " \
+                                   "Bản sao nằm ở #{path}")
+          end
+
+          {
+            'format' => format,
+            'filename' => File.basename(path),
+            'bytes' => bytes,
+            'saved_to' => path,
+            'data_base64' => [File.binread(path)].pack('m0')
+          }
+        end
+      end
+
+      ALL = [Ping, ModelInfo, BuildFurniture, ListFurniture, DeleteFurniture, ExportModel].freeze
     end
   end
 end
