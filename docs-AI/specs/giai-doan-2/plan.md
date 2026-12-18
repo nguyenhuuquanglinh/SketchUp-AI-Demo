@@ -120,9 +120,9 @@ flowchart LR
    - Vai trò `countertop` đưa sang mục `countertop`, ghi "Mặt bàn dài × sâu".
    - Tấm có vật liệu `solid_wood` (thanh đỡ, nan, đà, chân giường) đưa sang mục `solid_wood` (gỗ thanh, liệt kê riêng) — đã chốt Q1.
 2. **Kích thước cắt:** sắp `[size_x, size_y, size_z]` giảm dần thành `[dài, rộng, dày]` (đã có `Panel#cut_size`). "Dài" là chiều lớn, đặt dọc khổ ván (AS-1.7).
-3. **Vật liệu thực:** khoá vật liệu của panel (`carcass`, `door`, `back`, `drawer_bottom`) map sang vật liệu trong spec:
-   - `carcass` và `door` → `spec.material`;
-   - `back` và `drawer_bottom` → vật liệu hậu: cùng tên, dày `back_thickness`.
+3. **Vật liệu thực:** khoá vật liệu của panel (`carcass`, `door`, `back`) map sang vật liệu trong spec:
+   - `carcass` và `door` → `spec.material`; cả hộp hộc kéo (thành, hậu, đáy) dùng `carcass`;
+   - `back` → vật liệu hậu: cùng tên, dày `back_thickness` — chỉ hậu tủ áp tường (chủ dự án duyệt 2026-12-11: hộp hộc dùng ván thân, không dùng hậu 6 mm).
 4. **Dán cạnh**, theo vai trò và quy ước `production.edge_banding = "exposed"`:
    - `:front`: hông, nóc, đáy, đợt, vách, len chân, thành và đầu/cuối giường dán **1 cạnh** (cạnh trước, hoặc cạnh trên với giường).
      - Độ dài cạnh này là chiều của tấm không trùng với độ dày và không trùng trục Y (chiều sâu). Với giường là chiều ngang.
@@ -144,8 +144,8 @@ flowchart LR
 - **Hộp hộc kéo:**
   - Rộng = lòng khoang − 2 × `drawer_slide_gap`.
   - Cao = `drawer_height` − 40.
-  - Sâu = `production.drawer_slide_length` của xưởng (mặc định 350). Nếu lòng tủ không đủ (lòng sâu − 10 < ray) thì dùng bội 50 lớn nhất vừa lòng tủ và thêm `notes` "ray X không vừa, dùng Y".
-  - Gồm: 2 thành (`:drawer_side`), hậu hộp (`:drawer_back`) và đáy MDF hậu (`:drawer_bottom`, vật liệu `back`). "Mặt" là `drawer_front` đã có.
+  - Sâu = `production.drawer_slide_length` của xưởng (mặc định 350). Nếu lòng tủ không đủ (lòng sâu − 10 < ray) thì dùng bội 50 lớn nhất vừa lòng tủ và thêm `notes` "ray X không vừa, dùng Y" (chỉ khi có ít nhất một hộp hộc). Ray ngắn nhất 250 mm: lòng sâu < 260 mm mà có hộc kéo thì `SpecValidator` báo lỗi (chủ dự án duyệt 2026-12-18).
+  - Gồm: 2 thành (`:drawer_side`), hậu hộp (`:drawer_back`) và đáy (`:drawer_bottom`), cả hộp dùng ván thân (vật liệu `carcass`; chủ dự án duyệt 2026-12-11). "Mặt" là `drawer_front` đã có.
   - Vị trí lọt trong khoang, sau mặt hộc.
 - **Phụ kiện:**
   - Bản lề / cánh theo chiều cao cánh: ≤ 900 → 2; ≤ 1500 → 3; ≤ 2000 → 4; > 2000 → 5.
