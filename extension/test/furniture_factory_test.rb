@@ -247,4 +247,33 @@ class FurnitureFactoryTest < Minitest::Test
     result = FurnitureFactory.build('type' => 'shoe_cabinet', 'cabinet' => { 'depth' => 400 })
     assert result.ok?, result.errors.inspect
   end
+
+  # ---------- Ray hộc tính một lần mỗi lần build ----------
+
+  def count_slide_fits
+    calls = 0
+    original = DrawerSlide.method(:fit)
+    DrawerSlide.define_singleton_method(:fit) do |spec|
+      calls += 1
+      original.call(spec)
+    end
+    yield
+    calls
+  ensure
+    DrawerSlide.define_singleton_method(:fit, original)
+  end
+
+  def test_drawer_slide_fit_computed_once_per_build
+    specs = [
+      { 'type' => 'wardrobe', 'cabinet' => { 'depth' => 300, 'sections' => [{ 'drawers' => 2, 'drawer_height' => 200 }] } },
+      { 'type' => 'desk' },
+      { 'type' => 'bed_drawers' }
+    ]
+    specs.each do |spec|
+      result = nil
+      calls = count_slide_fits { result = FurnitureFactory.build(spec) }
+      assert result.ok?, result.errors.inspect
+      assert_equal 1, calls, spec['type']
+    end
+  end
 end

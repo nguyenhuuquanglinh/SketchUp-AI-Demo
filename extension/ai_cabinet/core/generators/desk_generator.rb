@@ -34,11 +34,12 @@ module AICabinet
           height.to_f - thickness.to_f - KNEE_CLEARANCE
         end
 
-        def self.call(spec)
-          new(spec).panels
+        # slide_length: chiều dài ray đã tính (FurnitureFactory truyền vào); nil thì tự tính.
+        def self.call(spec, slide_length: nil)
+          new(spec, slide_length: slide_length).panels
         end
 
-        def initialize(spec)
+        def initialize(spec, slide_length: nil)
           @spec = spec
           cab = spec['cabinet']
           mat = spec['material']
@@ -49,7 +50,7 @@ module AICabinet
           @d = cab['depth'].to_f
           @gap = spec['production']['door_gap'].to_f
           @slide_gap = spec['production']['drawer_slide_gap'].to_f
-          @slide_length = DrawerSlide.fit(spec)[0].to_f
+          @slide_length = (slide_length || DrawerSlide.fit(spec)[0]).to_f
           section = cab['sections'][0]
           @drawers = section['drawers'].to_i
           @drawer_h = section['drawer_height'].to_f

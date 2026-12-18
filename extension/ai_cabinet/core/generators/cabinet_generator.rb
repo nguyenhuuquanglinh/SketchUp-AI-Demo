@@ -22,11 +22,12 @@ module AICabinet
         COUNTERTOP_THICKNESS = 30.0
         COUNTERTOP_OVERHANG = 20.0
 
-        def self.call(spec)
-          new(spec).panels
+        # slide_length: chiều dài ray đã tính (FurnitureFactory truyền vào); nil thì tự tính.
+        def self.call(spec, slide_length: nil)
+          new(spec, slide_length: slide_length).panels
         end
 
-        def initialize(spec)
+        def initialize(spec, slide_length: nil)
           @spec = spec
           @cab = spec['cabinet']
           mat = spec['material']
@@ -39,7 +40,7 @@ module AICabinet
           @p = @cab['plinth_height'].to_f
           @gap = spec['production']['door_gap'].to_f # khe hở giữa các cánh (mm)
           @slide_gap = spec['production']['drawer_slide_gap'].to_f
-          @slide_length = DrawerSlide.fit(spec)[0].to_f
+          @slide_length = (slide_length || DrawerSlide.fit(spec)[0]).to_f
           @panels = []
         end
 

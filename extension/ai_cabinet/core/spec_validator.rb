@@ -259,11 +259,14 @@ module AICabinet
       # Chỉ chạy khi spec không còn lỗi khác: lòng sâu tính từ các số đo đã hợp lệ.
       def slide_floor_errors
         return [] unless DrawerSlide.drawers?(@spec)
-        return [] if DrawerSlide.fit(@spec)[0] >= DrawerSlide::MIN_LENGTH
 
-        fmt = DrawerSlide.method(:fmt)
+        # drawer_slide_length đã hợp lệ (>= MIN_LENGTH), nên ray vừa lòng < MIN_LENGTH
+        # đúng khi lòng sâu < MIN_INNER_DEPTH; không gọi DrawerSlide.fit (factory tính một lần).
         need = DrawerSlide::MIN_INNER_DEPTH
         short = need - DrawerSlide.available_depth(@spec)
+        return [] unless short.positive?
+
+        fmt = DrawerSlide.method(:fmt)
         head = "ray ngắn nhất #{DrawerSlide::MIN_LENGTH} mm cần lòng sâu"
         if BED_TYPES.include?(@spec['type'])
           mw = @spec['bed']['mattress_width']
