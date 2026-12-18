@@ -14,6 +14,11 @@ class CatalogTest < Minitest::Test
     assert_equal FurnitureFactory::REGISTRY.keys.sort, Catalog.types.sort
   end
 
+  # SpecValidator giữ danh sách riêng (tránh vòng require): phải khớp REGISTRY.
+  def test_validator_types_match_registry
+    assert_equal FurnitureFactory::REGISTRY.keys.sort, SpecValidator::TYPES.sort
+  end
+
   # Thêm loại mới mà quên sửa schema gửi cho Claude / sinh kiểu TS → test đỏ.
   def test_types_match_json_schema
     schema = JSON.parse(File.read(SCHEMA_PATH))

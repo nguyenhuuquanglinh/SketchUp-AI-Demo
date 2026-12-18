@@ -96,7 +96,9 @@ class CutListRoutesTest < Minitest::Test
     id = repo.create(name: 'Tủ lưu', spec: spec, revision: { source: 'manual' })[:id]
     get "/api/v1/designs/#{id}/cut-list?format=json"
     assert_equal %w[Bản\ lề Ray\ hộc\ kéo\ 350\ mm Tay\ nắm], json['hardware'].map { |h| h['name'] }
-    refute(json['cut_list']['rows'].any? { |r| r['name'].start_with?('Bản lề', 'Ray', 'Tay nắm') })
+    rows = json['cut_list']['rows']
+    refute_empty rows
+    assert(rows.all? { |r| AICabinet::Core::CutList::ROLE_LABELS.key?(r['role']) }, rows.map { |r| r['role'] }.inspect)
   end
 
   def test_xlsx_routes_include_hardware_sheet

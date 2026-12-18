@@ -37,7 +37,7 @@ class FurnitureFactoryTest < Minitest::Test
     names = result.panels.map(&:name)
     assert_includes names, 'Hông trái'
     assert_includes names, 'Hậu'
-    assert_equal 3, names.count { |n| n.start_with?('Đợt K1') }
+    assert_equal 3, result.panels.count { |p| p.role == :shelf } # 1 khoang, không hộc → chỉ đợt rời
     assert_equal 2, names.count { |n| n.start_with?('Cánh') }
   end
 
@@ -221,7 +221,7 @@ class FurnitureFactoryTest < Minitest::Test
     result = FurnitureFactory.build('type' => 'shoe_cabinet')
     assert result.ok?, result.errors.inspect
     names = result.panels.map(&:name)
-    assert_equal 3, names.count { |n| n.start_with?('Đợt K1') }
+    assert_equal 3, result.panels.count { |p| p.role == :shelf } # 1 khoang, không hộc → chỉ đợt rời
     assert_equal 2, names.count { |n| n.start_with?('Cánh') }
     assert_equal 350, result.spec['cabinet']['depth']
     assert_equal 1000, result.spec['cabinet']['width']

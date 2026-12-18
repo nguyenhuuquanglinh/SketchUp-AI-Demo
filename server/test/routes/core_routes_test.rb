@@ -17,7 +17,7 @@ class CoreRoutesTest < Minitest::Test
     get '/api/v1/catalog'
     assert_equal 200, last_response.status
     types = json['types']
-    assert_equal 9, types.size
+    assert_equal AICabinet::Core::Catalog.types, types.map { |t| t['type'] }
     bed = types.find { |t| t['type'] == 'bed' }
     assert_equal 'Giường', bed['label']
     assert_equal 'bed', bed['default_spec']['type']
@@ -70,8 +70,10 @@ class CoreRoutesTest < Minitest::Test
       { 'name' => 'Tay nắm', 'unit' => 'cái', 'quantity' => 4, 'detail' => '2 cánh + 2 mặt hộc' }
     ]
     assert_equal expected, json['hardware']
-    names = json['cut_list']['rows'].map { |r| r['name'] }
-    refute(names.any? { |n| n.start_with?('Bản lề', 'Ray', 'Tay nắm') })
+    # Mọi dòng bảng cắt đến từ một vai trò tấm ván; phụ kiện không có vai trò tấm.
+    rows = json['cut_list']['rows']
+    refute_empty rows
+    assert(rows.all? { |r| AICabinet::Core::CutList::ROLE_LABELS.key?(r['role']) }, rows.map { |r| r['role'] }.inspect)
   end
 
   def test_preview_bed_has_empty_hardware
