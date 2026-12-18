@@ -95,7 +95,7 @@
 **Kiểm độc lập:** `make test` (unit hình học + layout, pdf-reader đọc chữ, route); Playwright tải PDF từ dev stack vào `tmp/us11/`.
 
 - [x] T1101 [US-11] Gem `prawn`, `prawn-table`, `pdf-reader` (test) ghim + `Gemfile.lock`; font DejaVu Sans Condensed + giấy phép; `PdfRenderer.font_setup` + test đọc lại chữ tiếng Việt có dấu từ PDF — `server/Gemfile*`, `server/assets/fonts/*`, `server/lib/ai_furniture/drawing/pdf_renderer.rb`, `server/test/drawing_pdf_test.rb` (FR-59, AS-11.3)
-- [ ] T1102 [US-11] `Drawing::Geometry`: 3 hình chiếu, mỗi tấm một hình, thứ tự xa → gần, bao — `server/lib/ai_furniture/drawing/geometry.rb`, `server/test/drawing_geometry_test.rb` (FR-56, AS-11.1)
+- [x] T1102 [US-11] `Drawing::Geometry`: 3 hình chiếu, mỗi tấm một hình, thứ tự xa → gần, bao — `server/lib/ai_furniture/drawing/geometry.rb`, `server/test/drawing_geometry_test.rb` (FR-56, AS-11.1)
 - [ ] T1103 [US-11] `Drawing::Dimensions`: bao, lòng khoang, lòng giữa đợt, mặt hộc, sâu thùng, chiều cao giường — `server/lib/ai_furniture/drawing/dimensions.rb`, `server/test/drawing_dimensions_test.rb` (FR-57, AS-11.2)
 - [ ] T1104 [US-11] `Drawing::Layout`: khổ A3/A4, dãy tỉ lệ, đặt 3 hình, vừa khung cho min/max mọi loại — `server/lib/ai_furniture/drawing/layout.rb`, `server/test/drawing_layout_test.rb` (FR-58, AS-11.5, AS-11.8)
 - [ ] T1105 [US-11] `PdfRenderer`: trang 1 hình + kích thước + khung tên, trang 2+ bảng cắt / tổng hợp / mặt bàn / gỗ thanh / phụ kiện / ghi chú, chân trang — `server/lib/ai_furniture/drawing/pdf_renderer.rb`, `server/test/drawing_pdf_test.rb` (FR-59, FR-60, AS-11.1..AS-11.4)
