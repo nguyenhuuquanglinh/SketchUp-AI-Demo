@@ -16,6 +16,17 @@ module AIFurniture
       SAFE_STEM = /\A[a-z0-9]+(?:-[a-z0-9]+)*\z/.freeze
       BAD_EXPORT = 'Cầu nối trả file xuất không hợp lệ'
 
+      # Chụp khung nhìn gửi AI (US-9).
+      REVIEW_INTERVAL = 10
+      REVIEW_TIMEOUT = 60
+      REVIEW_MAX_BYTES = 8 * 1024 * 1024
+      REVIEW_NOTE_MAX = 500
+      REVIEW_STEM = 'anh-chup'
+      PNG_SIGNATURE = "\x89PNG\r\n\x1a\n".b.freeze
+      BAD_CAPTURE = 'Cầu nối trả ảnh chụp không hợp lệ'
+      AI_NOT_CONFIGURED = 'Chưa cấu hình Claude: điền ANTHROPIC_API_KEY trong .env (hoặc đăng nhập `ant auth login` ' \
+                          'và bỏ comment dòng mount ~/.config/anthropic trong docker-compose.yml) rồi `make restart`'
+
       # "Tủ áo Đông" → "tu-ao-dong": ASCII a-z0-9 và "-", tối đa EXPORT_NAME_MAX ký tự.
       def self.export_slug(name)
         plain = name.to_s.tr('đĐ', 'dD').unicode_normalize(:nfd).gsub(/\p{Mn}/, '')
@@ -69,6 +80,47 @@ module AIFurniture
           content_type EXPORT_TYPES[format]
           headers 'Content-Disposition' => %(attachment; filename="#{filename}")
           data
+        end
+
+        # Chụp khung nhìn SketchUp, gửi ảnh + spec đang mở + ghi chú cho AI → spec đề xuất đã kiểm bằng lõi.
+        # Không lưu thiết kế, không dựng: UI cho người dùng "Áp dụng" hay "Bỏ qua".
+        app.post '/api/v1/sketchup/review' do
+          spec = require_param('spec', Hash)
+          note = json_body['note']
+          unless note.nil? || (note.is_a?(String) && note.size <= REVIEW_NOTE_MAX)
+            error_json(400, "Ghi chú phải là chữ, tối đa #{REVIEW_NOTE_MAX} ký tự")
+          end
+          design_id = json_body['design_id']
+          existing = design_id.nil? ? nil : find_design!(design_id)
+          workshop = existing ? nil : workshops.active!(count: false)
+          current = spec_for_request!(spec, design_id, workshop: workshop).spec
+
+          service = settings.view_review_service
+          error_json(503, AI_NOT_CONFIGURED) unless service.configured?
+          wait = settings.review_limiter.acquire
+          error_json(429, "Vừa hỏi AI xong, đợi #{wait} giây rồi thử lại") if wait
+
+          captured = sketchup('capture_view', { 'filename' => Sketchup.export_stem(REVIEW_STEM) },
+                              read_timeout: REVIEW_TIMEOUT, max_bytes: REVIEW_MAX_BYTES)
+          _filename, image = Sketchup.decode_export(captured, 'png')
+          error_json(502, BAD_CAPTURE) unless image&.start_with?(PNG_SIGNATURE)
+
+          ai_workshop =
+            if existing
+              Services::WorkshopProfile.locked_workshop(existing[:spec], workshops.find(existing[:workshop_id]))
+            else
+              workshop
+            end
+          begin
+            review = service.call(image_png: image, current_spec: current, note: note, workshop: ai_workshop)
+          rescue Services::DesignService::Error => e
+            error_json(502, e.message)
+          end
+          proposed = AICabinet::Core::FurnitureFactory.build(profiled_spec(review[:spec], design_id, workshop: workshop))
+          error_json(422, ['AI đề xuất spec chưa hợp lệ, chưa áp dụng gì:', *proposed.errors]) unless proposed.ok?
+
+          json(ok: true, explanation: review[:explanation], spec: proposed.spec,
+               image_base64: [image].pack('m0'), usage: review[:usage] || {})
         end
 
         app.get '/api/v1/sketchup/furniture' do

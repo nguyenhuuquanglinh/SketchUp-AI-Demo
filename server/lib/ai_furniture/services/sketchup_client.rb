@@ -35,20 +35,21 @@ module AIFurniture
         @read_timeout = read_timeout
       end
 
-      # read_timeout: ghi đè cho riêng lời gọi này (vd ping dùng timeout ngắn).
-      def call(command, params = {}, read_timeout: nil)
+      # read_timeout / max_bytes: ghi đè cho riêng lời gọi này (vd ping dùng timeout ngắn,
+      # ảnh chụp dùng trần nhỏ hơn file xuất).
+      def call(command, params = {}, read_timeout: nil, max_bytes: nil)
         id = SecureRandom.hex(6)
         line = JSON.generate('id' => id, 'token' => @token, 'command' => command, 'params' => params)
-        parse(exchange(line + "\n", read_timeout || @read_timeout))
+        parse(exchange(line + "\n", read_timeout || @read_timeout, max_bytes || @max_bytes))
       end
 
       private
 
-      def exchange(line, read_timeout)
+      def exchange(line, read_timeout, max_bytes)
         socket = Socket.tcp(@host, @port, connect_timeout: @connect_timeout)
         begin
           socket.write(line)
-          read_line(socket, read_timeout)
+          read_line(socket, read_timeout, max_bytes)
         ensure
           socket.close
         end
@@ -56,7 +57,7 @@ module AIFurniture
         raise Unavailable, "#{@host}:#{@port} — #{e.message}"
       end
 
-      def read_line(socket, read_timeout)
+      def read_line(socket, read_timeout, max_bytes)
         buffer = +''
         deadline = monotonic + read_timeout
         until buffer.include?("\n")
@@ -69,7 +70,7 @@ module AIFurniture
           raise Unavailable, 'Cầu nối đóng kết nối' if chunk.nil?
 
           buffer << chunk
-          raise CommandError.new('response_too_large', 'Phản hồi từ cầu nối quá lớn') if buffer.bytesize > @max_bytes
+          raise CommandError.new('response_too_large', 'Phản hồi từ cầu nối quá lớn') if buffer.bytesize > max_bytes
         end
         buffer
       end

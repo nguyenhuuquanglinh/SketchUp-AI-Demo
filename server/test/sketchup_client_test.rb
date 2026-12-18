@@ -102,6 +102,17 @@ class SketchupClientTest < Minitest::Test
     server&.close
   end
 
+  def test_per_call_max_bytes_overrides_default
+    port, _r, thread, server = with_server do |req|
+      { 'id' => req['id'], 'ok' => true, 'result' => { 'data' => 'x' * 5000 } }
+    end
+    error = assert_raises(Client::CommandError) { client(port).call('capture_view', {}, max_bytes: 1000) }
+    assert_equal 'response_too_large', error.code
+    thread.join
+  ensure
+    server&.close
+  end
+
   def test_default_max_bytes_is_32_mib
     assert_equal 32 * 1024 * 1024, Client::MAX_RESPONSE_BYTES
   end
