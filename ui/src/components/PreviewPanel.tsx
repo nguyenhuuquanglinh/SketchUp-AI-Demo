@@ -1,8 +1,12 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import type { PreviewResult } from '../types'
 import { isBedType } from '../types'
 import { CutListPanel } from './CutListPanel'
 import { ElevationView } from './ElevationView'
+import { View3DBoundary } from './View3DBoundary'
+
+// three.js nặng: chỉ tải khi mở tab 3D lần đầu (chunk riêng).
+const Preview3D = lazy(() => import('./Preview3D'))
 
 interface Props {
   result: PreviewResult | null
@@ -10,7 +14,7 @@ interface Props {
 }
 
 export function PreviewPanel({ result, designId }: Props) {
-  const [tab, setTab] = useState<'view' | 'cut'>('view')
+  const [tab, setTab] = useState<'view' | '3d' | 'cut'>('view')
   if (!result) return null
 
   if (!result.ok) {
@@ -45,11 +49,24 @@ export function PreviewPanel({ result, designId }: Props) {
         <button className={tab === 'view' ? 'active' : ''} onClick={() => setTab('view')}>
           Hình chiếu &amp; chi tiết
         </button>
+        <button className={tab === '3d' ? 'active' : ''} onClick={() => setTab('3d')}>
+          3D
+        </button>
         <button className={tab === 'cut' ? 'active' : ''} onClick={() => setTab('cut')}>
           Bảng cắt
         </button>
       </div>
-      {tab === 'cut' ? (
+      {tab === '3d' ? (
+        panels.length > 0 ? (
+          <View3DBoundary>
+            <Suspense fallback={<p className="muted">Đang tải 3D…</p>}>
+              <Preview3D panels={panels} />
+            </Suspense>
+          </View3DBoundary>
+        ) : (
+          <p className="muted">Chưa có chi tiết để xem 3D.</p>
+        )
+      ) : tab === 'cut' ? (
         result.cut_list && result.spec ? (
           <CutListPanel
             cutList={result.cut_list}

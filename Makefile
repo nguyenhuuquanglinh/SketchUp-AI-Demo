@@ -60,9 +60,9 @@ db-reset: ## Xóa và tạo lại database dev
 	$(COMPOSE) exec db sh -c 'dropdb -U "$$POSTGRES_USER" --if-exists "$$POSTGRES_DB" && createdb -U "$$POSTGRES_USER" "$$POSTGRES_DB"'
 	$(MAKE) --no-print-directory db-migrate
 
-test: ## Test extension + server (Ruby 3.2) và kiểm tra kiểu UI
+test: ## Test extension + server (Ruby 3.2), kiểm tra kiểu UI và test UI (vitest)
 	$(COMPOSE) run --rm -e RACK_ENV=test api sh -c "until pg_isready -q -h db; do sleep 1; done; bundle install --quiet && ruby -v && bundle exec rake db:migrate && bundle exec rake test"
-	$(COMPOSE) run --rm --no-deps web sh -c "npm install --no-audit --no-fund --silent && npm run typecheck"
+	$(COMPOSE) run --rm --no-deps web sh -c "npm install --no-audit --no-fund --silent && npm run typecheck && npm test"
 
 package: ## Đóng gói dist/ai_cabinet-<version>.rbz
 	mkdir -p dist

@@ -522,3 +522,32 @@ button.danger {
   justify-content: flex-end;
   margin-top: 2px;
 }
+
+.preview-3d {
+  position: relative;
+  margin: 6px 0;
+}
+
+.preview-3d canvas {
+  display: block;
+  width: 100%;
+  height: 420px !important;
+  background: #f4f4f2;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.preview-3d-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+.preview-3d-info {
+  margin: 4px 0 0;
+  min-height: 1.4em;
+  font-weight: 600;
+}

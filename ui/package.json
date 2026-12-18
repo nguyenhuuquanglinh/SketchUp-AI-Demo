@@ -9,20 +9,26 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "gen:types": "json2ts -i ../shared/schema/furniture_spec.schema.json -o src/types/furniture-spec.ts --additionalProperties false",
-    "typecheck": "npm run gen:types && tsc -b"
+    "typecheck": "npm run gen:types && tsc -b",
+    "test": "vitest run"
   },
   "dependencies": {
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
+    "react": "~19.3.1",
+    "react-dom": "~19.3.1",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^6.3.0",
     "json-schema-to-typescript": "^16.0.0",
     "oxlint": "^1.94.0",
     "typescript": "~7.0.2",
-    "vite": "^8.4.0"
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
   }
 }
