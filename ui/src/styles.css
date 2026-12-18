@@ -536,3 +536,12 @@ button.danger {
   border: 1px solid var(--border);
   border-radius: 4px;
 }
+
+.preview-3d-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}

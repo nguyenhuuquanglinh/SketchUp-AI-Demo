@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PanelInfo } from '../types'
-import { panelToBox, roleStyle, sceneBounds } from './scene'
+import { fitCamera, panelToBox, roleStyle, sceneBounds } from './scene'
 
 function panel(name: string, role: string, pos: number[], size: number[]): PanelInfo {
   return {
@@ -96,5 +96,43 @@ describe('roleStyle', () => {
 
   it('vai trò lạ dùng màu mặc định', () => {
     expect(roleStyle('khong_co')).toEqual({ color: '#e9dfcf', opacity: 1 })
+  })
+})
+
+describe('fitCamera', () => {
+  const b = sceneBounds(cabinet)!
+  const dist = (a: number[], c: number[]) => Math.hypot(a[0] - c[0], a[1] - c[1], a[2] - c[2])
+  // nửa đường chéo khối bao 0,6 × 2,0 × 0,58 m
+  const r = Math.hypot(0.6, 2.0, 0.58) / 2
+
+  it('nhìn vào tâm khối bao (giữa theo ngang, nửa chiều cao)', () => {
+    close(fitCamera(b, 40, 1.5).target, [0, 1.0, 0])
+  })
+
+  it('đứng phía trước – phải – trên của món đồ', () => {
+    const { position, target } = fitCamera(b, 40, 1.5)
+    expect(position[0]).toBeGreaterThan(target[0])
+    expect(position[1]).toBeGreaterThan(target[1])
+    expect(position[2]).toBeGreaterThan(0)
+    // nhìn mặt trước nhiều hơn mặt hông
+    expect(position[2]).toBeGreaterThan(position[0])
+  })
+
+  it('đủ xa để thấy trọn món đồ theo góc nhìn hẹp nhất', () => {
+    const wide = fitCamera(b, 40, 2)
+    expect(dist(wide.position, wide.target)).toBeGreaterThanOrEqual(r / Math.sin((40 * Math.PI) / 360))
+    // khung hẹp (dọc) → góc ngang nhỏ hơn góc dọc → phải lùi xa hơn
+    const narrow = fitCamera(b, 40, 0.5)
+    const hfov = 2 * Math.atan(Math.tan((40 * Math.PI) / 360) * 0.5)
+    expect(dist(narrow.position, narrow.target)).toBeGreaterThanOrEqual(r / Math.sin(hfov / 2))
+    expect(dist(narrow.position, narrow.target)).toBeGreaterThan(dist(wide.position, wide.target))
+  })
+
+  it('near/far bao trọn món đồ', () => {
+    const { position, target, near, far } = fitCamera(b, 40, 1.5)
+    const d = dist(position, target)
+    expect(near).toBeGreaterThan(0)
+    expect(near).toBeLessThan(d - r)
+    expect(far).toBeGreaterThan(d + r)
   })
 })

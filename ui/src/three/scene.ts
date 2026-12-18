@@ -73,3 +73,30 @@ const ROLE_STYLES: Record<string, RoleStyle> = {
 export function roleStyle(role: string): RoleStyle {
   return ROLE_STYLES[role] ?? DEFAULT_STYLE
 }
+
+/** Góc nhìn mặc định: từ trước – phải – trên, đủ xa để thấy trọn món đồ. */
+export interface CameraFit {
+  position: Vec3
+  target: Vec3
+  near: number
+  far: number
+}
+
+const VIEW_DIRECTION: Vec3 = [1, 0.8, 1.6]
+const MARGIN = 1.15
+
+export function fitCamera(b: Bounds, fovDeg: number, aspect: number): CameraFit {
+  // kích thước trong cảnh (mét, trục three): rộng, cao, sâu
+  const w = (b.max[0] - b.min[0]) / MM
+  const h = (b.max[2] - b.min[2]) / MM
+  const d = (b.max[1] - b.min[1]) / MM
+  const r = Math.hypot(w, h, d) / 2
+  const vfov = (fovDeg * Math.PI) / 180
+  const hfov = 2 * Math.atan(Math.tan(vfov / 2) * aspect)
+  const fov = Math.min(vfov, hfov)
+  const distance = (r / Math.sin(fov / 2)) * MARGIN
+  const len = Math.hypot(...VIEW_DIRECTION)
+  const target: Vec3 = [0, h / 2, 0]
+  const position = VIEW_DIRECTION.map((v, i) => target[i] + (v / len) * distance) as Vec3
+  return { position, target, near: distance / 100, far: distance * 10 }
+}
