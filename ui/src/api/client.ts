@@ -130,6 +130,16 @@ const downloadCutList = (spec: FurnitureSpec, format: 'csv' | 'xlsx', designId?:
     `bang-cat.${format}`,
   )
 
+export type Paper = 'a3' | 'a4'
+
+/** Bản vẽ 2D PDF (hình chiếu + kích thước + bảng vật tư); thiết kế đã lưu thì server giữ thông số đã lưu. */
+const downloadDrawing = (spec: FurnitureSpec, paper: Paper, designId?: number) =>
+  downloadFile(
+    `/drawing.pdf?paper=${paper}`,
+    { spec, ...(designId === undefined ? {} : { design_id: designId }) },
+    'ban-ve.pdf',
+  )
+
 export type ExportFormat = 'skp' | 'dae' | 'png'
 
 /** Xuất toàn bộ model đang mở trong SketchUp qua cầu nối; tên file theo thiết kế đã lưu hoặc `name`. */
@@ -174,6 +184,8 @@ export const api = {
     request<undefined>('DELETE', moveTo === undefined ? `/workshops/${id}` : `/workshops/${id}?move_to=${moveTo}`),
 
   exportCutList: downloadCutList,
+
+  exportDrawing: downloadDrawing,
 
   exportModel,
 

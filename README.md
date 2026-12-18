@@ -171,6 +171,23 @@ curl 'localhost:4567/api/v1/designs/1/cut-list?format=csv' -o bang-cat.csv
 
 CSV dùng dấu chấm thập phân (để Excel và script đọc đúng số); giao diện web hiển thị dấu phẩy. Excel có các sheet "Bảng cắt", "Tổng hợp", "Gỗ thanh".
 
+## Bản vẽ 2D PDF
+
+Nút **Tải bản vẽ PDF** (tab **Bảng cắt**, chọn khổ **A3 ngang** – mặc định – hoặc **A4 ngang**) tải về `<tên> - bản vẽ.pdf`, dựng ở server từ đúng danh sách tấm của lõi (không cần SketchUp):
+
+- **Trang 1:** hình chiếu **đứng** (nhìn trước), **cạnh** (nhìn từ phải) và **bằng** (nhìn từ trên), bố cục góc chiếu thứ ba (bằng ở trên, cạnh ở bên phải hình đứng). Kích thước (mm): bao rộng / cao / sâu, sâu thùng, rộng lòng từng khoang, lòng giữa các đợt và cao mặt hộc (đặt dọc giữa khoang), chiều cao đầu / cuối / thành với giường. Cánh và mặt hộc vẽ nét đứt để thấy đợt phía sau. Tỉ lệ tự chọn: tỉ lệ lớn nhất trong 1:1, 1:2, 1:5, 1:10, 1:15, 1:20, 1:25, 1:30, 1:40, 1:50, 1:75, 1:100 mà cả 3 hình vừa khung vẽ. Khung tên: tên thiết kế, loại, xưởng, vật liệu, ngày, tỉ lệ, khổ, số trang.
+- **Trang 2+:** bảng cắt (cùng cột với CSV), tổng hợp vật liệu, mặt bàn, gỗ thanh, phụ kiện, ghi chú.
+
+```bash
+# spec chưa lưu (áp xưởng đang dùng; có design_id thì giữ thông số đã lưu của thiết kế)
+curl -X POST 'localhost:4567/api/v1/drawing.pdf?paper=a3' \
+  -H 'Content-Type: application/json' -d '{"spec": {"type": "wardrobe"}}' -o ban-ve.pdf
+# thiết kế đã lưu
+curl 'localhost:4567/api/v1/designs/1/drawing.pdf?paper=a4' -o ban-ve.pdf
+```
+
+`paper` khác `a3` / `a4` hoặc spec sai → 422; thiết kế không có → 404. PDF dựng bằng gem `prawn` + `prawn-table`, font **DejaVu Sans Condensed** nhúng sẵn (`server/assets/fonts/`, giấy phép `LICENSE-DejaVu.txt`). Mã hình học / bố cục ở `server/lib/ai_furniture/drawing/`. Xuất file LayOut (`.layout`) cần SketchUp Pro nên chưa làm.
+
 ## Hộp hộc kéo và phụ kiện
 
 Mỗi hộc kéo có mặt hộc (phủ ngoài, dán 4 cạnh) và **hộp hộc** dựng sau mặt: 2 thành, hậu hộp, đáy. Cả hộp dùng **ván thân**; hậu 6 mm chỉ dùng cho hậu tủ áp tường. Hộp không dán cạnh.

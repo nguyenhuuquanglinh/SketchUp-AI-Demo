@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { api } from '../api/client'
+import { api, type Paper } from '../api/client'
 import { saveBlob } from '../download'
 import { HardwareList } from './HardwareList'
 import type { CutList, FurnitureSpec, HardwareItem } from '../types'
@@ -28,11 +28,15 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 export function CutListPanel({ cutList, hardware = [], spec, designId }: Props) {
   const [busy, setBusy] = useState(false)
   const [errors, setErrors] = useState<string[]>([])
+  const [paper, setPaper] = useState<Paper>('a3')
 
-  async function download(format: 'csv' | 'xlsx') {
+  async function download(format: 'csv' | 'xlsx' | 'pdf') {
     setBusy(true)
     setErrors([])
-    const r = await api.exportCutList(spec, format, designId)
+    const r =
+      format === 'pdf'
+        ? await api.exportDrawing(spec, paper, designId)
+        : await api.exportCutList(spec, format, designId)
     setBusy(false)
     if (!r.ok) {
       setErrors(r.errors)
@@ -51,6 +55,19 @@ export function CutListPanel({ cutList, hardware = [], spec, designId }: Props) 
         </button>
         <button disabled={busy} onClick={() => download('xlsx')}>
           Tải Excel
+        </button>
+        <select
+          aria-label="Khổ giấy bản vẽ"
+          className="paper-select"
+          value={paper}
+          disabled={busy}
+          onChange={(e) => setPaper(e.target.value as Paper)}
+        >
+          <option value="a3">A3 ngang</option>
+          <option value="a4">A4 ngang</option>
+        </select>
+        <button disabled={busy} onClick={() => download('pdf')}>
+          Tải bản vẽ PDF
         </button>
       </div>
       {errors.length > 0 && (
