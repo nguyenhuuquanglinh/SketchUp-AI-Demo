@@ -87,6 +87,63 @@ function tool(def: Omit<ToolDef, 'annotations'> & { annotations: ToolAnnotations
 
 export const TOOLS: ToolDef[] = [
   tool({
+    name: 'list_furniture_types',
+    title: 'Loại nội thất',
+    description:
+      'Liệt kê các loại nội thất hỗ trợ (type, nhãn tiếng Việt, giá trị mặc định, khoảng gợi ý). Gọi đầu tiên để biết cách viết FurnitureSpec.',
+    inputSchema: z.strictObject({}),
+    annotations: READ_ONLY,
+    handler: (_args, api) => jsonResult(api.call('GET', '/api/v1/catalog')),
+  }),
+  tool({
+    name: 'preview_design',
+    title: 'Xem trước thiết kế',
+    description:
+      'Kiểm một FurnitureSpec và xem trước không cần SketchUp: spec đã chuẩn hoá (áp thông số xưởng đang dùng, hoặc của thiết kế design_id), ' +
+      'kích thước bao (mm), bảng cắt ván, phụ kiện, số tấm. Spec sai thì trả danh sách lỗi tiếng Việt.',
+    inputSchema: z.strictObject({ spec, design_id: designId }),
+    annotations: READ_ONLY,
+    handler: (args, api) =>
+      jsonResult(api.call('POST', '/api/v1/preview', { body: withDesign(args) }), ({ panels, ...rest }) => ({
+        ...rest,
+        panel_count: Array.isArray(panels) ? panels.length : 0,
+      })),
+  }),
+  tool({
+    name: 'list_designs',
+    title: 'Thiết kế đã lưu',
+    description:
+      'Liệt kê thiết kế đã lưu (mới nhất trước). Lọc: template=true chỉ lấy mẫu của xưởng đang dùng, type (vd "wardrobe"), q (tìm theo tên).',
+    inputSchema: z.strictObject({
+      template: z.boolean().optional().describe('true: chỉ mẫu; false: chỉ thiết kế thường; bỏ trống: tất cả'),
+      type: z.string().regex(/^[a-z_]{1,40}$/).optional().describe('Lọc theo type nội thất, vd "wardrobe"'),
+      q: z.string().max(100).optional().describe('Tìm theo tên (≤ 100 ký tự)'),
+    }),
+    annotations: READ_ONLY,
+    handler: (args: { template?: boolean; type?: string; q?: string }, api) =>
+      jsonResult(
+        api.call('GET', '/api/v1/designs', {
+          query: { template: args.template === undefined ? undefined : String(args.template), type: args.type, q: args.q },
+        }),
+      ),
+  }),
+  tool({
+    name: 'get_design',
+    title: 'Chi tiết thiết kế',
+    description: 'Lấy một thiết kế đã lưu theo id (tên, spec, xưởng, lịch sử sửa). Dùng spec của nó cho preview_design / build_in_sketchup với design_id.',
+    inputSchema: z.strictObject({ id: id('id thiết kế, lấy từ list_designs') }),
+    annotations: READ_ONLY,
+    handler: (args: { id: number }, api) => jsonResult(api.call('GET', `/api/v1/designs/${args.id}`)),
+  }),
+  tool({
+    name: 'sketchup_status',
+    title: 'Trạng thái SketchUp',
+    description: 'Kiểm SketchUp đã mở và cầu nối AI Furniture đã bật chưa; trả phiên bản và thông tin model đang mở.',
+    inputSchema: z.strictObject({}),
+    annotations: READ_ONLY,
+    handler: (_args, api) => jsonResult(api.call('GET', '/api/v1/sketchup/status')),
+  }),
+  tool({
     name: 'build_in_sketchup',
     title: 'Dựng trong SketchUp',
     description:

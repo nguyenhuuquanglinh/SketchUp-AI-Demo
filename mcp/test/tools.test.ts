@@ -144,3 +144,109 @@ describe('delete_sketchup_furniture', () => {
     })
   })
 })
+
+describe('list_furniture_types', () => {
+  it('GET /api/v1/catalog', async () => {
+    const types = [{ type: 'wardrobe', label: 'Tủ quần áo', defaults: { width: 1600 } }]
+    const api = new FakeApi({ json: { types } })
+    const result = await callTool('list_furniture_types', {}, api)
+    expect(api.calls).toEqual([{ method: 'GET', path: '/api/v1/catalog', options: {} }])
+    expect(JSON.parse(text(result))).toEqual({ types })
+    expect(findTool('list_furniture_types').annotations.readOnlyHint).toBe(true)
+  })
+})
+
+describe('preview_design', () => {
+  const preview = {
+    ok: true,
+    spec: WARDROBE,
+    panels: [{ name: 'Hông trái' }, { name: 'Hông phải' }, { name: 'Nóc' }],
+    bounds_mm: { width: 1600, depth: 600, height: 2200 },
+    cut_list: { rows: [] },
+    hardware: [{ name: 'Bản lề', qty: 6 }],
+    notes: null,
+  }
+
+  it('POST /api/v1/preview, bỏ panels thay bằng panel_count', async () => {
+    const api = new FakeApi({ json: preview })
+    const result = await callTool('preview_design', { spec: WARDROBE, design_id: 5 }, api)
+    expect(api.calls).toEqual([
+      { method: 'POST', path: '/api/v1/preview', options: { body: { spec: WARDROBE, design_id: 5 } } },
+    ])
+    const { ok: _ok, panels: _panels, ...rest } = preview
+    expect(JSON.parse(text(result))).toEqual({ ...rest, panel_count: 3 })
+    expect(findTool('preview_design').annotations.readOnlyHint).toBe(true)
+  })
+
+  it('spec sai → isError kèm lỗi kiểm tra', async () => {
+    const api = new FakeApi({ status: 422, json: { ok: false, errors: ['Rộng phải từ 300 đến 3000 mm'] } })
+    const result = await callTool('preview_design', { spec: { type: 'wardrobe', width: 9000 } }, api)
+    expect(result.isError).toBe(true)
+    expect(text(result)).toBe('Lỗi 422: Rộng phải từ 300 đến 3000 mm')
+  })
+
+  it('thiếu spec bị từ chối', async () => {
+    const api = new FakeApi()
+    expect((await callTool('preview_design', {}, api)).isError).toBe(true)
+    expect(api.calls).toEqual([])
+  })
+})
+
+describe('list_designs', () => {
+  it('GET /api/v1/designs không lọc', async () => {
+    const api = new FakeApi({ json: { ok: true, designs: [] } })
+    expect(JSON.parse(text(await callTool('list_designs', {}, api)))).toEqual({ designs: [] })
+    expect(api.calls).toEqual([
+      { method: 'GET', path: '/api/v1/designs', options: { query: { template: undefined, type: undefined, q: undefined } } },
+    ])
+  })
+
+  it('lọc template / type / q', async () => {
+    const api = new FakeApi({ json: { ok: true, designs: [] } })
+    await callTool('list_designs', { template: true, type: 'bed_drawers', q: 'phòng ngủ' }, api)
+    expect(api.calls[0]!.options.query).toEqual({ template: 'true', type: 'bed_drawers', q: 'phòng ngủ' })
+  })
+
+  it.each([[{ type: 'Bed' }], [{ type: 'a/b' }], [{ q: 'x'.repeat(101) }], [{ template: 'yes' }], [{ workshop_id: 1 }]])(
+    'tham số sai %j bị từ chối',
+    async (args) => {
+      const api = new FakeApi()
+      expect((await callTool('list_designs', args, api)).isError).toBe(true)
+      expect(api.calls).toEqual([])
+    },
+  )
+})
+
+describe('get_design', () => {
+  it('GET /api/v1/designs/<id>', async () => {
+    const design = { id: 4, name: 'Tủ áo Đông', spec: WARDROBE }
+    const api = new FakeApi({ json: { ok: true, design } })
+    expect(JSON.parse(text(await callTool('get_design', { id: 4 }, api)))).toEqual({ design })
+    expect(api.calls).toEqual([{ method: 'GET', path: '/api/v1/designs/4', options: {} }])
+  })
+
+  it('id không có → Lỗi 404', async () => {
+    const api = new FakeApi({ status: 404, json: { ok: false, errors: ['Không có thiết kế này'] } })
+    expect(text(await callTool('get_design', { id: 99 }, api))).toBe('Lỗi 404: Không có thiết kế này')
+  })
+
+  it('id sai bị từ chối', async () => {
+    const api = new FakeApi()
+    expect((await callTool('get_design', { id: 'abc' }, api)).isError).toBe(true)
+    expect(api.calls).toEqual([])
+  })
+})
+
+describe('sketchup_status', () => {
+  it('GET /api/v1/sketchup/status', async () => {
+    const api = new FakeApi({ json: { ok: true, connected: true, version: '0.3.0', model: { title: 'x' } } })
+    const result = await callTool('sketchup_status', {}, api)
+    expect(api.calls).toEqual([{ method: 'GET', path: '/api/v1/sketchup/status', options: {} }])
+    expect(JSON.parse(text(result))).toEqual({ connected: true, version: '0.3.0', model: { title: 'x' } })
+  })
+
+  it('chưa kết nối → isError với hướng dẫn của API', async () => {
+    const api = new FakeApi({ status: 503, json: { ok: false, errors: ['SketchUp chưa mở hoặc cầu nối chưa bật'] } })
+    expect(text(await callTool('sketchup_status', {}, api))).toBe('Lỗi 503: SketchUp chưa mở hoặc cầu nối chưa bật')
+  })
+})
