@@ -70,7 +70,7 @@ Trong SketchUp, vào **Extensions → AI Furniture → Cài đặt kết nối�
 | `make logs s=api` | Xem log một service |
 | `make api-connect` / `web-connect` / `db-connect` | Shell trong container, psql |
 | `make db-migrate` / `db-reset` | Migration (dev + test) / tạo lại DB dev |
-| `make test` | Test extension + server trên Ruby 3.2 (Docker) và typecheck UI |
+| `make test` | Test extension + server trên Ruby 3.2 (Docker), typecheck UI và test UI (vitest) |
 | `make token` | In token cầu nối |
 | `make package` | Đóng gói `dist/ai_cabinet-<version>.rbz` |
 | `make link SKETCHUP_VERSION=2026` | Symlink extension vào thư mục Plugins |
@@ -197,6 +197,17 @@ Mẫu là bản sao chỉ đọc của một thiết kế, để tái dùng bố
 - **Thư viện mẫu** (cột trái) tách khỏi "Thiết kế đã lưu": mặc định hiện mẫu của xưởng đang dùng; lọc theo xưởng khác, theo loại, tìm theo tên. Xưởng đang lọc bị xoá thì quay về xưởng đang dùng.
 - **Dùng mẫu này**: tạo thiết kế mới ở xưởng của mẫu (mang theo phần đang sửa nếu có); mẫu gốc không đổi. Nhắn AI khi đang xem mẫu cũng tạo thiết kế mới.
 - **Đổi tên**, **Xoá** mẫu: thiết kế đã tạo từ mẫu vẫn giữ nguyên. Nội dung mẫu không sửa được; muốn đổi thì lưu mẫu mới.
+
+## Xem trước 3D
+
+Tab **3D** trong khung Xem trước dựng món đồ trên web từ đúng danh sách tấm của `/preview` — không cần SketchUp, không có API riêng.
+
+- Mỗi tấm là một khối hộp, màu theo vai trò như hình chiếu 2D; cánh và mặt hộc kéo ở trạng thái đóng, hơi trong để thấy đợt, hộp hộc bên trong.
+- Kéo để xoay, lăn chuột để phóng to, chuột phải (hoặc Shift + kéo) để dời; **Đặt lại góc nhìn** về góc trước – phải – trên.
+- Rê chuột hoặc bấm vào một tấm: tô sáng và hiện tên + kích thước (rộng × sâu × cao, mm).
+- Dùng cho mọi đường vào: mô tả, sửa thông số, thiết kế đã lưu, mẫu, phương án vừa chọn ở "Gợi ý phương án".
+- Thư viện three.js chỉ tải khi mở tab 3D lần đầu. Trình duyệt không bật được WebGL thì tab báo lỗi tiếng Việt, các tab khác vẫn dùng được.
+- Hệ trục: lõi (X rộng, Y sâu từ mặt trước, Z cao, mm) đổi sang three.js (Y lên, mét) bằng (x, y, z) → (x, z, −y) / 1000; logic này nằm trong `ui/src/three/scene.ts` và có test vitest (`npm test` trong `ui/`, chạy trong `make test`).
 
 ## Phát triển
 
