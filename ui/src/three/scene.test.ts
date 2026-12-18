@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PanelInfo } from '../types'
-import { panelToBox, sceneBounds } from './scene'
+import { panelToBox, roleStyle, sceneBounds } from './scene'
 
 function panel(name: string, role: string, pos: number[], size: number[]): PanelInfo {
   return {
@@ -71,5 +71,30 @@ describe('panelToBox', () => {
     expect(box.center[1] - box.size[1] / 2).toBeCloseTo(0, 9)
     // tâm khối bao theo X là x = 0 → chân ở X₃D = (−800 + 30) / 1000
     expect(box.center[0]).toBeCloseTo(-0.77, 9)
+  })
+})
+
+describe('roleStyle', () => {
+  it('tấm thường màu be đặc như hình chiếu 2D', () => {
+    expect(roleStyle('side')).toEqual({ color: '#e9dfcf', opacity: 1 })
+    expect(roleStyle('shelf')).toEqual({ color: '#e9dfcf', opacity: 1 })
+  })
+
+  it('hậu đậm hơn một chút', () => {
+    expect(roleStyle('back')).toEqual({ color: '#d6ccbb', opacity: 1 })
+  })
+
+  it('cánh và mặt hộc kéo xanh nhạt, trong 0,75 để thấy bên trong', () => {
+    expect(roleStyle('door')).toEqual({ color: '#c8dceb', opacity: 0.75 })
+    expect(roleStyle('drawer_front')).toEqual({ color: '#c8dceb', opacity: 0.75 })
+  })
+
+  it('mặt đá xám đậm, nệm trắng hơi trong', () => {
+    expect(roleStyle('countertop')).toEqual({ color: '#4a4a4a', opacity: 1 })
+    expect(roleStyle('mattress')).toEqual({ color: '#ffffff', opacity: 0.85 })
+  })
+
+  it('vai trò lạ dùng màu mặc định', () => {
+    expect(roleStyle('khong_co')).toEqual({ color: '#e9dfcf', opacity: 1 })
   })
 })

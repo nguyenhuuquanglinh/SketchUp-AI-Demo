@@ -1,8 +1,8 @@
-import { OrbitControls } from '@react-three/drei'
+import { Edges, OrbitControls } from '@react-three/drei'
 import { Canvas } from '@react-three/fiber'
 import { useMemo } from 'react'
 import type { PanelInfo } from '../types'
-import { panelToBox, sceneBounds } from '../three/scene'
+import { panelToBox, roleStyle, sceneBounds } from '../three/scene'
 
 interface Props {
   panels: PanelInfo[]
@@ -12,7 +12,7 @@ interface Props {
 export default function Preview3D({ panels }: Props) {
   const boxes = useMemo(() => {
     const b = sceneBounds(panels)
-    return b ? panels.map((p) => panelToBox(p, b)) : []
+    return b ? panels.map((p) => ({ ...panelToBox(p, b), style: roleStyle(p.role) })) : []
   }, [panels])
 
   return (
@@ -23,7 +23,14 @@ export default function Preview3D({ panels }: Props) {
         {boxes.map((box, i) => (
           <mesh key={i} position={box.center}>
             <boxGeometry args={box.size} />
-            <meshStandardMaterial color="#e9dfcf" />
+            <meshStandardMaterial
+              color={box.style.color}
+              transparent={box.style.opacity < 1}
+              opacity={box.style.opacity}
+              // khối trong suốt không ghi depth để thấy đợt, hộp hộc phía sau cánh
+              depthWrite={box.style.opacity >= 1}
+            />
+            <Edges color="#5b5b5b" />
           </mesh>
         ))}
         <OrbitControls makeDefault />

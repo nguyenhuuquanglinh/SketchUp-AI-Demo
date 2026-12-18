@@ -52,3 +52,24 @@ export function panelToBox(p: PanelInfo, b: Bounds): Box3D {
     size: [p.size_x / MM, p.size_z / MM, p.size_y / MM],
   }
 }
+
+/** Màu một khối theo vai trò — cùng bảng màu với hình chiếu 2D (`.front-view .role-*` trong styles.css). */
+export interface RoleStyle {
+  color: string
+  opacity: number
+}
+
+const DEFAULT_STYLE: RoleStyle = { color: '#e9dfcf', opacity: 1 }
+const FRONT_STYLE: RoleStyle = { color: '#c8dceb', opacity: 0.75 }
+
+const ROLE_STYLES: Record<string, RoleStyle> = {
+  back: { color: '#d6ccbb', opacity: 1 },
+  door: FRONT_STYLE,
+  drawer_front: FRONT_STYLE,
+  countertop: { color: '#4a4a4a', opacity: 1 },
+  mattress: { color: '#ffffff', opacity: 0.85 },
+}
+
+export function roleStyle(role: string): RoleStyle {
+  return ROLE_STYLES[role] ?? DEFAULT_STYLE
+}
