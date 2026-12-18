@@ -17,7 +17,7 @@
 - [x] T702 [US-7] Lát cắt dọc: cài `three`, `@react-three/fiber`, `@react-three/drei`, `@types/three`; `Preview3D` vẽ mỗi tấm một khối hộp + `OrbitControls`; tab "3D" trong `PreviewPanel` tải lười qua `React.lazy` — `ui/src/components/Preview3D.tsx`, `ui/src/components/PreviewPanel.tsx`, `ui/src/styles.css`, `ui/package.json`, `ui/package-lock.json` (FR-25, FR-26, FR-29, FR-31, AS-7.1, AS-7.2, AS-7.7, AS-7.9)
 - [x] T703 [US-7] Màu theo vai trò + viền cạnh: `roleStyle(role)` cùng bảng màu hình chiếu 2D, cánh/mặt hộc trong suốt 0,75, nệm 0,85; `<Edges>` — `ui/src/three/scene.ts`, `ui/src/components/Preview3D.tsx`, test `ui/src/three/scene.test.ts` (FR-28, AS-7.5)
 - [x] T704 [US-7] Góc nhìn mặc định + "Đặt lại góc nhìn": `fitCamera(bounds, fov, aspect)`; tự vừa lại khi `panels` đổi — `ui/src/three/scene.ts`, `ui/src/components/Preview3D.tsx`, test `ui/src/three/scene.test.ts` (FR-29, AS-7.3, AS-7.8)
-- [ ] T705 [US-7] Rê / bấm tấm: tô sáng, dòng thông tin "tên: rộng × sâu × cao mm" — `sizeLabel(panel)` — `ui/src/three/scene.ts`, `ui/src/components/Preview3D.tsx`, test `ui/src/three/scene.test.ts` (FR-30, AS-7.4)
+- [x] T705 [US-7] Rê / bấm tấm: tô sáng, dòng thông tin "tên: rộng × sâu × cao mm" — `sizeLabel(panel)` — `ui/src/three/scene.ts`, `ui/src/components/Preview3D.tsx`, test `ui/src/three/scene.test.ts` (FR-30, AS-7.4)
 - [ ] T706 [US-7] Không có WebGL: `fallback` của `<Canvas>` + `ErrorBoundary`, báo tiếng Việt; README mục "Xem trước 3D" — `ui/src/components/Preview3D.tsx`, `README.md` (FR-32, AS-7.10)
 
 **Checkpoint:** Playwright mở tab 3D cho tủ áo, tủ bếp dưới, giường có ngăn kéo, bàn học — canvas có hình, số khối = số tấm.

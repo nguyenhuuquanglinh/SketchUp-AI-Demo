@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PanelInfo } from '../types'
-import { fitCamera, panelToBox, roleStyle, sceneBounds } from './scene'
+import { fitCamera, panelToBox, roleStyle, sceneBounds, sizeLabel } from './scene'
 
 function panel(name: string, role: string, pos: number[], size: number[]): PanelInfo {
   return {
@@ -134,5 +134,14 @@ describe('fitCamera', () => {
     expect(near).toBeGreaterThan(0)
     expect(near).toBeLessThan(d - r)
     expect(far).toBeGreaterThan(d + r)
+  })
+})
+
+describe('sizeLabel', () => {
+  it('tên tấm + rộng × sâu × cao theo trục lõi, làm tròn mm', () => {
+    expect(sizeLabel(left)).toBe('Hông trái: 18 × 580 × 2000 mm (rộng × sâu × cao)')
+    expect(sizeLabel(panel('Cánh', 'door', [0, 0, 0], [297.5, 17.4, 1994.6]))).toBe(
+      'Cánh: 298 × 17 × 1995 mm (rộng × sâu × cao)',
+    )
   })
 })

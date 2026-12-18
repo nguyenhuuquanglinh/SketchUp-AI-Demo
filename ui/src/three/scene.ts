@@ -100,3 +100,9 @@ export function fitCamera(b: Bounds, fovDeg: number, aspect: number): CameraFit 
   const position = VIEW_DIRECTION.map((v, i) => target[i] + (v / len) * distance) as Vec3
   return { position, target, near: distance / 100, far: distance * 10 }
 }
+
+/** Dòng thông tin khi rê / bấm một tấm: kích thước theo trục lõi (rộng = X, sâu = Y, cao = Z). */
+export function sizeLabel(p: PanelInfo): string {
+  const dims = [p.size_x, p.size_y, p.size_z].map((v) => Math.round(v)).join(' × ')
+  return `${p.name}: ${dims} mm (rộng × sâu × cao)`
+}
