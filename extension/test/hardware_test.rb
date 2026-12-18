@@ -73,14 +73,15 @@ class HardwareTest < Minitest::Test
   def test_shallow_cabinet_uses_shortened_slide_length
     result = FurnitureFactory.build(
       'type' => 'kitchen_wall',
-      'cabinet' => { 'width' => 600, 'depth' => 150,
+      'cabinet' => { 'width' => 600, 'depth' => 300,
                      'sections' => [{ 'width_ratio' => 1, 'doors' => 0, 'drawers' => 1, 'drawer_height' => 100,
                                       'shelves' => 0 }] }
     )
     assert result.ok?, result.errors.inspect
-    # lòng sâu = 150 - hậu 6 = 144; trừ 10 = 134; bội 50 lớn nhất ≤ 134 là 100
+    # lòng sâu = 300 - hậu 6 = 294; trừ 10 = 284; bội 50 lớn nhất ≤ 284 là 250
+    # (tủ nông hơn 266 có hộc giờ bị SpecValidator chặn: ray tối thiểu 250 mm)
     rows = Hardware.call(result.spec, result.panels)
-    assert_equal 'Ray hộc kéo 100 mm', rows.map { |r| r[:name] }[0]
+    assert_equal 'Ray hộc kéo 250 mm', rows.map { |r| r[:name] }[0]
     assert_equal 1, rows[0][:quantity]
   end
 

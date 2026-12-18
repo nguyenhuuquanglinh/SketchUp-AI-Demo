@@ -16,4 +16,10 @@ class PromptTest < Minitest::Test
   def test_general_drawer_rule_excepts_desk
     assert_includes PROMPT, 'trừ desk: hộc treo xếp từ trên xuống'
   end
+
+  # Ray hộc ngắn nhất 250 mm (SpecValidator chặn tủ quá nông có hộc kéo).
+  def test_prompt_states_minimum_depth_for_drawers
+    assert_includes PROMPT, 'ray ngắn nhất 250 mm'
+    assert_includes PROMPT, 'cabinet.depth ≥ 260 + back_thickness'
+  end
 end

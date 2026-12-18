@@ -211,4 +211,60 @@ class SpecValidatorTest < Minitest::Test
       assert_equal [], desk_errors({ 'height' => h }, 'drawers' => n, 'drawer_height' => dh), [h, n, dh].inspect
     end
   end
+  # --- Ray hộc tối thiểu 250 mm (chủ dự án duyệt 2026-12-18) ---
+
+  def cabinet_errors(type, cabinet, material = {})
+    s = Defaults.apply('type' => type, 'cabinet' => cabinet)
+    s['material'] = s['material'].merge(material)
+    SpecValidator.validate(s)
+  end
+
+  def drawer_section
+    { 'width_ratio' => 1, 'doors' => 0, 'drawers' => 1, 'drawer_height' => 100, 'shelves' => 0 }
+  end
+
+  def test_shallow_cabinet_with_drawers_rejected
+    errs = cabinet_errors('kitchen_wall', 'depth' => 150, 'sections' => [drawer_section])
+    assert_includes errs, 'cabinet.depth = 150 quá nông cho hộc kéo: ray ngắn nhất 250 mm cần lòng sâu >= 260 mm ' \
+                          '(cabinet.depth >= 266 mm với hậu 6 mm)'
+  end
+
+  def test_slide_floor_boundary_follows_back_thickness
+    assert_equal [], cabinet_errors('kitchen_wall', 'depth' => 266, 'sections' => [drawer_section])
+    errs = cabinet_errors('kitchen_wall', 'depth' => 265, 'sections' => [drawer_section])
+    assert(errs.any? { |e| e.start_with?('cabinet.depth = 265 quá nông cho hộc kéo') }, errs.inspect)
+    errs = cabinet_errors('kitchen_wall', { 'depth' => 280, 'sections' => [drawer_section] }, 'back_thickness' => 25)
+    assert(errs.any? { |e| e.include?('cabinet.depth >= 285 mm với hậu 25 mm') }, errs.inspect)
+  end
+
+  def test_shallow_cabinet_without_drawers_still_valid
+    assert_equal [], cabinet_errors('kitchen_wall', 'depth' => 150, 'sections' => [{ 'doors' => 2 }])
+  end
+
+  def test_slide_floor_applies_to_every_cabinet_type_with_drawers
+    (Catalog.types - %w[desk bed bed_drawers]).each do |type|
+      errs = cabinet_errors(type, 'depth' => 200, 'plinth_height' => 0, 'sections' => [drawer_section])
+      assert(errs.any? { |e| e.include?('quá nông cho hộc kéo') }, "#{type}: #{errs.inspect}")
+    end
+  end
+
+  # Bàn sâu tối thiểu 400 và giường nệm >= 700 luôn đủ lòng cho ray 250 với mọi ván trong khoảng.
+  def test_desk_and_bed_extremes_meet_slide_floor
+    s = Defaults.apply('type' => 'desk', 'cabinet' => { 'depth' => 400 })
+    s['material']['thickness'] = 50
+    assert(SpecValidator.validate(s).none? { |e| e.include?('hộc kéo: ray') })
+    b = Defaults.apply('type' => 'bed_drawers', 'bed' => { 'mattress_width' => 700, 'drawers' => 4 })
+    b['material']['thickness'] = 6
+    b['material']['door_thickness'] = 50
+    assert_equal [], SpecValidator.validate(b)
+  end
+
+  # Giường: khi lòng mỗi bên không đủ (chỉ xảy ra nếu nới giới hạn) thì báo trên bed.mattress_width.
+  def test_bed_slide_floor_message_on_mattress_width
+    b = Defaults.apply('type' => 'bed_drawers', 'bed' => { 'mattress_width' => 700 })
+    b['material']['door_thickness'] = 120 # vượt khoảng để mô phỏng lòng giường không đủ
+    errs = SpecValidator.new(b).send(:slide_floor_errors)
+    assert_equal ['bed.mattress_width = 700 quá hẹp cho hộc kéo: ray ngắn nhất 250 mm cần lòng sâu mỗi bên >= 260 mm ' \
+                  '(bed.mattress_width >= 736 mm)'], errs
+  end
 end

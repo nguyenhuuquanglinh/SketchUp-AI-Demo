@@ -2,6 +2,7 @@
 
 require_relative 'generators/bed_generator'
 require_relative 'generators/desk_generator'
+require_relative 'drawer_slide'
 
 module AICabinet
   module Core
@@ -77,6 +78,7 @@ module AICabinet
         else
           validate_bed(@spec['bed'])
         end
+        @errors.concat(slide_floor_errors) if @errors.empty?
         @errors
       end
 
@@ -251,6 +253,30 @@ module AICabinet
         if gen.drawer_box_top(fh) > gen.ledger_bottom(fh) - DRAWER_LEDGER_CLEARANCE
           @errors << "bed.frame_height = #{fh}: đỉnh hộp hộc phải thấp hơn đáy thanh đỡ ít nhất #{DRAWER_LEDGER_CLEARANCE} mm"
         end
+      end
+
+      # Có hộc kéo thì ray vừa lòng phải >= DrawerSlide::MIN_LENGTH (ray ngắn nhất có bán).
+      # Chỉ chạy khi spec không còn lỗi khác: lòng sâu tính từ các số đo đã hợp lệ.
+      def slide_floor_errors
+        return [] unless DrawerSlide.drawers?(@spec)
+        return [] if DrawerSlide.fit(@spec)[0] >= DrawerSlide::MIN_LENGTH
+
+        fmt = DrawerSlide.method(:fmt)
+        need = DrawerSlide::MIN_INNER_DEPTH
+        short = need - DrawerSlide.available_depth(@spec)
+        head = "ray ngắn nhất #{DrawerSlide::MIN_LENGTH} mm cần lòng sâu"
+        if BED_TYPES.include?(@spec['type'])
+          mw = @spec['bed']['mattress_width']
+          # lòng mỗi bên tăng nửa phần nệm rộng thêm
+          return ["bed.mattress_width = #{fmt.call(mw)} quá hẹp cho hộc kéo: #{head} mỗi bên >= #{need} mm " \
+                  "(bed.mattress_width >= #{fmt.call(mw + 2 * short)} mm)"]
+        end
+
+        depth = @spec['cabinet']['depth']
+        mat = @spec['material']
+        back = @spec['type'] == 'desk' ? "ván #{fmt.call(mat['thickness'])} mm" : "hậu #{fmt.call(mat['back_thickness'])} mm"
+        ["cabinet.depth = #{fmt.call(depth)} quá nông cho hộc kéo: #{head} >= #{need} mm " \
+         "(cabinet.depth >= #{fmt.call(depth + short)} mm với #{back})"]
       end
 
       def check_range(prefix, key, value, limits = nil)

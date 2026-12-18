@@ -6,6 +6,8 @@ module AICabinet
     module DrawerSlide
       STEP = 50
       CLEARANCE = 10 # ray ngắn hơn lòng tủ tối thiểu 10 mm
+      MIN_LENGTH = 250 # ray ngắn nhất có bán (chủ dự án duyệt 2026-12-18)
+      MIN_INNER_DEPTH = MIN_LENGTH + CLEARANCE # lòng sâu tối thiểu để lắp ray ngắn nhất
 
       BED_TYPES = %w[bed bed_drawers].freeze
       SLIDE_NOTE_PATTERN = /\ARay [\d.]+ mm không vừa lòng (tủ sâu [\d.]+ mm|bàn sâu [\d.]+ mm|giường \(mỗi bên [\d.]+ mm\)), dùng ray [\d.]+ mm\z/.freeze
