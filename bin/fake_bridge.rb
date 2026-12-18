@@ -38,7 +38,7 @@ router = AICabinet::Testing::LoggingRouter.new(
 server = AICabinet::Bridge::Server.new(router: router, port: port)
 server.start
 puts "Cầu nối giả lập đang nghe 127.0.0.1:#{port} (Ctrl+C để dừng)"
-puts "File xuất (giả lập): #{export_dir}"
+puts "File xuất (giả lập): #{export_dir} · ảnh chụp tạm (xoá ngay): #{AICabinet::Bridge::Commands::CaptureView.export_dir}"
 
 trap('INT') { server.stop; exit }
 trap('TERM') { server.stop; exit }
