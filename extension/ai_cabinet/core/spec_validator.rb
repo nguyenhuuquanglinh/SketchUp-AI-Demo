@@ -20,6 +20,10 @@ module AICabinet
       DESK_LIMITS = { 'height' => [600, 900], 'depth' => [400, 900] }.freeze
       DESK_MAX_DRAWERS = 2
       MAX_DRAWERS_PER_SECTION = 10 # số hộc kéo tối đa mỗi khoang (mọi loại tủ)
+      # Giới hạn độ dài: chặn spec khổng lồ làm route PDF/AI tốn tài nguyên.
+      MAX_NOTES = 50
+      MAX_NOTE_LENGTH = 500
+      MAX_NAME_LENGTH = 120
       HEX_COLOR = /\A#[0-9a-fA-F]{6}\z/.freeze
 
       # [min, max] theo mm
@@ -68,6 +72,7 @@ module AICabinet
         end
 
         @errors << 'name không được rỗng' if @spec['name'].to_s.strip.empty?
+        @errors << "name dài quá #{MAX_NAME_LENGTH} ký tự" if @spec['name'].to_s.length > MAX_NAME_LENGTH
         validate_material(@spec['material'])
         validate_production(@spec['production'])
         validate_notes(@spec['notes'])
@@ -110,9 +115,14 @@ module AICabinet
       end
 
       def validate_notes(notes)
-        return if notes.is_a?(Array) && notes.all? { |n| n.is_a?(String) }
+        unless notes.is_a?(Array) && notes.all? { |n| n.is_a?(String) }
+          @errors << 'notes phải là mảng chuỗi'
+          return
+        end
+        return @errors << "notes có tối đa #{MAX_NOTES} dòng" if notes.size > MAX_NOTES
 
-        @errors << 'notes phải là mảng chuỗi'
+        i = notes.index { |n| n.length > MAX_NOTE_LENGTH }
+        @errors << "notes[#{i}] dài quá #{MAX_NOTE_LENGTH} ký tự" if i
       end
 
       def validate_cabinet(cab)

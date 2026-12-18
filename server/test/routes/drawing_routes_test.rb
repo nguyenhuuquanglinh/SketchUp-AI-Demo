@@ -54,6 +54,13 @@ class DrawingRoutesTest < Minitest::Test
     assert_includes text, 'MDF lõi xanh 18 mm'
   end
 
+  # Spec quá lớn (nhiều ghi chú, ghi chú dài) bị chặn trước khi dựng PDF.
+  def test_post_oversized_notes_is_422
+    post_json '/api/v1/drawing.pdf', 'spec' => SPEC.merge('notes' => Array.new(5000, 'x' * 2000))
+    assert_equal 422, last_response.status
+    assert_includes json['errors'].join, 'notes có tối đa'
+  end
+
   def test_post_invalid_spec_or_paper_is_422
     post_json '/api/v1/drawing.pdf', 'spec' => { 'type' => 'wardrobe', 'cabinet' => { 'width' => 50 } }
     assert_equal 422, last_response.status
