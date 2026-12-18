@@ -202,3 +202,97 @@ ui/src/api/client.ts, ui/src/components/ExportButtons.tsx, PreviewPanel.tsx, App
 | 8.5 | test extension `empty_model`; test route 409; Playwright với model giả lập rỗng |
 | 8.6 | test extension (tên xấu, định dạng lạ, file quá lớn, không file ngoài thư mục); test client trần phản hồi; test route 422 |
 | 8.7 | test route: `design_id` → tên file theo tên thiết kế đã lưu |
+
+---
+
+# US-9 – Chụp khung nhìn gửi AI (bổ sung · 2026-12-18)
+
+## Technical Context
+
+- **Không thêm dependency.** Extension: thư viện chuẩn Ruby, cú pháp Ruby 2.6. Server: gem `anthropic` sẵn có (`client.beta.messages.create` như `DesignService`). UI: React sẵn có.
+- **Claude API — ảnh:** khối nội dung `{ type: 'image', source: { type: 'base64', media_type: 'image/png', data: <base64> } }` đặt **trước** khối text trong cùng một tin nhắn user. Model: `Config.claude_model` (`CLAUDE_MODEL`, mặc định `claude-opus-5-5`), effort `CLAUDE_EFFORT`. Đầu ra ép bằng `output_config.format_ = json_schema`.
+- **SketchUp API:** `Model#active_view` → `View#write_image(filename:, width: 1280, height: 720, antialias: true, transparent: false)` (đã dùng ở US-8, chưa kiểm trên máy thật).
+
+## Constitution Check
+
+| Cổng | Kết quả |
+|---|---|
+| Cầu nối chỉ dùng lệnh whitelist, không eval, chỉ 127.0.0.1 | **PASS** — thêm `capture_view` vào `Commands::ALL`; tham số duy nhất là gốc tên do server sinh |
+| Lõi thuần Ruby | **PASS** — không chạm `core/`; spec đề xuất kiểm bằng `FurnitureFactory` / `SpecValidator` sẵn có |
+| AI chỉ điền spec | **PASS** — đầu ra AI = `{explanation, spec}` theo schema, spec qua lõi; server không làm gì khác theo đầu ra AI |
+| Mỗi FR có test tự động | FR-41, FR-42: test extension; FR-43..FR-45: test service + route (Claude giả, cầu nối giả); FR-46: `tsc` + Playwright (`page.route`); FR-47: vitest |
+
+## Architecture
+
+```mermaid
+sequenceDiagram
+  participant UI as Web (ViewReview)
+  participant API as Sinatra (Docker)
+  participant BR as Cầu nối (SketchUp, 127.0.0.1:9876)
+  participant AI as Claude API
+  UI->>API: POST /api/v1/sketchup/review {spec, note?, design_id?}
+  API->>API: kiểm spec (lõi) · note ≤ 500 · Claude đã cấu hình? · 10 s/lần
+  API->>BR: {"command":"capture_view","params":{"filename":"anh-chup-…"}}
+  BR->>BR: write_image 1280×720 → exports/captures/… → đọc → xoá
+  BR-->>API: {"ok":true,"result":{"format":"png","filename","bytes","data_base64"}}
+  API->>AI: [image base64 png] + [xưởng · spec hiện tại · ghi chú] (json_schema)
+  AI-->>API: {"explanation":"…","spec":{…}}
+  API->>API: áp xưởng / giữ vật liệu đã khoá → SpecValidator (sai → 422)
+  API-->>UI: {ok, explanation, spec, image_base64, usage}
+  UI->>UI: bảng trường thay đổi (specDiff) · Áp dụng → setSpec · Bỏ qua
+```
+
+### File
+
+```
+extension/ai_cabinet/bridge/commands.rb        # class CaptureView < ExportModel, Commands::ALL
+extension/test/bridge_capture_test.rb          # test lệnh
+server/lib/ai_furniture/services/prompt.rb     # REVIEW_SYSTEM_PROMPT
+server/lib/ai_furniture/services/view_review_service.rb  # ảnh + spec → {explanation, spec}
+server/lib/ai_furniture/services/rate_limiter.rb          # 1 lần / N giây
+server/lib/ai_furniture/routes/sketchup.rb     # POST /api/v1/sketchup/review
+server/app.rb                                  # settings view_review_service, review_limiter
+server/test/view_review_service_test.rb, server/test/routes/sketchup_review_routes_test.rb
+ui/src/specDiff.ts (+ .test.ts), ui/src/api/client.ts, ui/src/types/index.ts,
+ui/src/components/ViewReview.tsx, ui/src/App.tsx, ui/src/styles.css
+```
+
+## Lệnh `capture_view`
+
+- Kế thừa `ExportModel`: cùng kiểm `filename` (regex, ≤ 80), `empty_model`, `target_path` (thư mục cố định, không symlink, không ghi đè), `export_failed` khi `write_image` trả `false` / file rỗng.
+- Thư mục: `CaptureView.export_dir` = `File.join(ExportModel.export_dir, 'captures')` (giả lập: `tmp/bridge-exports/captures/`).
+- Trần `MAX_BYTES = 5 MiB` → `too_large`. `ensure` xoá file vừa ghi (chỉ file thường, không xoá symlink).
+- Kết quả: `{ format: 'png', filename, bytes, data_base64 }`.
+
+## Server
+
+- `ViewReviewService < DesignService`: `call(image_png:, current_spec:, note:, workshop:)`; `configured?` = có `ANTHROPIC_API_KEY` hoặc `ANTHROPIC_AUTH_TOKEN` hoặc thư mục `~/.config/anthropic` (đăng nhập `ant auth login`), hoặc đã tiêm client (test). Schema `{explanation, spec}`; một lần gọi (D16). Trả `{ ok: true, explanation, spec (thô), usage }`; lỗi API → `DesignService::Error`.
+- `RateLimiter.new(interval: 10, clock:)`: `acquire` → `nil` (được) hoặc số giây còn chờ.
+- Route `POST /api/v1/sketchup/review` theo thứ tự: spec (Hash, hợp lệ qua `spec_for_request!`) → note → `configured?` (503) → limiter (429) → `capture_view` (`read_timeout` 60, trần 8 MiB) → `decode_export` + chữ ký PNG (502) → AI (502 khi lỗi) → `spec_for_request!` cho spec đề xuất (422) → 200.
+- `SketchupClient#call` nhận thêm `max_bytes:` từng lời gọi (mặc định giữ 32 MiB).
+
+## UI
+
+- `specDiff(before, after)` → `[{ path, before, after }]`, duyệt đệ quy object / mảng, giá trị lá so bằng `===`; chỉ liệt kê lá khác nhau (thêm / bớt phần tử mảng hiện `—`).
+- `ViewReview` (trong cột giữa, dưới `PreviewPanel`): props `connected`, `spec`, `specValid`, `designId`, `onApply(spec)`. Giữ `base` = spec lúc gửi để so sánh. `explanation` hiện bằng text React (không `dangerouslySetInnerHTML`).
+
+## Rủi ro
+
+| # | Rủi ro | Giảm |
+|---|---|---|
+| R7 | Định dạng khối ảnh / structured output với ảnh sai → chỉ lộ ra khi có key thật | Test service khẳng định đúng cấu trúc khối theo tài liệu Messages API; checklist kiểm tay với key thật |
+| R8 | Prompt injection qua chữ trong ảnh / ghi chú | Đầu ra ép schema; spec qua SpecValidator + áp xưởng; không tool; explanation chỉ hiện text; giới hạn ghi chú 500 ký tự |
+| R9 | `write_image` trên SketchUp thật khác giả lập (kích thước, thời gian chụp lâu) | Kiểm giá trị trả về + file trên đĩa; `read_timeout` 60 s; checklist kiểm tay |
+
+## Cách kiểm từng AS
+
+| AS | Kiểm |
+|---|---|
+| 9.1 | test route (ảnh + spec gửi AI, trả explanation/spec/image); vitest `specDiff`; Playwright `page.route` → thấy ảnh, giải thích, bảng |
+| 9.2, 9.3 | Playwright: "Áp dụng" → ô rộng trong form đổi; "Bỏ qua" → giữ nguyên |
+| 9.4 | test route 422 không có `spec`; Playwright mock 422 → lỗi hiện, không có "Áp dụng" |
+| 9.5 | Playwright: status giả "chưa kết nối" → nút mờ + gợi ý |
+| 9.6 | test extension `empty_model`; test route 409 |
+| 9.7 | test route: chưa cấu hình → 503, cầu nối giả không nhận lệnh nào; Playwright mock 503 |
+| 9.8 | test route 429 lần hai |
+| 9.9 | test extension (tên xấu, quá lớn, thư mục chụp rỗng sau lệnh); test route ảnh không phải PNG → 502, tham số gửi cầu nối chỉ có `filename` |
