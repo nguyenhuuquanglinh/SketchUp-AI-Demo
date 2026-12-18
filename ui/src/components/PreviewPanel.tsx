@@ -3,6 +3,7 @@ import type { PreviewResult } from '../types'
 import { isBedType } from '../types'
 import { CutListPanel } from './CutListPanel'
 import { ElevationView } from './ElevationView'
+import { ExportButtons } from './ExportButtons'
 import { View3DBoundary } from './View3DBoundary'
 
 // three.js nặng: chỉ tải khi mở tab 3D lần đầu (chunk riêng).
@@ -11,9 +12,13 @@ const Preview3D = lazy(() => import('./Preview3D'))
 interface Props {
   result: PreviewResult | null
   designId?: number
+  /** SketchUp đã kết nối: bật các nút xuất file. */
+  connected?: boolean
+  /** Tên thiết kế, dùng đặt tên file xuất. */
+  name?: string
 }
 
-export function PreviewPanel({ result, designId }: Props) {
+export function PreviewPanel({ result, designId, connected = false, name }: Props) {
   const [tab, setTab] = useState<'view' | '3d' | 'cut'>('view')
   if (!result) return null
 
@@ -45,6 +50,7 @@ export function PreviewPanel({ result, designId }: Props) {
           ))}
         </ul>
       )}
+      <ExportButtons connected={connected} name={name} designId={designId} />
       <div className="tabs">
         <button className={tab === 'view' ? 'active' : ''} onClick={() => setTab('view')}>
           Hình chiếu &amp; chi tiết

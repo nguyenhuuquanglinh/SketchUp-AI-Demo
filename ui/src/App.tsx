@@ -340,7 +340,12 @@ export default function App() {
             />
           )}
 
-          <PreviewPanel result={preview} designId={design?.id} />
+          <PreviewPanel
+            result={preview}
+            designId={design?.id}
+            connected={connected}
+            name={spec?.name || design?.name}
+          />
 
           <div className="actions">
             <p className="muted">
