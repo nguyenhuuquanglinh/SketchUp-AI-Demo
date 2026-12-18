@@ -134,6 +134,31 @@ class DrawerBoxTest < Minitest::Test
     assert_equal [350, nil], DrawerSlide.fit(final.spec)
   end
 
+  # Mọi hộc đều không có hộp (quá thấp / khoang hẹp) → không có ray, nên không ghi chú rút ray.
+  def test_no_slide_note_when_every_box_skipped
+    low = base_spec({ 'depth' => 300, 'height' => 1000 }, { 'thickness' => 50, 'door_thickness' => 50 })
+    low['cabinet']['sections'][0]['drawer_height'] = 60
+    result = build(low)
+    assert_equal 0, result.panels.count { |p| p.role == :drawer_bottom }
+    assert result.spec['notes'].none? { |n| n.match?(DrawerSlide::SLIDE_NOTE_PATTERN) }, result.spec['notes'].inspect
+    assert result.spec['notes'].any? { |n| n.match?(DrawerSlide::LOW_NOTE_PATTERN) }
+
+    narrow = build(base_spec({ 'depth' => 300, 'width' => 210 }, { 'thickness' => 50, 'door_thickness' => 50 }))
+    assert_equal ['Khoang K1 quá hẹp để làm hộp hộc'], narrow.spec['notes']
+  end
+
+  # Có ít nhất một hộp thì vẫn ghi chú rút ray, đứng trước các ghi chú hộc của generator.
+  def test_slide_note_kept_when_some_box_built
+    spec = base_spec({ 'depth' => 300, 'width' => 1200 })
+    spec['cabinet']['sections'] = [
+      { 'width_ratio' => 1, 'drawers' => 2, 'drawer_height' => 200, 'doors' => 0, 'shelves' => 0 },
+      { 'width_ratio' => 1, 'drawers' => 3, 'drawer_height' => 60, 'doors' => 0, 'shelves' => 0 }
+    ]
+    notes = build(spec).spec['notes']
+    assert_equal 'Ray 350 mm không vừa lòng tủ sâu 294 mm, dùng ray 250 mm', notes.first
+    assert_equal 3, notes.count { |n| n.match?(DrawerSlide::LOW_NOTE_PATTERN) }
+  end
+
   def test_no_slide_note_without_drawers
     spec = base_spec
     spec['cabinet']['sections'][0]['drawers'] = 0

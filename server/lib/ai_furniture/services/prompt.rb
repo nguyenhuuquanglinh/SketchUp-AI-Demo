@@ -34,6 +34,8 @@ module AIFurniture
         Tủ áo rộng trên 1000 mm nên chia 2-3 khoang. Khoang treo quần áo có ít đợt (0-1).
       - drawers: số hộc kéo xếp từ dưới lên (trừ desk: hộc treo xếp từ trên xuống); drawer_height thường 150-250. Khi drawers = 0
         vẫn đặt drawer_height = 180.
+        Tủ có hộc kéo phải đủ sâu cho ray ngắn nhất 250 mm: cabinet.depth ≥ 260 + back_thickness
+        (vd ≥ 266 với hậu 6). Tủ nông hơn thì không đặt hộc kéo, dùng cánh hoặc đợt.
       - Vật liệu: tin nhắn thường mở đầu bằng thông số của xưởng đang dùng, gồm danh sách vật liệu.
         * material.name phải đúng tên một vật liệu trong danh sách đó. color, thickness,
           door_thickness, sheet_length, sheet_width lấy theo vật liệu đã chọn; back_thickness

@@ -44,12 +44,14 @@ module AICabinet
           bed['mattress_width'].to_f + 2 * CLEARANCE + 2 * thickness.to_f
         end
 
-        def self.call(spec)
-          new(spec).panels
+        # slide_length: chiều dài ray đã tính (FurnitureFactory truyền vào); nil thì tự tính khi có ngăn kéo.
+        def self.call(spec, slide_length: nil)
+          new(spec, slide_length: slide_length).panels
         end
 
-        def initialize(spec)
+        def initialize(spec, slide_length: nil)
           @spec = spec
+          @slide_length = slide_length
           @bed = spec['bed']
           @t = spec['material']['thickness'].to_f
           @mw = @bed['mattress_width'].to_f
@@ -120,7 +122,7 @@ module AICabinet
           dt = @spec['material']['door_thickness'].to_f
           gap = @spec['production']['door_gap'].to_f
           slide_gap = @spec['production']['drawer_slide_gap'].to_f
-          slide = DrawerSlide.fit(@spec)[0].to_f
+          slide = (@slide_length || DrawerSlide.fit(@spec)[0]).to_f
           box_z0 = DRAWER_FLOOR_GAP + DRAWER_BOX_GAP
           box_h = self.class.drawer_box_top(@fh) - box_z0
 

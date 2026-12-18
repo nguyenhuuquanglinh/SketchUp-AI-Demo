@@ -82,7 +82,7 @@ Phạm vi kiểm chứng gồm hai lớp: (1) **lệnh cầu nối** backend g�
 
 | # | Given | When | Then |
 |---|---|---|---|
-| AS-4.1 | Đang có một thiết kế | Bấm "Lưu thành mẫu", đặt tên | Mẫu xuất hiện trong thư viện mẫu **của xưởng đang dùng**, tách khỏi danh sách thiết kế thường |
+| AS-4.1 | Đang có một thiết kế | Bấm "Lưu thành mẫu", đặt tên | Mẫu xuất hiện trong thư viện mẫu **của xưởng chứa thiết kế** (thường là xưởng đang dùng — FR-18, chủ dự án duyệt 2026-12-18), tách khỏi danh sách thiết kế thường |
 | AS-4.2 | Có vài mẫu ở 2 xưởng | Mở thư viện, lọc theo loại hoặc gõ tên | Mặc định chỉ hiện mẫu của xưởng đang dùng và khớp bộ lọc |
 | AS-4.3 | Chọn một mẫu | "Dùng mẫu này", đổi chiều rộng | Tạo thiết kế mới; mẫu gốc không đổi; bố cục khoang giữ tỉ lệ |
 | AS-4.4 | Chọn một mẫu | Chat "như mẫu này nhưng 4 cánh" | AI sửa dựa trên mẫu, tạo thiết kế mới |
@@ -139,7 +139,7 @@ Phạm vi kiểm chứng gồm hai lớp: (1) **lệnh cầu nối** backend g�
 * **FR-17** Phụ kiện (bản lề, ray, tay nắm) tính số lượng theo quy tắc cố định, nằm trong bảng vật tư.
 
 **Thư viện mẫu (US-4)**
-* **FR-18** Lưu thiết kế thành mẫu **thuộc xưởng đang dùng**; liệt kê, lọc theo loại, tìm theo tên, đổi tên, xoá mẫu. Sửa nội dung mẫu: ngoài phạm vi (lưu mẫu mới thay thế).
+* **FR-18** Lưu thiết kế thành mẫu **thuộc xưởng của thiết kế được lưu** (thường là xưởng đang dùng; nếu thiết kế thuộc xưởng khác thì mẫu vào xưởng đó, không vào xưởng đang dùng — chủ dự án duyệt 2026-12-18); liệt kê, lọc theo loại, tìm theo tên, đổi tên, xoá mẫu. Sửa nội dung mẫu: ngoài phạm vi (lưu mẫu mới thay thế).
 * **FR-19** Dùng mẫu tạo ra thiết kế mới, độc lập với mẫu.
 
 **Loại nội thất mới (US-5)**

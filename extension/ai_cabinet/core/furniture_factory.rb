@@ -17,7 +17,8 @@ module AICabinet
     #   result.errors  # => ["cabinet.width = 9000 nằm ngoài ..."]
     #   result.panels  # => [Panel, ...]
     #
-    # Thêm loại mới: viết generator có hàm .call(spec) → [Panel] rồi đăng ký vào REGISTRY.
+    # Thêm loại mới: viết generator có hàm .call(spec, slide_length: nil) → [Panel] rồi đăng ký vào REGISTRY
+    # (slide_length: chiều dài ray đã tính bằng DrawerSlide.fit; nil thì generator tự tính).
     module FurnitureFactory
       REGISTRY = {
         'wardrobe' => Generators::CabinetGenerator,
@@ -62,13 +63,17 @@ module AICabinet
         end
         return Result.new(spec, [], errors) unless errors.empty?
 
-        spec['notes'] = spec['notes'].reject { |n| DrawerSlide.note?(n) }
-        if DrawerSlide.drawers?(spec)
-          note = DrawerSlide.fit(spec)[1]
-          spec['notes'] += [note] if note
+        kept = spec['notes'].reject { |n| DrawerSlide.note?(n) }
+        spec['notes'] = kept
+        # Ray tính một lần ở đây rồi truyền cho generator.
+        slide_length, note = DrawerSlide.fit(spec)
+        note = nil unless DrawerSlide.drawers?(spec)
+        panels = REGISTRY.fetch(spec['type']).call(spec, slide_length: slide_length)
+        # Ghi chú rút ray chỉ khi có ít nhất một hộp hộc (có ray); đứng trước ghi chú hộc của generator.
+        if note && panels.any? { |p| p.role == :drawer_bottom }
+          spec['notes'] = kept + [note] + spec['notes'].drop(kept.size)
         end
-        generator = REGISTRY.fetch(spec['type'])
-        Result.new(spec, generator.call(spec), [])
+        Result.new(spec, panels, [])
       end
     end
   end

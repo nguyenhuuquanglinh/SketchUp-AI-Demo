@@ -158,7 +158,8 @@ class BedDrawersTest < Minitest::Test
     expected = ['Đầu giường', 'Cuối giường', 'Thành trái', 'Thành phải', 'Thanh đỡ trái', 'Thanh đỡ phải',
                 'Đà giữa', 'Chân giữa'] + (1..12).map { |i| "Nan #{i}" } + ['Nệm']
     assert_equal expected, plain.panels.map(&:name)
-    refute(plain.panels.any? { |p| p.name.include?('hộc') })
+    drawer_roles = %i[drawer_front drawer_side drawer_back drawer_bottom drawer_runner]
+    refute(plain.panels.any? { |p| drawer_roles.include?(p.role) })
     assert_empty plain.spec['notes']
     assert_equal 'Giường', plain.spec['name']
   end

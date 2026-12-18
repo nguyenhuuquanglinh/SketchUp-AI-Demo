@@ -169,6 +169,35 @@ curl 'localhost:4567/api/v1/designs/1/cut-list?format=csv' -o bang-cat.csv
 
 CSV dùng dấu chấm thập phân (để Excel và script đọc đúng số); giao diện web hiển thị dấu phẩy. Excel có các sheet "Bảng cắt", "Tổng hợp", "Gỗ thanh".
 
+## Hộp hộc kéo và phụ kiện
+
+Mỗi hộc kéo có mặt hộc (phủ ngoài, dán 4 cạnh) và **hộp hộc** dựng sau mặt: 2 thành, hậu hộp, đáy. Cả hộp dùng **ván thân**; hậu 6 mm chỉ dùng cho hậu tủ áp tường. Hộp không dán cạnh.
+
+- Rộng hộp = lòng khoang − 2 × khe ray; cao hộp = cao hộc − 40; sâu hộp = chiều dài ray của xưởng.
+- Lòng tủ không đủ sâu cho ray: dùng ray bội 50 dài nhất vừa lòng (lòng sâu − 10) và ghi chú "Ray X mm không vừa lòng …, dùng ray Y mm".
+- **Ray ngắn nhất 250 mm**: có hộc kéo mà lòng sâu dưới 260 mm (vd tủ sâu dưới 266 với hậu 6) thì spec bị báo lỗi, không dựng.
+- Hộc quá thấp hay khoang quá hẹp để làm hộp: chỉ có mặt hộc, kèm ghi chú; không tính ray cho hộc đó.
+- Giường có ngăn kéo: hộp mở ngang giường, thêm 2 **vách ray** ở hai đầu mỗi ô để bắt ray.
+
+**Phụ kiện** nằm trong bảng riêng dưới bảng cắt (tab **Bảng cắt**), không vào bảng cắt ván, không dựng thành tấm:
+
+| Phụ kiện | Quy tắc |
+|---|---|
+| Bản lề | Theo chiều cao cánh: ≤ 900 → 2; ≤ 1500 → 3; ≤ 2000 → 4; cao hơn → 5 cái / cánh |
+| Ray hộc kéo | 1 cặp / hộc có hộp, ghi chiều dài ray |
+| Tay nắm | 1 cái cho mỗi cánh và mỗi mặt hộc |
+
+Excel có thêm sheet "Phụ kiện" khi danh sách không rỗng.
+
+## Thư viện mẫu
+
+Mẫu là bản sao chỉ đọc của một thiết kế, để tái dùng bố cục hay làm.
+
+- **Lưu thành mẫu**: đặt tên rồi lưu; thiết kế đang mở giữ nguyên. Mẫu thuộc **xưởng của thiết kế được lưu** (thường là xưởng đang dùng) và giữ vật liệu, thông số lúc tạo.
+- **Thư viện mẫu** (cột trái) tách khỏi "Thiết kế đã lưu": mặc định hiện mẫu của xưởng đang dùng; lọc theo xưởng khác, theo loại, tìm theo tên. Xưởng đang lọc bị xoá thì quay về xưởng đang dùng.
+- **Dùng mẫu này**: tạo thiết kế mới ở xưởng của mẫu (mang theo phần đang sửa nếu có); mẫu gốc không đổi. Nhắn AI khi đang xem mẫu cũng tạo thiết kế mới.
+- **Đổi tên**, **Xoá** mẫu: thiết kế đã tạo từ mẫu vẫn giữ nguyên. Nội dung mẫu không sửa được; muốn đổi thì lưu mẫu mới.
+
 ## Phát triển
 
 - Nạp lại code Ruby trong SketchUp mà không phải khởi động lại: gõ `AICabinet.reload` trong Ruby Console.

@@ -88,9 +88,11 @@ class BuildVerificationTest < Minitest::Test
     assert_empty missing, "thêm spec biên cho #{missing.join(', ')}"
   end
 
+  # Danh mục lấy từ REGISTRY: thêm loại không cần sửa số đếm, chỉ cần thêm spec biên.
   def test_every_type_verified
-    assert_equal 9, Catalog.types.size
-    Catalog.types.each { |t| assert EDGE_SPECS.key?(t), "thiếu spec biên cho #{t}" }
+    assert_equal AICabinet::Core::FurnitureFactory::REGISTRY.keys, Catalog.types
+    refute_empty Catalog.types
+    assert_empty EDGE_SPECS.keys - Catalog.types, 'spec biên cho loại không còn đăng ký'
   end
 
   def test_panel_names_unique_per_type
@@ -127,7 +129,10 @@ class BuildVerificationTest < Minitest::Test
     carcass = result.panels.find { |p| p['role'].to_s == 'side' }['material']
     boxes = result.panels.select { |p| %w[drawer_side drawer_back drawer_bottom].include?(p['role'].to_s) }
     assert(boxes.all? { |p| p['material'] == carcass }, 'hộp hộc dùng vật liệu thân tủ')
-    assert_empty names.grep(/Bản lề|Ray|Tay nắm/i), 'phụ kiện không được dựng thành tấm'
+    # Phụ kiện (bản lề, ray, tay nắm) không có vai trò tấm: chỉ các vai trò hình học của tủ bếp có hộc.
+    expected_roles = %w[back bottom countertop divider door drawer_back drawer_bottom drawer_front drawer_side
+                        plinth shelf side top]
+    assert_equal expected_roles, roles.uniq.sort, 'phụ kiện không được dựng thành tấm'
   end
 
   def test_failure_midway_aborts

@@ -2,6 +2,7 @@
 
 require_relative 'generators/bed_generator'
 require_relative 'generators/desk_generator'
+require_relative 'drawer_slide'
 
 module AICabinet
   module Core
@@ -77,6 +78,7 @@ module AICabinet
         else
           validate_bed(@spec['bed'])
         end
+        @errors.concat(slide_floor_errors) if @errors.empty?
         @errors
       end
 
@@ -100,7 +102,7 @@ module AICabinet
         %w[door_gap drawer_slide_gap drawer_slide_length].each { |k| check_range('production', k, prod[k]) }
         len = prod['drawer_slide_length']
         if len.is_a?(Numeric) && (len % SLIDE_LENGTH_STEP) != 0
-          @errors << "production.drawer_slide_length = #{len} phải là bội của #{SLIDE_LENGTH_STEP} mm"
+          @errors << "production.drawer_slide_length = #{num(len)} phải là bội của #{SLIDE_LENGTH_STEP} mm"
         end
         unless EDGE_BANDING_MODES.include?(prod['edge_banding'])
           @errors << "production.edge_banding '#{prod['edge_banding']}' không hỗ trợ (cho phép: #{EDGE_BANDING_MODES.join(', ')})"
@@ -174,7 +176,7 @@ module AICabinet
           check_range('cabinet', key, value, limits)
         end
         if cab['plinth_height'].is_a?(Numeric) && cab['plinth_height'] != 0
-          @errors << "cabinet.plinth_height = #{cab['plinth_height']} phải = 0 với bàn học"
+          @errors << "cabinet.plinth_height = #{num(cab['plinth_height'])} phải = 0 với bàn học"
         end
         @errors << 'cabinet.countertop phải = false với bàn học (mặt bàn là ván)' unless cab['countertop'] == false
         sections = cab['sections']
@@ -205,7 +207,7 @@ module AICabinet
         t = @spec['material']['thickness']
         width = cab['width']
         if width.is_a?(Numeric) && t.is_a?(Numeric) && width < gen.min_width(t)
-          @errors << "cabinet.width = #{width} quá hẹp cho bàn có hộc: cần >= #{DrawerSlide.fmt(gen.min_width(t))} mm " \
+          @errors << "cabinet.width = #{num(width)} quá hẹp cho bàn có hộc: cần >= #{DrawerSlide.fmt(gen.min_width(t))} mm " \
                      "(2 hông + cột hộc #{gen::DRAWER_COLUMN} + vách treo + chỗ để chân #{gen::MIN_LEG_ROOM})"
         end
         height = cab['height']
@@ -245,12 +247,44 @@ module AICabinet
         return unless fh.is_a?(Numeric)
 
         if fh < BED_DRAWERS_MIN_FRAME_HEIGHT
-          @errors << "bed.frame_height = #{fh} phải >= #{BED_DRAWERS_MIN_FRAME_HEIGHT} với giường có ngăn kéo"
+          @errors << "bed.frame_height = #{num(fh)} phải >= #{BED_DRAWERS_MIN_FRAME_HEIGHT} với giường có ngăn kéo"
         end
         gen = Generators::BedGenerator
         if gen.drawer_box_top(fh) > gen.ledger_bottom(fh) - DRAWER_LEDGER_CLEARANCE
-          @errors << "bed.frame_height = #{fh}: đỉnh hộp hộc phải thấp hơn đáy thanh đỡ ít nhất #{DRAWER_LEDGER_CLEARANCE} mm"
+          @errors << "bed.frame_height = #{num(fh)}: đỉnh hộp hộc phải thấp hơn đáy thanh đỡ ít nhất #{DRAWER_LEDGER_CLEARANCE} mm"
         end
+      end
+
+      # Có hộc kéo thì ray vừa lòng phải >= DrawerSlide::MIN_LENGTH (ray ngắn nhất có bán).
+      # Chỉ chạy khi spec không còn lỗi khác: lòng sâu tính từ các số đo đã hợp lệ.
+      def slide_floor_errors
+        return [] unless DrawerSlide.drawers?(@spec)
+
+        # drawer_slide_length đã hợp lệ (>= MIN_LENGTH), nên ray vừa lòng < MIN_LENGTH
+        # đúng khi lòng sâu < MIN_INNER_DEPTH; không gọi DrawerSlide.fit (factory tính một lần).
+        need = DrawerSlide::MIN_INNER_DEPTH
+        short = need - DrawerSlide.available_depth(@spec)
+        return [] unless short.positive?
+
+        fmt = DrawerSlide.method(:fmt)
+        head = "ray ngắn nhất #{DrawerSlide::MIN_LENGTH} mm cần lòng sâu"
+        if BED_TYPES.include?(@spec['type'])
+          mw = @spec['bed']['mattress_width']
+          # lòng mỗi bên tăng nửa phần nệm rộng thêm
+          return ["bed.mattress_width = #{fmt.call(mw)} quá hẹp cho hộc kéo: #{head} mỗi bên >= #{need} mm " \
+                  "(bed.mattress_width >= #{fmt.call(mw + 2 * short)} mm)"]
+        end
+
+        depth = @spec['cabinet']['depth']
+        mat = @spec['material']
+        back = @spec['type'] == 'desk' ? "ván #{fmt.call(mat['thickness'])} mm" : "hậu #{fmt.call(mat['back_thickness'])} mm"
+        ["cabinet.depth = #{fmt.call(depth)} quá nông cho hộc kéo: #{head} >= #{need} mm " \
+         "(cabinet.depth >= #{fmt.call(depth + short)} mm với #{back})"]
+      end
+
+      # Số thực tròn hiển thị như số nguyên (400.0 → 400); số lẻ giữ nguyên (400.5).
+      def num(value)
+        value.is_a?(Float) && value.finite? && value == value.to_i ? value.to_i : value
       end
 
       def check_range(prefix, key, value, limits = nil)
@@ -259,7 +293,7 @@ module AICabinet
         unless value.is_a?(Numeric)
           return @errors << "#{path} phải là số (nhận: #{value.inspect})"
         end
-        @errors << "#{path} = #{value} nằm ngoài khoảng #{min}..#{max} mm" if value < min || value > max
+        @errors << "#{path} = #{num(value)} nằm ngoài khoảng #{min}..#{max} mm" if value < min || value > max
       end
 
       def check_int(prefix, hash, key, min, max)

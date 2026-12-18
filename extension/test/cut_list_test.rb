@@ -139,10 +139,30 @@ class CutListTest < Minitest::Test
     assert_equal 3, row(list, 'Đợt × 3')[:quantity]
   end
 
+  # [tên dòng, dày, dài, rộng, số lượng] — so từng dòng.
+  def assert_rows(list, expected)
+    expected.each do |name, thickness, length, width, quantity|
+      r = row(list, name)
+      assert_in_delta thickness, r[:thickness], 0.001, name
+      assert_in_delta length, r[:length], 0.001, name
+      assert_in_delta width, r[:width], 0.001, name
+      assert_equal quantity, r[:quantity], name
+    end
+  end
+
+  # Tủ đầu giường mặc định 450 × 550 × 400, len chân 50, ván 17, hậu 6, 2 hộc cao 230,
+  # khe cánh 3, khe ray 13, ray 350 (lòng sâu 394 - 10 ≥ 350).
+  #   mặt hộc: 450 - 3 = 447 × 230 - 3 = 227
+  #   khoang 450 - 2 * 17 = 416 → hộp rộng 416 - 2 * 13 = 390, lòng hộp 390 - 2 * 17 = 356
+  #   hộc dưới: 70..260; hộc trên: 300..490 (đợt cố định ở 501.5) → cao hộp 190
   def test_default_nightstand
     list, = cut_list_of('type' => 'nightstand')
-    assert_equal 2, row(list, 'Mặt hộc × 2')[:quantity]
-    assert_equal 4, row(list, 'Thành hộc × 4')[:quantity]
+    assert_rows(list, [
+                  ['Mặt hộc × 2', 17, 447, 227, 2],
+                  ['Thành hộc × 4', 17, 350, 190, 4],
+                  ['Hậu hộc × 2', 17, 356, 190 - 17, 2],
+                  ['Đáy hộc × 2', 17, 356, 350 - 17, 2]
+                ])
   end
 
   def test_default_desk_top_is_in_cut_list
@@ -154,9 +174,20 @@ class CutListTest < Minitest::Test
     assert row(list, 'Vách yếm')
   end
 
+  # Giường ngăn kéo mặc định: nệm 1600, cao thành 450, ván 17, cánh 17, khe cánh 3, khe ray 13, ray 350
+  # (mỗi bên (1600 + 20 + 34) / 2 - 15 - 17 = 795 ≥ 360).
+  #   mặt hộc: 700 - 3 = 697 × (450 - 200) - 20 - 3 = 227
+  #   hộp: rộng 700 - 2 * 17 - 2 * 13 = 640, lòng 606; cao 450 - 200 - 20 - 40 = 190
+  #   vách ray: sâu theo ray 350 × cao từ 20 tới đáy thành 250 - 20 = 230
   def test_default_bed_drawers
     list, = cut_list_of('type' => 'bed_drawers')
-    assert_equal 2, row(list, 'Mặt hộc × 2')[:quantity]
+    assert_rows(list, [
+                  ['Mặt hộc × 2', 17, 697, 227, 2],
+                  ['Thành hộc × 4', 17, 350, 190, 4],
+                  ['Hậu hộc × 2', 17, 606, 190 - 17, 2],
+                  ['Đáy hộc × 2', 17, 606, 350 - 17, 2],
+                  ['Vách ray × 4', 17, 350, 230, 4]
+                ])
   end
 
   def test_default_kitchen_base_countertop
