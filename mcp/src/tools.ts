@@ -6,6 +6,12 @@ import { ApiUnavailable, type Api, type ApiResponse } from './http.ts'
 
 export const SPEC_MAX_BYTES = 64 * 1024
 export const BUILD_TIMEOUT_MS = 60_000
+export const EXPORT_TIMEOUT_MS = 130_000 // server chờ cầu nối tối đa 120 s
+export const CAPTURE_TIMEOUT_MS = 70_000 // server chờ cầu nối tối đa 60 s
+const EXPORT_FORMATS = ['skp', 'dae', 'png'] as const
+// Cùng quy tắc gốc tên với server / extension (SAFE_STEM).
+const EXPORT_FILENAME = /^[a-z0-9]+(?:-[a-z0-9]+)*\.(skp|dae|png)$/
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
 
 export interface ToolDef {
   name: string
@@ -175,7 +181,69 @@ export const TOOLS: ToolDef[] = [
     handler: (args: { persistent_id: number }, api) =>
       jsonResult(api.call('DELETE', `/api/v1/sketchup/furniture/${args.persistent_id}`)),
   }),
+  tool({
+    name: 'export_model',
+    title: 'Xuất file từ SketchUp',
+    description:
+      'Xuất TOÀN BỘ model đang mở trong SketchUp ra .skp (bản sao), .dae (COLLADA) hoặc .png (ảnh 1920 × 1080). ' +
+      'Tên file do server đặt theo thiết kế đã lưu (design_id) hoặc name; bản sao nằm trong ~/Documents/AI-Furniture/exports/ trên máy chạy SketchUp. ' +
+      'Trả tên file và số byte, không trả nội dung (muốn xem ảnh thì dùng capture_view).',
+    inputSchema: z
+      .strictObject({
+        format: z.enum(EXPORT_FORMATS).describe('skp | dae | png'),
+        design_id: id('id thiết kế đã lưu: đặt tên file theo tên thiết kế').optional(),
+        name: z.string().max(100).optional().describe('Tên để đặt tên file (server bỏ dấu, ≤ 100 ký tự)'),
+      })
+      .refine((args) => args.design_id === undefined || args.name === undefined, {
+        message: 'Chỉ dùng một trong design_id hoặc name',
+      }),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    handler: async (args: { format: string; design_id?: number; name?: string }, api) => {
+      const res = await api.call('POST', '/api/v1/sketchup/export', { body: args, timeoutMs: EXPORT_TIMEOUT_MS })
+      const failure = apiError(res)
+      if (failure) return errorResult(failure)
+      const filename = exportFilename(res, args.format)
+      if (!filename) return errorResult('API trả tên file xuất không hợp lệ')
+      return textResult({
+        format: args.format,
+        filename,
+        bytes: res.body.length,
+        saved_copy: `~/Documents/AI-Furniture/exports/${filename} (trên máy chạy SketchUp)`,
+      })
+    },
+  }),
+  tool({
+    name: 'capture_view',
+    title: 'Chụp khung nhìn SketchUp',
+    description:
+      'Chụp khung nhìn hiện tại của SketchUp (PNG 1280 × 720, không đổi camera) và trả ảnh để xem / nhận xét. ' +
+      'Ảnh chỉ ghi tạm rồi bị xoá. Cần model có ít nhất một món do AI Furniture dựng.',
+    inputSchema: z.strictObject({}),
+    annotations: READ_ONLY,
+    handler: async (_args, api) => {
+      const res = await api.call('POST', '/api/v1/sketchup/capture', { body: {}, timeoutMs: CAPTURE_TIMEOUT_MS })
+      const failure = apiError(res)
+      if (failure) return errorResult(failure)
+      const data = (res.json() as { image_base64?: unknown } | undefined)?.image_base64
+      const image = typeof data === 'string' ? Buffer.from(data, 'base64') : Buffer.alloc(0)
+      if (!image.subarray(0, 8).equals(PNG_SIGNATURE)) return errorResult('API trả ảnh chụp không hợp lệ')
+      return {
+        content: [
+          { type: 'image', data: data as string, mimeType: 'image/png' },
+          { type: 'text', text: `Khung nhìn SketchUp hiện tại (PNG 1280 × 720, ${image.length} byte).` },
+        ],
+      }
+    },
+  }),
 ]
+
+// Tên file trong Content-Disposition của /sketchup/export; sai quy tắc thì null.
+function exportFilename(res: ApiResponse, format: string): string | null {
+  const match = /^attachment; filename="([^"]*)"$/.exec(res.header('content-disposition') ?? '')
+  const name = match?.[1] ?? ''
+  const ext = EXPORT_FILENAME.exec(name)?.[1]
+  return ext === format ? name : null
+}
 
 export function findTool(name: string): ToolDef {
   const found = TOOLS.find((t) => t.name === name)

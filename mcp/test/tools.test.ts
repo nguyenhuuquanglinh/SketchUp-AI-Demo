@@ -250,3 +250,111 @@ describe('sketchup_status', () => {
     expect(text(await callTool('sketchup_status', {}, api))).toBe('Lỗi 503: SketchUp chưa mở hoặc cầu nối chưa bật')
   })
 })
+
+describe('export_model', () => {
+  const skp = (filename: string, bytes = 1234) => ({
+    body: Buffer.alloc(bytes, 1),
+    headers: { 'Content-Type': 'application/vnd.sketchup.skp', 'Content-Disposition': `attachment; filename="${filename}"` },
+  })
+
+  it('POST /api/v1/sketchup/export, trả tên file + số byte, không trả nội dung', async () => {
+    const api = new FakeApi(skp('tu-ao-20261218-101010.skp'))
+    const result = await callTool('export_model', { format: 'skp', name: 'Tủ áo' }, api)
+    expect(api.calls).toEqual([
+      {
+        method: 'POST',
+        path: '/api/v1/sketchup/export',
+        options: { body: { format: 'skp', name: 'Tủ áo' }, timeoutMs: 130_000 },
+      },
+    ])
+    expect(result.isError).toBeFalsy()
+    expect(JSON.parse(text(result))).toEqual({
+      format: 'skp',
+      filename: 'tu-ao-20261218-101010.skp',
+      bytes: 1234,
+      saved_copy: '~/Documents/AI-Furniture/exports/tu-ao-20261218-101010.skp (trên máy chạy SketchUp)',
+    })
+  })
+
+  it('design_id đặt tên theo thiết kế đã lưu', async () => {
+    const api = new FakeApi(skp('tu-ao-dong-20261218-101010.dae'))
+    await callTool('export_model', { format: 'dae', design_id: 4 }, api)
+    expect(api.calls[0]!.options.body).toEqual({ format: 'dae', design_id: 4 })
+  })
+
+  it.each(['../../etc/passwd', 'a.skp.exe', 'TU-AO.skp', 'tu-ao.png', ''])('tên file xấu %j từ API → lỗi', async (name) => {
+    const result = await callTool('export_model', { format: 'skp' }, new FakeApi(skp(name)))
+    expect(result.isError).toBe(true)
+    expect(text(result)).toMatch(/không hợp lệ/)
+  })
+
+  it.each([
+    [{}],
+    [{ format: 'obj' }],
+    [{ format: 'skp', path: '/tmp/x.skp' }],
+    [{ format: 'skp', filename: 'x' }],
+    [{ format: 'skp', name: 'x'.repeat(101) }],
+    [{ format: 'skp', design_id: 1, name: 'x' }],
+  ])('tham số sai %j bị từ chối', async (args) => {
+    const api = new FakeApi()
+    expect((await callTool('export_model', args, api)).isError).toBe(true)
+    expect(api.calls).toEqual([])
+  })
+
+  it('model rỗng → lỗi 409 của API', async () => {
+    const api = new FakeApi({ status: 409, json: { ok: false, errors: ['Model chưa có món nội thất nào'] } })
+    expect(text(await callTool('export_model', { format: 'png' }, api))).toBe('Lỗi 409: Model chưa có món nội thất nào')
+  })
+
+  it('ghi bản sao, không phá huỷ', () => {
+    expect(findTool('export_model').annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false })
+  })
+})
+
+describe('capture_view', () => {
+  const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from('anh')])
+
+  it('POST /api/v1/sketchup/capture {} → nội dung image/png', async () => {
+    const b64 = PNG.toString('base64')
+    const api = new FakeApi({ json: { ok: true, format: 'png', bytes: PNG.length, image_base64: b64 } })
+    const result = await callTool('capture_view', {}, api)
+    expect(api.calls).toEqual([
+      { method: 'POST', path: '/api/v1/sketchup/capture', options: { body: {}, timeoutMs: 70_000 } },
+    ])
+    expect(result.isError).toBeFalsy()
+    expect(result.content[0]).toEqual({ type: 'image', data: b64, mimeType: 'image/png' })
+    expect(result.content[1]).toMatchObject({ type: 'text' })
+  })
+
+  it('ảnh không phải PNG → lỗi', async () => {
+    const api = new FakeApi({ json: { ok: true, format: 'png', bytes: 3, image_base64: Buffer.from('GIF').toString('base64') } })
+    const result = await callTool('capture_view', {}, api)
+    expect(result.isError).toBe(true)
+  })
+
+  it('chưa kết nối → lỗi 503', async () => {
+    const api = new FakeApi({ status: 503, json: { ok: false, errors: ['SketchUp chưa mở hoặc cầu nối chưa bật'] } })
+    expect(text(await callTool('capture_view', {}, api))).toBe('Lỗi 503: SketchUp chưa mở hoặc cầu nối chưa bật')
+  })
+
+  it('chỉ đọc', () => {
+    expect(findTool('capture_view').annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false })
+  })
+})
+
+describe('đủ 10 tool', () => {
+  it('đúng danh sách FR-49', () => {
+    expect(TOOLS.map((t) => t.name).sort()).toEqual([
+      'build_in_sketchup',
+      'capture_view',
+      'delete_sketchup_furniture',
+      'export_model',
+      'get_design',
+      'list_designs',
+      'list_furniture_types',
+      'list_sketchup_furniture',
+      'preview_design',
+      'sketchup_status',
+    ])
+  })
+})
