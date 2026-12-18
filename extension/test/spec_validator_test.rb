@@ -267,4 +267,14 @@ class SpecValidatorTest < Minitest::Test
     assert_equal ['bed.mattress_width = 700 quá hẹp cho hộc kéo: ray ngắn nhất 250 mm cần lòng sâu mỗi bên >= 260 mm ' \
                   '(bed.mattress_width >= 736 mm)'], errs
   end
+
+  # Số thực tròn hiển thị không kèm ".0" (vd 400.0 → 400).
+  def test_whole_float_shown_without_decimal
+    assert_includes bed_errors('bed_drawers', 'frame_height' => 400.0),
+                    'bed.frame_height = 400 phải >= 420 với giường có ngăn kéo'
+    errs = errors_for('cabinet' => Defaults.apply('type' => 'wardrobe')['cabinet'].merge('width' => 9000.0))
+    assert_includes errs, 'cabinet.width = 9000 nằm ngoài khoảng 150..6000 mm'
+    errs = errors_for('cabinet' => Defaults.apply('type' => 'wardrobe')['cabinet'].merge('width' => 9000.5))
+    assert_includes errs, 'cabinet.width = 9000.5 nằm ngoài khoảng 150..6000 mm'
+  end
 end

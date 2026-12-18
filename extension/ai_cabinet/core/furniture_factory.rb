@@ -62,13 +62,15 @@ module AICabinet
         end
         return Result.new(spec, [], errors) unless errors.empty?
 
-        spec['notes'] = spec['notes'].reject { |n| DrawerSlide.note?(n) }
-        if DrawerSlide.drawers?(spec)
-          note = DrawerSlide.fit(spec)[1]
-          spec['notes'] += [note] if note
+        kept = spec['notes'].reject { |n| DrawerSlide.note?(n) }
+        spec['notes'] = kept
+        note = DrawerSlide.drawers?(spec) ? DrawerSlide.fit(spec)[1] : nil
+        panels = REGISTRY.fetch(spec['type']).call(spec)
+        # Ghi chú rút ray chỉ khi có ít nhất một hộp hộc (có ray); đứng trước ghi chú hộc của generator.
+        if note && panels.any? { |p| p.role == :drawer_bottom }
+          spec['notes'] = kept + [note] + spec['notes'].drop(kept.size)
         end
-        generator = REGISTRY.fetch(spec['type'])
-        Result.new(spec, generator.call(spec), [])
+        Result.new(spec, panels, [])
       end
     end
   end

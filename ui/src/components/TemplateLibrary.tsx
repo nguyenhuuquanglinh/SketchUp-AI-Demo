@@ -28,7 +28,9 @@ export function TemplateLibrary({ catalog, workshops, activeWorkshopId, reloadKe
   const [deleting, setDeleting] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
 
-  const shownWorkshop = workshopId ?? activeWorkshopId
+  // Xưởng đang lọc bị xoá → quay về lựa chọn mặc định ("Xưởng đang dùng") thay vì giữ danh sách rỗng.
+  const selectedId = workshopId !== undefined && workshops.some((w) => w.id === workshopId) ? workshopId : undefined
+  const shownWorkshop = selectedId ?? activeWorkshopId
 
   useEffect(() => {
     if (shownWorkshop === undefined) return
@@ -82,7 +84,7 @@ export function TemplateLibrary({ catalog, workshops, activeWorkshopId, reloadKe
       <div className="template-filters">
         <select
           aria-label="Xưởng"
-          value={workshopId ?? ''}
+          value={selectedId ?? ''}
           onChange={(e) => setWorkshopId(e.target.value === '' ? undefined : Number(e.target.value))}
         >
           <option value="">Xưởng đang dùng</option>
