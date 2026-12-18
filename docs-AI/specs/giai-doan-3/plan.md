@@ -385,3 +385,82 @@ README.md (mục "MCP server cho Claude Desktop"), docs-AI/kiem-tra-tay-sketchup
 | 10.8 | test route `/sketchup/capture`; vitest + tích hợp: nội dung `image` `image/png` |
 | 10.9 | vitest: ECONNREFUSED / 503 → `isError` tiếng Việt |
 | 10.10 | vitest `config`: URL không loopback / không http bị từ chối; khoá lạ bị schema từ chối |
+
+---
+
+# US-11 – Bản vẽ 2D PDF (bổ sung · 2026-12-18)
+
+## Technical Context
+
+- **Server Ruby 3.2** (container `api`); gem mới: `prawn` `2.5.0`, `prawn-table` `0.2.2` (chạy), `pdf-reader` `2.16.0` (nhóm `test`), ghim trong `Gemfile` + `Gemfile.lock`. Gem cài vào volume `bundle` lúc container chạy (`bundle install` trong lệnh của `api` / `make test`) → không phải build lại image.
+- **Font:** `server/assets/fonts/DejaVuSansCondensed.ttf`, `DejaVuSansCondensed-Bold.ttf` (DejaVu 2.37, không sửa) + `server/assets/fonts/LICENSE-DejaVu.txt`. Prawn nhúng tập con glyph nên PDF nhỏ.
+- **Không đụng `core/`**: dùng `FurnitureFactory`, `CutList`, `Hardware`, `Catalog` sẵn có.
+
+## Constitution Check
+
+| Cổng | Kết quả |
+|---|---|
+| Cầu nối chỉ dùng lệnh whitelist, không eval, chỉ 127.0.0.1 | **PASS** — không chạm cầu nối |
+| Lõi thuần Ruby | **PASS** — không sửa `core/`; hình học bản vẽ là Ruby thuần ở server |
+| AI chỉ điền spec | **PASS** — bản vẽ dựng từ `panels` của lõi sau SpecValidator + áp xưởng |
+| Mỗi FR có test tự động | FR-56..58: `drawing_geometry_test.rb`, `drawing_layout_test.rb`; FR-59/60: `drawing_pdf_test.rb` (pdf-reader); FR-61: `drawing_routes_test.rb`; FR-62: `tsc` + Playwright |
+
+## Architecture
+
+```
+spec ─► FurnitureFactory (+ áp xưởng) ─► panels ─┬─► Drawing::Geometry.views(panels)      → 3 View {rects, bounds}
+                                                 ├─► Drawing::Dimensions.for(view, panels) → [Dim]
+                                                 ├─► Drawing::Layout.fit(views, dims, paper) → tỉ lệ + vị trí từng hình (mm giấy)
+                                                 └─► CutList / Hardware
+                                                        │
+                         Drawing::PdfRenderer.render(...) (Prawn) ◄┘ → bytes PDF
+```
+
+### File
+
+```
+server/Gemfile, server/Gemfile.lock
+server/assets/fonts/DejaVuSansCondensed{,-Bold}.ttf, server/assets/fonts/LICENSE-DejaVu.txt
+server/lib/ai_furniture/drawing/geometry.rb     # View, Rect; chiếu 3 hình
+server/lib/ai_furniture/drawing/dimensions.rb   # Dim (ngoài: cạnh + bậc; trong: toạ độ dóng)
+server/lib/ai_furniture/drawing/layout.rb       # khổ giấy, dãy tỉ lệ, đặt 3 hình
+server/lib/ai_furniture/drawing/pdf_renderer.rb # Prawn: hình, kích thước, khung tên, bảng
+server/lib/ai_furniture/routes/drawing.rb       # GET /designs/:id/drawing.pdf, POST /drawing.pdf
+server/test/drawing_*_test.rb, server/test/routes/drawing_routes_test.rb
+ui/src/api/client.ts, ui/src/components/CutListPanel.tsx
+README.md (mục "Bản vẽ 2D PDF")
+```
+
+## Hệ trục hình chiếu
+
+| Hình chiếu | Ngang (u) | Đứng (v) | Độ sâu (vẽ xa trước, gần sau) |
+|---|---|---|---|
+| Đứng (nhìn trước) | x | z | y giảm dần (y nhỏ = gần) |
+| Cạnh phải | y (trước ở trái) | z | x tăng dần (x lớn = gần) |
+| Bằng (nhìn trên) | x | y (trước ở dưới → v = −y) | z tăng dần (z lớn = gần) |
+
+## Bố cục và tỉ lệ
+
+- Khung vẽ = trang − lề 10 mm − dải khung tên cao 32 mm ở đáy (A3: 400 × 245; A4: 277 × 158).
+- Mỗi hình chiếu chiếm (rộng/s + chỗ kích thước trái + phải) × (cao/s + dưới + trên); mỗi bậc kích thước 7 mm, cách hình 6 mm; khe giữa hai hình 12 mm; nhãn hình chiếu 6 mm.
+- Thử tỉ lệ từ lớn tới nhỏ trong dãy chuẩn, lấy tỉ lệ đầu tiên vừa; không vừa → 1:100. Căn khối 3 hình vào giữa khung vẽ.
+
+## Rủi ro
+
+| # | Rủi ro | Giảm |
+|---|---|---|
+| R13 | Tiếng Việt trong PDF lỗi glyph / font không nhúng / pdf-reader không đọc lại được chữ | T1101 làm trước: gem + font + test đọc chữ có dấu từ PDF tối thiểu |
+| R14 | Kích thước chồng chéo / tràn khung với món rất lớn hoặc nhiều khoang (12 khoang) | Layout thuần có test cho min/max mọi loại trên A3, A4; kích thước trong khoang đặt dọc giữa khoang, không chiếm lề |
+| R15 | Phạm vi phình (LayOut, mặt cắt, chi tiết tấm) | Ghi "việc sau"; ≤ 7 việc |
+
+## Cách kiểm từng AS
+
+| AS | Kiểm |
+|---|---|
+| 11.1 | `drawing_geometry_test` (3 hình, mỗi tấm một hình); route test; Playwright tải file |
+| 11.2 | `drawing_dimensions_test` (bao, lòng khoang, lòng đợt, mặt hộc = spec); pdf-reader thấy số |
+| 11.3 | `drawing_pdf_test`: pdf-reader thấy tên có dấu, "Tỉ lệ 1:", tên xưởng, vật liệu |
+| 11.4 | `drawing_pdf_test`: trang 2 có "Bảng cắt", tên tấm, "Phụ kiện" |
+| 11.5 | `drawing_layout_test`: mọi loại × min/max × A3/A4 → vừa khung, tỉ lệ trong dãy |
+| 11.6, 11.7 | `drawing_routes_test` (404, 422 spec / paper) |
+| 11.8 | route test `paper=a4` (MediaBox 842 × 595); Playwright chọn A4 |

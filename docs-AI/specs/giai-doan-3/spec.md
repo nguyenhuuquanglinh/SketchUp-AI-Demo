@@ -245,3 +245,64 @@ Lưu / sửa / xoá thiết kế trong DB qua MCP · gọi `/design` (AI trong A
 | D23 | Chụp khung nhìn trả gì? | Route mới `/sketchup/capture` dùng `capture_view` (1280 × 720, xoá ngay), MCP trả nội dung `image` | Claude Desktop tự là AI xem ảnh; dùng `export_model png` sẽ để lại bản sao 1920 × 1080 trên đĩa và nặng hơn |
 | D24 | Tool phá huỷ | `delete_sketchup_furniture` `destructiveHint: true`, bắt buộc `persistent_id` số nguyên dương, một món mỗi lần, không có "xoá tất cả" | Client hỏi xác nhận theo annotation; xoá trong SketchUp vẫn Undo được |
 | D25 | API URL | Chỉ `http://127.0.0.1|localhost|[::1]:<cổng>`; sai thì thoát với lỗi | API không có đăng nhập; trỏ MCP ra máy khác là rò spec / điều khiển SketchUp người khác |
+
+---
+
+# US-11 – Bản vẽ 2D PDF (bổ sung v0.5 · 2026-12-18)
+
+> AI生成要確認 — bản nháp, chủ dự án duyệt. Nguồn: docs-AI/05-prompt-ke-hoach-chuc-nang.md dòng F9 ("Bản vẽ 2D (LayOut): Hình chiếu có kích thước + bảng vật tư"). Chủ dự án giao làm liền mạch, không dừng hỏi: các điểm cần quyết đã chốt theo phương án an toàn, ghi ở mục 11.6.
+
+## 11.1 Vấn đề & mục tiêu
+
+Xưởng cần **một tờ bản vẽ in được** để thợ cắt, lắp và để gửi khách duyệt: hình chiếu có ghi kích thước và bảng vật tư. Hiện web chỉ có hình chiếu 2D trên màn hình (không kích thước) và file CSV / Excel bảng cắt. F9 gợi ý LayOut, nhưng LayOut Ruby API cần **SketchUp Pro**, máy chủ dự án chưa có nên không kiểm được.
+
+**Mục tiêu:** bấm "Tải bản vẽ PDF" trên web → nhận **file PDF** dựng từ đúng danh sách tấm của lõi (cùng nguồn với xem trước, bảng cắt, lệnh dựng): trang 1 có **hình chiếu đứng, cạnh, bằng** với kích thước bao và kích thước chính, khung tên; các trang sau có **bảng cắt + phụ kiện**. Không cần SketchUp.
+
+## 11.2 User story & kịch bản nghiệm thu
+
+### US-11 (P2) – Bản vẽ 2D PDF
+**Là** người thiết kế, **tôi muốn** tải bản vẽ PDF có hình chiếu ghi kích thước và bảng vật tư **để** in cho thợ làm và gửi khách duyệt mà không cần SketchUp / LayOut.
+
+| # | Given | When | Then |
+|---|---|---|---|
+| AS-11.1 | Xem trước hợp lệ của một tủ áo (chưa lưu) | Bấm "Tải bản vẽ PDF" trong tab Bảng cắt | Trình duyệt tải về file `<tên> - bản vẽ.pdf` (A3 ngang); trang 1 có 3 hình chiếu: **đứng** (nhìn trước), **cạnh** (nhìn từ phải), **bằng** (nhìn từ trên), mỗi tấm là một hình chữ nhật |
+| AS-11.2 | Như trên | Mở trang 1 | Có kích thước bao **rộng / cao / sâu**; hình chiếu đứng có **rộng lòng từng khoang**, **chiều cao lòng giữa các đợt** và **chiều cao mặt hộc**; số đúng với spec (mm, làm tròn số nguyên) |
+| AS-11.3 | Như trên | Xem khung tên | Có tên thiết kế, loại nội thất, xưởng, vật liệu (tên + dày), ngày, **tỉ lệ** (vd 1:20), khổ giấy, đơn vị mm, số trang; chữ tiếng Việt có dấu hiển thị đúng |
+| AS-11.4 | Như trên | Xem trang 2 trở đi | Bảng cắt (cùng cột với file CSV), tổng hợp vật liệu, mặt bàn / gỗ thanh nếu có, phụ kiện nếu có, ghi chú của spec |
+| AS-11.5 | Món nhỏ nhất (tủ đầu giường 450 mm) và lớn nhất cho phép (tủ 6000 × 3000 × 1200, giường 2400 × 2400) | Tải bản vẽ A3 và A4 | Tỉ lệ được chọn trong dãy chuẩn (1:1, 1:2, 1:5, 1:10, 1:15, 1:20, 1:25, 1:30, 1:40, 1:50, 1:75, 1:100) là tỉ lệ **lớn nhất** mà cả 3 hình chiếu + đường kích thước vừa khung vẽ; không hình nào tràn ra ngoài hay đè khung tên |
+| AS-11.6 | Thiết kế đã lưu | `GET /api/v1/designs/:id/drawing.pdf` | PDF của thiết kế với vật liệu / thông số đã lưu và tên xưởng của thiết kế; `id` không có → 404 "Không có thiết kế này" |
+| AS-11.7 | Spec sai (vd rộng 50 mm) hoặc `paper` ngoài {a3, a4} | Gọi route PDF | 422 kèm lỗi tiếng Việt, không trả PDF |
+| AS-11.8 | Chọn khổ "A4" cạnh nút | Bấm "Tải bản vẽ PDF" | PDF khổ A4 ngang, tỉ lệ tự chọn lại cho vừa |
+
+## 11.3 Yêu cầu chức năng
+
+* **FR-56** Hình học bản vẽ (Ruby thuần trong `server/lib/ai_furniture/drawing/`, có unit test, không phụ thuộc thư viện PDF): chiếu mỗi `Panel` thành một hình chữ nhật trong 3 hình chiếu — **đứng** (ngang = x, đứng = z, nhìn từ trước, tấm gần vẽ sau), **cạnh phải** (ngang = y, mặt trước bên trái, đứng = z), **bằng** (ngang = x, đứng = y, mặt trước ở dưới, nhìn từ trên). Mọi tấm có trong cả 3 hình chiếu.
+* **FR-57** Kích thước (mm, số nguyên): mỗi hình chiếu có kích thước bao ngang (dưới) và đứng (trái). Hình chiếu đứng: rộng lòng từng khoang (giữa hai hông / vách liền kề), trong mỗi khoang: chiều cao lòng giữa các tấm nằm ngang (đáy, đợt, nóc) phía trên vùng hộc và chiều cao từng mặt hộc. Hình chiếu cạnh: sâu thùng (hông) khi khác sâu bao, và chiều cao đầu / cuối / thành giường với giường.
+* **FR-58** Khổ giấy A3 ngang (mặc định) hoặc A4 ngang; lề 10 mm; khung tên ở góc dưới phải. Bố cục kiểu góc chiếu thứ ba: hình chiếu bằng nằm trên hình chiếu đứng, hình chiếu cạnh nằm bên phải hình chiếu đứng. Tỉ lệ chọn tự động: tỉ lệ lớn nhất trong dãy chuẩn của AS-11.5 mà mọi hình chiếu + kích thước vừa khung vẽ (không vừa ở 1:100 thì dùng 1:100); cùng một tỉ lệ cho cả 3 hình chiếu.
+* **FR-59** PDF dựng bằng gem `prawn` + `prawn-table` (ghim phiên bản), font **DejaVu Sans Condensed** (giấy phép Bitstream Vera / DejaVu cho phép phân phối lại, file giấy phép commit cạnh font) nhúng để hiện tiếng Việt. Tấm tô màu nhạt theo vai trò (cùng bảng màu hình chiếu web), cánh / mặt hộc chỉ vẽ viền nét đứt để thấy đợt phía sau.
+* **FR-60** Trang 2+: bảng cắt dùng lại `Core::CutList` và cột của `CutListExport` (CSV), tổng hợp vật liệu, mặt bàn, gỗ thanh, phụ kiện (`Core::Hardware`), ghi chú `spec.notes`; tiêu đề bảng lặp lại khi sang trang; chân trang "Trang x/y".
+* **FR-61** Route **`POST /api/v1/drawing.pdf?paper=a3|a4`** body `{spec, design_id?}` (áp xưởng / giữ thông số đã lưu như `/cut-list/export`) và **`GET /api/v1/designs/:id/drawing.pdf?paper=a3|a4`**; trả `application/pdf` + `Content-Disposition` (`ban-ve.pdf`, `filename*` UTF-8 `<tên> - bản vẽ.pdf`). Spec sai / `paper` sai → 422, thiết kế không có → 404.
+* **FR-62** UI: nút **"Tải bản vẽ PDF"** và chọn khổ A3 / A4 cạnh "Tải CSV" / "Tải Excel" trong tab Bảng cắt; lỗi hiện tiếng Việt như nút CSV.
+
+## 11.4 Ngoài phạm vi (US-11)
+
+Xuất file LayOut `.layout` / dùng LayOut Ruby API (cần SketchUp Pro — **việc sau**) · DXF / DWG · mặt cắt, chi tiết liên kết, ký hiệu khoan · hình chiếu từng tấm (bản vẽ chi tiết tấm) · sửa kích thước trên bản vẽ · tool MCP tải bản vẽ (US-10 chốt đúng 10 tool) · logo / thông tin liên hệ xưởng trong khung tên.
+
+## 11.5 Tiêu chí thành công (đo được)
+
+* Unit test hình học: mỗi loại trong `Catalog.types` có 3 hình chiếu chứa đủ `panels.size` hình; kích thước bao bằng spec (tủ áo 1200 / 2000 / 580 sâu thùng); rộng lòng khoang = rộng − 2 × dày; tỉ lệ vừa khung cho món nhỏ nhất và lớn nhất trên A3 và A4.
+* Test route: `application/pdf`, bắt đầu `%PDF-`, ≥ 2 trang; 404 / 422 đúng.
+* Test đọc chữ (gem `pdf-reader`, chỉ nhóm test): có "Hình chiếu đứng", "Bảng cắt", tên thiết kế tiếng Việt có dấu, "1:", và các số 1200, 2000, 580.
+* Playwright: tải PDF cho tủ áo, tủ bếp dưới, giường có ngăn kéo từ dev stack; lưu vào `tmp/us11/`.
+* `make test` xanh.
+
+## 11.6 Quyết định đã chốt (thay cho câu hỏi — chủ dự án giao làm không dừng, 2026-12-18)
+
+| # | Câu hỏi | Chốt | Lý do |
+|---|---|---|---|
+| D26 | LayOut hay PDF? | **PDF dựng ở server** từ danh sách tấm; LayOut `.layout` là việc sau | LayOut Ruby API cần SketchUp Pro, máy hiện không có nên không kiểm được; PDF in được ngay, test tự động được, không cần SketchUp mở |
+| D27 | Thư viện PDF | `prawn` 2.5 + `prawn-table` 0.2 (Ruby thuần, ghim), `pdf-reader` chỉ để test | Hợp stack Sinatra; không cần headless Chrome / binary hệ thống; vẽ vector, nhúng font TTF |
+| D28 | Font | DejaVu Sans Condensed (thường + đậm) commit ở `server/assets/fonts/` kèm `LICENSE` | Đủ dấu tiếng Việt; giấy phép cho phép phân phối lại; bản Condensed vừa bảng nhiều cột |
+| D29 | Khổ / chiếu | A3 ngang mặc định, A4 ngang tuỳ chọn; góc chiếu thứ ba (bằng ở trên, cạnh phải ở bên phải) | Bố cục quen với xưởng nhỏ đọc bản vẽ từ phần mềm; đứng + cạnh + bằng thẳng hàng nên dóng kích thước dễ |
+| D30 | Kích thước nào? | Bao + lòng khoang + lòng giữa đợt + cao mặt hộc + sâu thùng + chiều cao đầu / cuối / thành giường | Đủ để thợ kiểm và khách duyệt; chi tiết từng tấm đã có ở bảng cắt; thêm nữa làm rối bản vẽ |
+| D31 | Code hình học đặt đâu? | `server/lib/ai_furniture/drawing/` (Ruby 3.2) | Chỉ server dùng; giữ `core/` gọn và tương thích Ruby 2.6 của SketchUp cũ |

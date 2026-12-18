@@ -581,3 +581,8 @@ button.danger {
 .review-changes code {
   font-size: 0.85em;
 }
+
+/* Chọn khổ giấy bản vẽ PDF, cạnh nút tải (US-11) */
+.cut-list .paper-select {
+  width: auto;
+}

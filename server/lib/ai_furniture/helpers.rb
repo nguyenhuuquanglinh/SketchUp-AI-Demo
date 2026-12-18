@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'erb'
 require 'json'
 
 module AIFurniture
@@ -74,6 +75,14 @@ module AIFurniture
       else
         Services::WorkshopProfile.keep_snapshot(spec, find_design!(design_id)[:spec])
       end
+    end
+
+    # Content-Disposition tải file: tên ASCII dự phòng + tên UTF-8 "<tiêu đề> - <nhãn>.<đuôi>".
+    def download_disposition(title, label, ext, fallback)
+      safe = title.gsub(%r{["/\\]}, '-')
+      safe = 'Thiết kế' if safe.strip.empty?
+      encoded = ERB::Util.url_encode("#{safe} - #{label}.#{ext}")
+      %(attachment; filename="#{fallback}.#{ext}"; filename*=UTF-8''#{encoded})
     end
 
     # Gọi SketchUp, chuyển lỗi cầu nối thành mã HTTP.

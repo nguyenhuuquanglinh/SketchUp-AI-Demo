@@ -87,3 +87,24 @@
 
 - Cần API sẵn có (base code, US-4 thiết kế đã lưu, US-8 `/sketchup/export`, US-9 lệnh `capture_view`) — đều đã merge.
 - Thứ tự: T1001 (R10 môi trường chạy) → T1002 (R11 header / Origin) → T1003 (lát cắt dọc stdio, rủi ro SDK) → T1004 → T1005 → T1006 → T1007.
+
+---
+
+## US-11 (P2) – Bản vẽ 2D PDF
+**Mục tiêu:** bấm "Tải bản vẽ PDF" trên web (hoặc gọi API) → PDF A3/A4 có hình chiếu đứng / cạnh / bằng ghi kích thước, khung tên, bảng cắt + phụ kiện; dựng từ `panels` của lõi, không cần SketchUp.
+**Kiểm độc lập:** `make test` (unit hình học + layout, pdf-reader đọc chữ, route); Playwright tải PDF từ dev stack vào `tmp/us11/`.
+
+- [x] T1101 [US-11] Gem `prawn`, `prawn-table`, `pdf-reader` (test) ghim + `Gemfile.lock`; font DejaVu Sans Condensed + giấy phép; `PdfRenderer.font_setup` + test đọc lại chữ tiếng Việt có dấu từ PDF — `server/Gemfile*`, `server/assets/fonts/*`, `server/lib/ai_furniture/drawing/pdf_renderer.rb`, `server/test/drawing_pdf_test.rb` (FR-59, AS-11.3)
+- [x] T1102 [US-11] `Drawing::Geometry`: 3 hình chiếu, mỗi tấm một hình, thứ tự xa → gần, bao — `server/lib/ai_furniture/drawing/geometry.rb`, `server/test/drawing_geometry_test.rb` (FR-56, AS-11.1)
+- [x] T1103 [US-11] `Drawing::Dimensions`: bao, lòng khoang, lòng giữa đợt, mặt hộc, sâu thùng, chiều cao giường — `server/lib/ai_furniture/drawing/dimensions.rb`, `server/test/drawing_dimensions_test.rb` (FR-57, AS-11.2)
+- [x] T1104 [US-11] `Drawing::Layout`: khổ A3/A4, dãy tỉ lệ, đặt 3 hình, vừa khung cho min/max mọi loại — `server/lib/ai_furniture/drawing/layout.rb`, `server/test/drawing_layout_test.rb` (FR-58, AS-11.5, AS-11.8)
+- [x] T1105 [US-11] `PdfRenderer`: trang 1 hình + kích thước + khung tên, trang 2+ bảng cắt / tổng hợp / mặt bàn / gỗ thanh / phụ kiện / ghi chú, chân trang — `server/lib/ai_furniture/drawing/pdf_renderer.rb`, `server/test/drawing_pdf_test.rb` (FR-59, FR-60, AS-11.1..AS-11.4)
+- [x] T1106 [US-11] Route `POST /api/v1/drawing.pdf`, `GET /api/v1/designs/:id/drawing.pdf` (`paper`, xưởng, 404 / 422, `Content-Disposition`) — `server/lib/ai_furniture/routes/drawing.rb`, `server/lib/ai_furniture/helpers.rb`, `server/app.rb`, `server/test/routes/drawing_routes_test.rb` (FR-61, AS-11.6, AS-11.7, AS-11.8)
+- [x] T1107 [US-11] UI nút "Tải bản vẽ PDF" + chọn A3/A4 (`api.exportDrawing`); README mục "Bản vẽ 2D PDF" — `ui/src/api/client.ts`, `ui/src/components/CutListPanel.tsx`, `README.md` (FR-62, AS-11.1, AS-11.8)
+
+**Checkpoint:** Playwright tải PDF tủ áo, tủ bếp dưới, giường có ngăn kéo (A3) và tủ áo A4 vào `tmp/us11/`.
+
+### Phụ thuộc US-11
+
+- Cần lõi (`FurnitureFactory`, `CutList`, `Hardware`, `Catalog`), áp xưởng / thiết kế đã lưu (giai đoạn 2), route bảng cắt (US-1) — đều đã merge.
+- Thứ tự: T1101 (R13 font / gem trước) → T1102 → T1103 → T1104 (R14) → T1105 → T1106 (lát cắt dọc API) → T1107.

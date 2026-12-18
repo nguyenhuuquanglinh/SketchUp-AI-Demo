@@ -92,6 +92,20 @@ class SpecValidatorTest < Minitest::Test
     assert_includes SpecValidator.validate(s), 'notes phải là mảng chuỗi'
   end
 
+  # Giới hạn kích thước để không route nào (PDF, AI…) phải xử lý chuỗi khổng lồ.
+  def test_notes_and_name_have_size_limits
+    max = SpecValidator::MAX_NOTES
+    len = SpecValidator::MAX_NOTE_LENGTH
+    assert_equal [], errors_for(notes: Array.new(max, 'a' * len))
+    assert_equal ["notes có tối đa #{max} dòng"], errors_for(notes: Array.new(max + 1, 'a'))
+    assert_equal ["notes[1] dài quá #{len} ký tự"], errors_for(notes: ['a', 'a' * (len + 1)])
+    s = spec
+    s['name'] = 'T' * SpecValidator::MAX_NAME_LENGTH
+    assert_equal [], SpecValidator.validate(s)
+    s['name'] = 'T' * (SpecValidator::MAX_NAME_LENGTH + 1)
+    assert_equal ["name dài quá #{SpecValidator::MAX_NAME_LENGTH} ký tự"], SpecValidator.validate(s)
+  end
+
   def test_every_catalog_default_spec_is_valid
     Catalog.types.each do |type|
       assert_equal [], SpecValidator.validate(Defaults.apply('type' => type)), type
