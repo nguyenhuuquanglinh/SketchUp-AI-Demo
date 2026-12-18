@@ -27,3 +27,22 @@
 - **US-7** không phụ thuộc story nào đang dở: chỉ cần `panels[]` của `/preview` (có từ base code) và khung Xem trước có tab (US-1, đã merge).
 - Không story nào phụ thuộc US-7.
 - Thứ tự trong story: T701 → T702 (lát cắt dọc, rủi ro tương thích R1) → T703 → T704 → T705 → T706.
+
+---
+
+## US-8 (P2) – Xuất file
+**Mục tiêu:** bấm "Xuất .skp" / "Xuất .dae" / "Xuất ảnh" trên web, nhận file của model đang mở trong SketchUp qua lệnh whitelist `export_model`.
+**Kiểm độc lập:** `make bridge-fake` → dựng một món từ web → bấm ba nút → nhận ba file; tắt cầu nối → nút mờ có gợi ý. `make test` xanh.
+
+- [x] T801 [US-8] Lệnh cầu nối `export_model` định dạng `.skp` + mọi kiểm tra an toàn (định dạng whitelist, regex gốc tên, thư mục cố định, đường dẫn nằm trong thư mục, không ghi đè, model rỗng, trần 20 MiB, base64); SketchUp giả `Model#save_copy`; giả lập ghi vào `tmp/bridge-exports/` — `extension/ai_cabinet/bridge/commands.rb`, `extension/test/support/fake_sketchup.rb`, `extension/test/bridge_export_test.rb`, `bin/fake_bridge.rb` (FR-34, FR-35, FR-36, FR-37, FR-38, AS-8.1, AS-8.5, AS-8.6)
+- [x] T802 [US-8] Server: trần kích thước phản hồi của `SketchupClient`; route `POST /api/v1/sketchup/export` (kiểm format, sinh gốc tên từ `design_id` / `name`, giải mã base64, trả file); đổi mã lỗi `empty_model` / `too_large` — `server/lib/ai_furniture/services/sketchup_client.rb`, `server/lib/ai_furniture/routes/sketchup.rb`, `server/lib/ai_furniture/helpers.rb`, `server/test/routes/sketchup_export_routes_test.rb`, `server/test/sketchup_client_test.rb` (FR-37, FR-39, AS-8.1, AS-8.5, AS-8.6, AS-8.7)
+- [x] T803 [US-8] UI: `api.exportModel`, `ExportButtons` trong khung Xem trước (mờ + gợi ý khi chưa kết nối, lỗi tiếng Việt) — `ui/src/api/client.ts`, `ui/src/components/ExportButtons.tsx`, `ui/src/components/PreviewPanel.tsx`, `ui/src/App.tsx`, `ui/src/styles.css` (FR-40, AS-8.1, AS-8.4, AS-8.7)
+- [x] T804 [US-8] Định dạng `.dae` (`Model#export` + tuỳ chọn COLLADA) và ảnh PNG 1920 × 1080 (`View#write_image`); SketchUp giả `Model#export`, `Model#active_view`, `View#write_image` — `extension/ai_cabinet/bridge/commands.rb`, `extension/test/support/fake_sketchup.rb`, `extension/test/bridge_export_test.rb` (FR-36, AS-8.2, AS-8.3)
+- [x] T805 [US-8] Tài liệu: README mục "Xuất file", bảng lệnh cầu nối trong `docs-AI/03-thiet-ke-docker-bridge.md`, `docs-AI/sketchup-ruby-api/04-huong-mo-rong.md`, checklist kiểm tay `docs-AI/kiem-tra-tay-sketchup-pro.md` (FR-34..FR-40)
+
+**Checkpoint:** Playwright + cầu nối giả lập: ba file tải về đúng đuôi; cầu nối tắt → ba nút mờ.
+
+### Phụ thuộc US-8
+
+- Không phụ thuộc story đang dở: cần cầu nối (base code), `build_furniture` (base code), khung Xem trước (US-1/US-7, đã merge).
+- Thứ tự: T801 (rủi ro bảo mật R5 trước) → T802 → T803 (lát cắt dọc `.skp` web → server → cầu nối giả lập) → T804 (mở rộng định dạng) → T805.

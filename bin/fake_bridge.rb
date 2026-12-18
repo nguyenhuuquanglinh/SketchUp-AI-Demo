@@ -24,6 +24,10 @@ token = env['SKETCHUP_BRIDGE_TOKEN'].to_s
 abort 'SKETCHUP_BRIDGE_TOKEN trong .env đang trống.' if token.empty?
 port = (env['SKETCHUP_PORT'] || 9876).to_i
 
+# Giả lập không ghi vào ~/Documents: file xuất (giữ chỗ, không phải .skp/.dae/.png thật) nằm trong tmp/.
+export_dir = File.join(root, 'tmp', 'bridge-exports')
+AICabinet::Bridge::Commands::ExportModel.export_dir = export_dir
+
 model = Sketchup::Model.new
 router = AICabinet::Bridge::CommandRouter.new(token: token, model_provider: -> { model })
 writer = AICabinet::Testing::BuildLogWriter.new(File.join(root, 'tmp', 'bridge-logs'))
@@ -34,6 +38,7 @@ router = AICabinet::Testing::LoggingRouter.new(
 server = AICabinet::Bridge::Server.new(router: router, port: port)
 server.start
 puts "Cầu nối giả lập đang nghe 127.0.0.1:#{port} (Ctrl+C để dừng)"
+puts "File xuất (giả lập): #{export_dir}"
 
 trap('INT') { server.stop; exit }
 trap('TERM') { server.stop; exit }

@@ -551,3 +551,11 @@ button.danger {
   min-height: 1.4em;
   font-weight: 600;
 }
+
+/* Xuất file từ SketchUp (US-8) */
+.export-buttons {
+  margin: 4px 0 10px;
+}
+.export-buttons p {
+  margin: 4px 0 0;
+}

@@ -81,20 +81,21 @@ function filenameFrom(res: Response, fallback: string): string {
       // bỏ qua, dùng tên mặc định
     }
   }
-  return fallback
+  return /filename="([^"]+)"/i.exec(header)?.[1] ?? fallback
 }
 
-async function downloadCutList(
-  spec: FurnitureSpec,
-  format: 'csv' | 'xlsx',
-  designId?: number,
+/** POST JSON rồi nhận file (blob + tên từ Content-Disposition); lỗi trả về như `request`. */
+async function downloadFile(
+  path: string,
+  body: unknown,
+  fallbackName: string,
 ): Promise<ApiResult<{ blob: Blob; filename: string }>> {
   let res: Response
   try {
-    res = await fetch(`${BASE}/cut-list/export?format=${format}`, {
+    res = await fetch(`${BASE}${path}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ spec, ...(designId === undefined ? {} : { design_id: designId }) }),
+      body: JSON.stringify(body),
     })
   } catch {
     return {
@@ -108,7 +109,7 @@ async function downloadCutList(
       ok: true,
       data: {
         blob: await res.blob(),
-        filename: filenameFrom(res, `bang-cat.${format}`),
+        filename: filenameFrom(res, fallbackName),
       },
     }
   }
@@ -120,6 +121,23 @@ async function downloadCutList(
   }
   return errorResult(res.status, (payload as { errors?: unknown } | null)?.errors)
 }
+
+const downloadCutList = (spec: FurnitureSpec, format: 'csv' | 'xlsx', designId?: number) =>
+  downloadFile(
+    `/cut-list/export?format=${format}`,
+    { spec, ...(designId === undefined ? {} : { design_id: designId }) },
+    `bang-cat.${format}`,
+  )
+
+export type ExportFormat = 'skp' | 'dae' | 'png'
+
+/** Xuất toàn bộ model đang mở trong SketchUp qua cầu nối; tên file theo thiết kế đã lưu hoặc `name`. */
+const exportModel = (format: ExportFormat, name?: string, designId?: number) =>
+  downloadFile(
+    '/sketchup/export',
+    { format, ...(name ? { name } : {}), ...(designId === undefined ? {} : { design_id: designId }) },
+    `thiet-ke.${format}`,
+  )
 
 const unwrap = <T, K extends keyof T>(r: ApiResult<T>, key: K): ApiResult<T[K]> =>
   r.ok ? { ok: true, data: r.data[key] } : r
@@ -155,6 +173,8 @@ export const api = {
     request<undefined>('DELETE', moveTo === undefined ? `/workshops/${id}` : `/workshops/${id}?move_to=${moveTo}`),
 
   exportCutList: downloadCutList,
+
+  exportModel,
 
   design: (prompt: string, currentSpec: FurnitureSpec | null, designId?: number) =>
     request<DesignResult>('POST', '/design', {

@@ -85,7 +85,8 @@ module AIFurniture
       when 'invalid_spec' then error_json(422, e.details || [e.message])
       when 'not_found' then error_json(404, e.message)
       when 'invalid_params' then error_json(400, e.message)
-      when 'no_model' then error_json(409, e.message)
+      when 'no_model', 'empty_model' then error_json(409, e.message)
+      when 'too_large' then error_json(413, e.message)
       else error_json(502, "SketchUp báo lỗi: #{e.message}")
       end
     end

@@ -106,3 +106,99 @@ Một tấm (góc nhỏ nhất + kích thước):
 | 7.8 | Playwright: đổi rộng → số mesh / ảnh đổi |
 | 7.9 | Playwright: danh sách request khi tải trang không có chunk Preview3D |
 | 7.10 | Đọc code + Playwright chạy với `--disable-webgl` (nếu được) |
+
+---
+
+# US-8 – Xuất file (bổ sung · 2026-12-18)
+
+## Technical Context
+
+- **Không thêm dependency.** Extension dùng thư viện chuẩn Ruby (`fileutils`, `Array#pack('m0')`) — giữ cú pháp Ruby 2.6 vì `make bridge-fake` chạy bằng Ruby hệ thống 2.6. Server: Sinatra sẵn có. UI: `fetch` + `Blob` như "Tải CSV".
+- **SketchUp API dùng mới** (SketchUp 2024+, chưa kiểm trên máy thật — xem `docs-AI/kiem-tra-tay-sketchup-pro.md`):
+
+  | API | Dùng | Trả về |
+  |---|---|---|
+  | `Model#save_copy(path)` | `.skp` — bản sao, model đang mở giữ đường dẫn cũ | `true` / `false` |
+  | `Model#export(path, options_hash)` | `.dae`, tuỳ chọn COLLADA: `triangulated_faces`, `doublesided_faces`, `edges`, `texture_maps`, `selectionset_only`, `preserve_instancing`, `hidden_geometry`, `author_attribution` | `true` / `false` |
+  | `Model#active_view` → `View#write_image(options_hash)` | PNG: `filename`, `width`, `height`, `antialias`, `transparent` | `true` / `false` |
+
+## Constitution Check
+
+| Cổng | Kết quả |
+|---|---|
+| Cầu nối chỉ dùng lệnh whitelist, không eval, chỉ 127.0.0.1 | **PASS** — thêm một lệnh `export_model` vào `Commands::ALL`; không đổi cổng / host |
+| Web không điều khiển đường dẫn trên máy | **PASS** — thư mục cố định, gốc tên kiểm regex, kiểm đường dẫn cuối nằm trong thư mục |
+| Lõi thuần Ruby | **PASS** — không chạm `core/` |
+| Mỗi FR có test tự động | FR-34..FR-38: test extension; FR-39: test route; FR-40: `tsc` + Playwright với cầu nối giả lập |
+
+## Architecture
+
+```mermaid
+sequenceDiagram
+  participant UI as Web (PreviewPanel)
+  participant API as Sinatra (Docker)
+  participant BR as Cầu nối (SketchUp, 127.0.0.1:9876)
+  UI->>API: POST /api/v1/sketchup/export {format, name, design_id?}
+  API->>API: kiểm format, sinh gốc tên "tu-ao-20261218-153000"
+  API->>BR: {"command":"export_model","params":{"format":"skp","filename":"tu-ao-…"},"token":…}
+  BR->>BR: kiểm format/filename → ~/Documents/AI-Furniture/exports/tu-ao-….skp<br/>save_copy / export / write_image
+  BR-->>API: {"ok":true,"result":{"filename","bytes","saved_to","data_base64"}}
+  API-->>UI: 200 file (Content-Disposition: attachment)
+```
+
+### File
+
+```
+extension/ai_cabinet/bridge/commands.rb      # class ExportModel, Commands::ALL
+extension/test/support/fake_sketchup.rb      # Model#save_copy, #export, #active_view → View#write_image (ghi file giữ chỗ + call_log)
+extension/test/bridge_export_test.rb         # test lệnh
+bin/fake_bridge.rb                           # thư mục xuất của giả lập: tmp/bridge-exports/
+server/lib/ai_furniture/services/sketchup_client.rb  # giới hạn kích thước phản hồi
+server/lib/ai_furniture/routes/sketchup.rb   # POST /api/v1/sketchup/export
+server/lib/ai_furniture/helpers.rb           # đổi mã lỗi empty_model / too_large
+server/test/routes/sketchup_export_routes_test.rb
+ui/src/api/client.ts, ui/src/components/ExportButtons.tsx, PreviewPanel.tsx, App.tsx
+```
+
+## Lệnh `export_model`
+
+- `params.format` ∈ `FORMATS = { 'skp' => '.skp', 'dae' => '.dae', 'png' => '.png' }`, khác → `invalid_params`.
+- `params.filename`: String khớp `/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/`, ≤ 80 ký tự, khác → `invalid_params`.
+- Thư mục: `ExportModel.export_dir` (mặc định `File.join(Dir.home, 'Documents', 'AI-Furniture', 'exports')`; test và giả lập gán thư mục khác). `FileUtils.mkdir_p`.
+- Đường dẫn: `File.expand_path(stem + ext, dir)`; `File.dirname(path) == File.expand_path(dir)` — không thì `invalid_params`. Trùng thì `-2`…`-99`.
+- Model không có group mang `ai_cabinet/spec_json` → `empty_model`.
+- Gọi API; trả `false` hoặc file không có / rỗng → `export_failed`.
+- `File.size > MAX_BYTES (20 MiB)` → `too_large` (kèm `saved_to` trong thông báo). Không thì đọc `File.binread`, `[data].pack('m0')`.
+- Kết quả: `{ format, filename, bytes, saved_to, data_base64 }`.
+
+## Server
+
+- `SketchupClient#call(..., max_bytes:)` (mặc định 32 MiB): buffer phản hồi vượt → `CommandError('response_too_large')` → 502.
+- `POST /api/v1/sketchup/export`: `format` ∉ {skp, dae, png} → 422 không gọi cầu nối. Tên: `design_id` → tên thiết kế đã lưu (404 nếu không có); không thì `name`; slug ASCII (bỏ dấu, `đ` → `d`) ≤ 50 ký tự, rỗng → `thiet-ke`; + `-YYYYMMDD-HHMMSS`. `read_timeout` 120 s.
+- Giải mã `data_base64` bằng `unpack1('m0')` (strict); sai base64 hoặc `bytes` không khớp → 502.
+- Mã lỗi: `empty_model` → 409, `too_large` → 413, còn lại theo helper hiện có (`invalid_params` → 400, `no_model` → 409, khác → 502).
+- MIME: skp `application/vnd.sketchup.skp`, dae `model/vnd.collada+xml`, png `image/png`.
+
+## UI
+
+`ExportButtons` (trong `PreviewPanel`, trên dãy tab): ba nút, `disabled` khi `!connected` hoặc đang xuất; gợi ý khi chưa kết nối; lỗi hiện dưới nút. Tải file bằng `Blob` + thẻ `<a download>` như `CutListPanel`. `App` truyền `connected` và tên thiết kế (`spec.name` → `design.name`).
+
+## Rủi ro
+
+| # | Rủi ro | Giảm |
+|---|---|---|
+| R4 | Chữ ký / hành vi API SketchUp thật khác giả lập (save_copy, export options, write_image) — không có SketchUp Pro để kiểm | Bám tài liệu Ruby API 2024; mỗi lời gọi kiểm giá trị trả về **và** file thật có trên đĩa; checklist kiểm tay bổ sung |
+| R5 | Bảo mật: lệnh ghi file theo tên từ mạng → path traversal | Làm đầu tiên (T801), test đỏ trước cho `../`, `/`, `\`, chữ hoa, rỗng, quá dài, không phải String |
+| R6 | File lớn qua base64 một dòng JSON làm đơ SketchUp / tốn RAM server | Trần 20 MiB phía extension, 32 MiB phía client; model nội thất thường < 1 MiB |
+
+## Cách kiểm từng AS
+
+| AS | Kiểm |
+|---|---|
+| 8.1 | test extension (skp: file trong thư mục xuất, base64 đúng, `save_copy` được gọi, không gọi `save`); test route; Playwright + cầu nối giả lập: tải về `.skp` |
+| 8.2 | như 8.1 với `export` + tuỳ chọn COLLADA |
+| 8.3 | test extension: `write_image` nhận `width 1920`, `height 1080`; Playwright tải `.png` |
+| 8.4 | Playwright: cầu nối tắt → ba nút `disabled`, có gợi ý |
+| 8.5 | test extension `empty_model`; test route 409; Playwright với model giả lập rỗng |
+| 8.6 | test extension (tên xấu, định dạng lạ, file quá lớn, không file ngoài thư mục); test client trần phản hồi; test route 422 |
+| 8.7 | test route: `design_id` → tên file theo tên thiết kế đã lưu |

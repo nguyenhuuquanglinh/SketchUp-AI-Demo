@@ -23,8 +23,12 @@ module AIFurniture
         end
       end
 
-      def initialize(host:, port:, token:, connect_timeout: 2, read_timeout: 60)
+      # Phản hồi lớn nhất nhận từ cầu nối (file xuất ≤ 20 MiB → base64 ≈ 27 MiB + JSON).
+      MAX_RESPONSE_BYTES = 32 * 1024 * 1024
+
+      def initialize(host:, port:, token:, connect_timeout: 2, read_timeout: 60, max_bytes: MAX_RESPONSE_BYTES)
         @host = host
+        @max_bytes = max_bytes
         @port = port
         @token = token
         @connect_timeout = connect_timeout
@@ -65,6 +69,7 @@ module AIFurniture
           raise Unavailable, 'Cầu nối đóng kết nối' if chunk.nil?
 
           buffer << chunk
+          raise CommandError.new('response_too_large', 'Phản hồi từ cầu nối quá lớn') if buffer.bytesize > @max_bytes
         end
         buffer
       end

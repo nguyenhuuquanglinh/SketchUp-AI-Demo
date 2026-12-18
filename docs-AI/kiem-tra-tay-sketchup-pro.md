@@ -9,6 +9,7 @@
 - Đúng một bước Undo: một `start_operation`, một `commit_operation`.
 - Vật liệu và vai trò của từng tấm.
 - Lỗi giữa chừng thì extension gọi `abort_operation`.
+- Xuất file (US-8): lệnh `export_model` gọi `save_copy` / `export` / `write_image` với đúng tham số, chỉ ghi vào thư mục xuất (giả lập: `tmp/bridge-exports/`), từ chối tên file xấu / định dạng lạ / model rỗng / file quá lớn, và nội dung đi đúng qua base64 tới trình duyệt. File giả lập chỉ là **file giữ chỗ**, không phải `.skp` / `.dae` / PNG thật.
 
 ## Giả lập không chứng minh được
 
@@ -19,6 +20,7 @@
 - Khác biệt giữa các phiên bản SketchUp.
 - Hiệu năng khi dựng món lớn (nhiều tấm, nhiều khoang).
 - Hiển thị vật liệu trong viewport (màu, texture).
+- `Model#save_copy`, `Model#export` (tuỳ chọn COLLADA), `View#write_image` có đúng chữ ký, có ghi file thật, file mở được không; thời gian xuất và kích thước file với model lớn.
 
 Các mục này chỉ kiểm được trên SketchUp thật, theo danh sách dưới.
 
@@ -35,3 +37,12 @@ Chưa chạy trên SketchUp thật thì chưa tick.
 - [ ] Mặt các tấm quay đúng hướng, không bị lật (bật Back Faces Style để soi).
 - [ ] Món lớn dựng trong thời gian chấp nhận được, SketchUp không treo.
 - [ ] Xóa món qua giao diện, model sạch, không sót tấm.
+- [ ] **Xuất file (US-8)** — dựng một món từ web, rồi trong khung Xem trước:
+  - [ ] "Xuất .skp": trình duyệt tải về `<tên>-<thời điểm>.skp`; mở bằng SketchUp thấy đúng model; file cũng có trong `~/Documents/AI-Furniture/exports/`.
+  - [ ] Sau khi xuất `.skp`, tiêu đề cửa sổ SketchUp và **File → Save** vẫn trỏ về file cũ (không bị đổi sang thư mục xuất).
+  - [ ] "Xuất .dae": mở được bằng phần mềm khác (Blender / Preview trên Mac), đủ tấm, đúng kích thước.
+  - [ ] "Xuất ảnh": PNG 1920 × 1080 đúng khung nhìn đang thấy trong SketchUp; camera không bị đổi sau khi xuất.
+  - [ ] Model chưa dựng món nào → web báo "Model chưa có món nội thất nào…".
+  - [ ] Tắt cầu nối → ba nút xuất mờ, có gợi ý.
+  - [ ] Model lớn (nhiều món): thời gian xuất chấp nhận được (server chờ tối đa 120 giây), SketchUp không treo; file > 20 MiB báo lỗi "lớn hơn 20 MiB" kèm đường dẫn bản sao.
+  - [ ] Windows (nếu dùng): thư mục `Documents` tồn tại ở `%USERPROFILE%\Documents`; nếu không, ghi lại đường dẫn thật.

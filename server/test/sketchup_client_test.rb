@@ -91,4 +91,18 @@ class SketchupClientTest < Minitest::Test
   ensure
     server&.close
   end
+  def test_response_over_max_bytes_is_command_error
+    port, _r, thread, server = with_server do |req|
+      { 'id' => req['id'], 'ok' => true, 'result' => { 'data' => 'x' * 5000 } }
+    end
+    error = assert_raises(Client::CommandError) { client(port, max_bytes: 1000).call('export_model') }
+    assert_equal 'response_too_large', error.code
+    thread.join
+  ensure
+    server&.close
+  end
+
+  def test_default_max_bytes_is_32_mib
+    assert_equal 32 * 1024 * 1024, Client::MAX_RESPONSE_BYTES
+  end
 end

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { api } from '../api/client'
+import { saveBlob } from '../download'
 import { HardwareList } from './HardwareList'
 import type { CutList, FurnitureSpec, HardwareItem } from '../types'
 
@@ -37,14 +38,7 @@ export function CutListPanel({ cutList, hardware = [], spec, designId }: Props) 
       setErrors(r.errors)
       return
     }
-    const url = URL.createObjectURL(r.data.blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = r.data.filename
-    document.body.appendChild(a)
-    a.click()
-    a.remove()
-    setTimeout(() => URL.revokeObjectURL(url), 0)
+    saveBlob(r.data.blob, r.data.filename)
   }
 
   const totalEdge = cutList.summary.reduce((s, x) => s + x.edge_banding_m, 0)
