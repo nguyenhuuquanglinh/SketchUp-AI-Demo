@@ -108,9 +108,16 @@ Trình duyệt chỉ nói chuyện với `web` (cổng 5173). Vite proxy chuyể
 | POST | `/sketchup/build` | `{spec}` → kiểm tra lại bằng lõi → `build_furniture` |
 | GET | `/sketchup/furniture` | `list_furniture` |
 | DELETE | `/sketchup/furniture/:id` | `delete_furniture` |
+| POST | `/sketchup/capture` | `{}` → `capture_view` → `{format: "png", bytes, image_base64}` (US-10, cho tool `capture_view` của MCP server; không gọi AI, không lưu) |
 
 - `SketchupClient`: mở TCP tới `SKETCHUP_HOST:SKETCHUP_PORT`, timeout kết nối 2 giây, timeout đọc 60 giây. Không kết nối được → HTTP 503, thông báo "SketchUp chưa mở hoặc cầu nối chưa bật". Token sai → 502 kèm hướng dẫn.
 - AI: giữ `DesignService` hiện tại (structured outputs, `claude-opus-5-5`, effort medium, fallback khi bị từ chối, sửa lỗi 1 lần).
+
+### 5.3b. MCP server (`mcp/`, US-10)
+- MCP server **stdio** bằng TypeScript (Node ≥ 22.18 chạy thẳng `.ts`), SDK `@modelcontextprotocol/sdk` ghim `1.32.3`, `zod` ghim. Claude Desktop / Claude Code khởi chạy `node mcp/src/index.ts` trên máy thật.
+- **Một đường an ninh:** mọi tool chỉ gọi HTTP tới API (`AI_FURNITURE_API_URL`, mặc định `http://127.0.0.1:4567`, chỉ nhận loopback). MCP không mở cổng, không gọi cầu nối, không đọc `SKETCHUP_BRIDGE_TOKEN`; spec đi qua cùng áp xưởng + SpecValidator như web.
+- 10 tool có schema chặt (khoá lạ bị từ chối), id là số nguyên dương, không tham số đường dẫn / tên file tự do, không `eval` / shell / ghi file. `delete_sketchup_furniture` mang `destructiveHint: true`, xoá một món mỗi lần.
+- Gửi request bằng `node:http` không kèm `Origin` (API trả 403 với Origin lạ), có timeout theo tool và trần thân phản hồi 32 MiB.
 
 ### 5.4. UI (`ui/`, React + Vite + TS)
 - Chỉ gọi backend (`/api/v1`), không còn cầu nối `window.sketchup`.

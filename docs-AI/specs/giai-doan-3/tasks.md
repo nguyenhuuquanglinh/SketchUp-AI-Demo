@@ -79,7 +79,7 @@
 - [x] T1004 [US-10] Tool đọc: `list_furniture_types`, `preview_design` (bỏ `panels`), `list_designs`, `get_design`, `sketchup_status` — `mcp/src/tools.ts`, `mcp/test/tools.test.ts` (FR-49, FR-51, FR-52, AS-10.2..AS-10.4)
 - [x] T1005 [US-10] Route `POST /api/v1/sketchup/capture` (lệnh `capture_view`, 8 MiB, chữ ký PNG) — `server/lib/ai_furniture/routes/sketchup.rb`, `server/test/routes/sketchup_capture_routes_test.rb` (FR-53, AS-10.8)
 - [x] T1006 [US-10] Tool `export_model` (tên file từ `Content-Disposition`) và `capture_view` (nội dung `image`) — `mcp/src/tools.ts`, `mcp/test/tools.test.ts`, `mcp/test/stdio.test.ts` (FR-49, FR-54, AS-10.7, AS-10.8)
-- [ ] T1007 [US-10] Tài liệu: README mục "MCP server cho Claude Desktop" (cấu hình `claude_desktop_config.json`, `claude mcp add`), `make mcp-install` / `make mcp-config`, bảng an ninh trong `docs-AI/03-thiet-ke-docker-bridge.md`, checklist kiểm tay `docs-AI/kiem-tra-tay-sketchup-pro.md` — `README.md`, `Makefile`, `docs-AI/*` (FR-55, AS-10.1)
+- [x] T1007 [US-10] Tài liệu: README mục "MCP server cho Claude Desktop" (cấu hình `claude_desktop_config.json`, `claude mcp add`), `make mcp-install` / `make mcp-config`, bảng an ninh trong `docs-AI/03-thiet-ke-docker-bridge.md`, checklist kiểm tay `docs-AI/kiem-tra-tay-sketchup-pro.md` — `README.md`, `Makefile`, `docs-AI/*` (FR-55, AS-10.1)
 
 **Checkpoint:** `make up` + `ruby bin/fake_bridge.rb`: chạy `node mcp/src/index.ts` qua client MCP → `build_in_sketchup` → `list_sketchup_furniture` thấy món → `delete_sketchup_furniture` xoá được.
 
