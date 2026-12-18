@@ -66,3 +66,24 @@
 
 - Cần `export_model` (US-8, đã merge) để kế thừa; `DesignService` / `WorkshopProfile` (giai đoạn 2, đã merge).
 - Thứ tự: T901 (cầu nối, chặn file) → T902 (rủi ro R7 định dạng ảnh) → T903 (lát cắt dọc server) → T904 → T905 (UI) → T906.
+
+---
+
+## US-10 (P2) – MCP server riêng
+**Mục tiêu:** Claude Desktop / Claude Code gọi được 10 tool có kiểu (xem trước, thiết kế đã lưu, dựng / liệt kê / xoá / xuất / chụp trong SketchUp) qua MCP server stdio `mcp/`, mọi tool đi qua API `127.0.0.1:4567`.
+**Kiểm độc lập:** `make test` chạy vitest của `mcp/` (unit + tích hợp stdio với API giả); chạy thật với `make up` + `bin/fake_bridge.rb`.
+
+- [x] T1001 [US-10] Khung `mcp/`: `package.json` (ghim SDK + zod), lockfile, `tsconfig`, `vitest.config.ts`; `config.ts` (khoá URL loopback) + test; service `mcp` (profile `tools`) trong `docker-compose.yml`, `make test` chạy typecheck + vitest của `mcp/` — `mcp/*`, `mcp/src/config.ts`, `mcp/test/config.test.ts`, `docker-compose.yml`, `Makefile`, `.gitignore` (FR-48, FR-50, FR-55, AS-10.10)
+- [x] T1002 [US-10] `ApiClient` bằng `node:http`: JSON / nhị phân, timeout, trần byte, lỗi kết nối → lỗi tiếng Việt — `mcp/src/http.ts`, `mcp/test/http.test.ts` (FR-50, FR-52, AS-10.9)
+- [x] T1003 [US-10] Lát cắt dọc: `createServer` + `index.ts` stdio + tool `list_sketchup_furniture`, `build_in_sketchup`, `delete_sketchup_furniture` (destructive); test tích hợp stdio `initialize` → `tools/list` → `tools/call` với API giả — `mcp/src/tools.ts`, `mcp/src/server.ts`, `mcp/src/index.ts`, `mcp/test/tools.test.ts`, `mcp/test/stdio.test.ts` (FR-49, FR-51, FR-52, AS-10.1, AS-10.5, AS-10.6)
+- [x] T1004 [US-10] Tool đọc: `list_furniture_types`, `preview_design` (bỏ `panels`), `list_designs`, `get_design`, `sketchup_status` — `mcp/src/tools.ts`, `mcp/test/tools.test.ts` (FR-49, FR-51, FR-52, AS-10.2..AS-10.4)
+- [x] T1005 [US-10] Route `POST /api/v1/sketchup/capture` (lệnh `capture_view`, 8 MiB, chữ ký PNG) — `server/lib/ai_furniture/routes/sketchup.rb`, `server/test/routes/sketchup_capture_routes_test.rb` (FR-53, AS-10.8)
+- [x] T1006 [US-10] Tool `export_model` (tên file từ `Content-Disposition`) và `capture_view` (nội dung `image`) — `mcp/src/tools.ts`, `mcp/test/tools.test.ts`, `mcp/test/stdio.test.ts` (FR-49, FR-54, AS-10.7, AS-10.8)
+- [x] T1007 [US-10] Tài liệu: README mục "MCP server cho Claude Desktop" (cấu hình `claude_desktop_config.json`, `claude mcp add`), `make mcp-install` / `make mcp-config`, bảng an ninh trong `docs-AI/03-thiet-ke-docker-bridge.md`, checklist kiểm tay `docs-AI/kiem-tra-tay-sketchup-pro.md` — `README.md`, `Makefile`, `docs-AI/*` (FR-55, AS-10.1)
+
+**Checkpoint:** `make up` + `ruby bin/fake_bridge.rb`: chạy `node mcp/src/index.ts` qua client MCP → `build_in_sketchup` → `list_sketchup_furniture` thấy món → `delete_sketchup_furniture` xoá được.
+
+### Phụ thuộc US-10
+
+- Cần API sẵn có (base code, US-4 thiết kế đã lưu, US-8 `/sketchup/export`, US-9 lệnh `capture_view`) — đều đã merge.
+- Thứ tự: T1001 (R10 môi trường chạy) → T1002 (R11 header / Origin) → T1003 (lát cắt dọc stdio, rủi ro SDK) → T1004 → T1005 → T1006 → T1007.

@@ -181,3 +181,67 @@ Chọn góc chụp / đổi camera / chụp nhiều góc · gửi ảnh từ khu
 | D17 | Áp dụng thế nào? | Nạp spec đề xuất vào form + xem trước; không tự lưu, không tự dựng | Người dùng kiểm lại rồi mới "Lưu" / "Dựng" như mọi đường khác |
 | D18 | Prompt injection qua ảnh / ghi chú | Ảnh và ghi chú chỉ là dữ liệu cho một lời gọi AI có đầu ra ép theo JSON schema; server chỉ đọc `explanation` (hiện dạng text, không HTML) và `spec` (qua SpecValidator); không có tool, không lệnh nào khác được chạy theo đầu ra AI | Nội dung trong ảnh hay ghi chú không làm server làm gì ngoài trả một spec đã kiểm |
 | D19 | Giới hạn tần suất | 1 lần / 10 s cho cả server (trong bộ nhớ tiến trình); ghi chú ≤ 500 ký tự | App local một người dùng; chặn bấm liên tục tốn token / làm đơ SketchUp |
+
+---
+
+# US-10 – MCP server riêng (bổ sung v0.4 · 2026-12-18)
+
+> AI生成要確認 — bản nháp, chủ dự án duyệt. Nguồn: docs-AI/05-prompt-ke-hoach-chuc-nang.md dòng F10 ("Bọc lệnh cầu nối cho Claude Desktop, không eval"). Chủ dự án giao làm liền mạch, không dừng hỏi: các điểm cần quyết đã chốt theo phương án an toàn, ghi ở mục 10.6.
+
+## 10.1 Vấn đề & mục tiêu
+
+Hiện chỉ dùng được AI Furniture qua web. Người thiết kế muốn trò chuyện với **Claude Desktop** (hoặc Claude Code) — "dựng thử tủ áo 1m6 rồi chụp cho tôi xem", "xoá cái giường vừa dựng" — mà không phải chép spec qua lại. Công cụ `sketchup-mcp2` có sẵn chỉ là công cụ dev, có `eval_ruby`, không biết spec / xưởng / bảng cắt.
+
+**Mục tiêu:** một **MCP server riêng** (stdio, chạy trên máy thật) mà Claude Desktop / Claude Code khởi chạy được, đưa ra một bộ **tool có kiểu, ít và rõ**: xem loại nội thất, xem trước spec (bảng cắt, phụ kiện), xem thiết kế đã lưu, dựng / liệt kê / xoá món trong SketchUp, xuất file, chụp khung nhìn (trả ảnh). Mọi tool đi qua **API sẵn có trên `127.0.0.1:4567`** — cùng một đường kiểm (xưởng, SpecValidator, whitelist cầu nối, trần kích thước) với web; không `eval`, không shell, không nhận đường dẫn file.
+
+## 10.2 User story & kịch bản nghiệm thu
+
+### US-10 (P2) – MCP server cho Claude Desktop
+**Là** người thiết kế, **tôi muốn** dùng Claude Desktop để xem trước, dựng, liệt kê, xoá, xuất và chụp món nội thất trong SketchUp **để** làm việc bằng hội thoại mà vẫn qua đúng các kiểm tra an toàn của AI Furniture.
+
+| # | Given | When | Then |
+|---|---|---|---|
+| AS-10.1 | Đã cấu hình MCP server trong Claude Desktop, `make up` đang chạy | Claude Desktop khởi động | Server `ai-furniture` kết nối, liệt kê đúng 10 tool với mô tả tiếng Việt và annotation (chỉ đọc / phá huỷ) |
+| AS-10.2 | Như trên | Gọi `list_furniture_types` | Trả 9 loại nội thất (`type`, nhãn, mặc định) từ `/api/v1/catalog` |
+| AS-10.3 | Như trên | Gọi `preview_design` với spec tủ áo hợp lệ | Trả spec đã chuẩn hoá (áp xưởng đang dùng), kích thước bao, bảng cắt, phụ kiện, số tấm; spec sai → kết quả lỗi (`isError`) kèm danh sách lỗi kiểm tra tiếng Việt |
+| AS-10.4 | Có thiết kế đã lưu | Gọi `list_designs` (lọc `type` / `q` / `template`) rồi `get_design` với `id` | Trả danh sách / chi tiết thiết kế; `id` không có → lỗi "Không có thiết kế này" |
+| AS-10.5 | SketchUp (hoặc cầu nối giả lập) đã kết nối | Gọi `build_in_sketchup` với spec hợp lệ, rồi `list_sketchup_furniture` | Món được dựng; danh sách có món vừa dựng kèm `persistent_id` |
+| AS-10.6 | Có món trong model | Gọi `delete_sketchup_furniture` với `persistent_id` | Món bị xoá; tool mang annotation `destructiveHint: true`; thiếu id / id không phải số nguyên dương → bị từ chối **trước** khi gọi API; id không có → "Không có món nội thất #id" |
+| AS-10.7 | Model có món | Gọi `export_model` với `format` ∈ {skp, dae, png} | Trả tên file, số byte và nơi lưu bản sao (`~/Documents/AI-Furniture/exports/`); không nhận đường dẫn hay tên file tự do |
+| AS-10.8 | Model có món | Gọi `capture_view` | Trả **ảnh PNG** (nội dung `image`) của khung nhìn hiện tại để Claude xem; ảnh không giữ lại trên đĩa |
+| AS-10.9 | API chưa chạy / SketchUp chưa kết nối | Gọi một tool | Kết quả lỗi tiếng Việt có hướng dẫn (`make up` / bật cầu nối), MCP server không chết |
+| AS-10.10 | Cấu hình `AI_FURNITURE_API_URL` trỏ ra ngoài máy (vd `http://192.168.1.5:4567`) hoặc tham số lạ | Khởi động / gọi tool | Server từ chối khởi động với thông báo rõ; tham số ngoài schema bị từ chối, không có tool nào chạy code / shell / đọc ghi file theo đường dẫn |
+
+## 10.3 Yêu cầu chức năng
+
+* **FR-48** Thư mục `mcp/`: MCP server **stdio** viết bằng TypeScript chạy thẳng bằng Node ≥ 22.18 (bỏ kiểu sẵn có của Node, không bước build), SDK chính thức `@modelcontextprotocol/sdk` và `zod` **ghim phiên bản chính xác** + `package-lock.json`. Tên server `ai-furniture`, phiên bản theo `package.json`.
+* **FR-49** Bộ tool (đúng 10): `list_furniture_types`, `preview_design`, `list_designs`, `get_design`, `sketchup_status`, `build_in_sketchup`, `list_sketchup_furniture`, `delete_sketchup_furniture`, `export_model`, `capture_view`. Mỗi tool có `inputSchema` chặt (không nhận khoá lạ), mô tả tiếng Việt, `annotations` (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint: false`).
+* **FR-50** Mọi tool chỉ gọi HTTP tới API AI Furniture (`AI_FURNITURE_API_URL`, mặc định `http://127.0.0.1:4567`); URL phải là `http` tới `127.0.0.1` / `localhost` / `::1`, sai thì không khởi động. Đường dẫn API là hằng số trong code; phần biến duy nhất trong đường dẫn là số nguyên dương đã kiểm (`id`, `persistent_id`). Không gọi cầu nối SketchUp trực tiếp, không đọc token cầu nối.
+* **FR-51** Kiểm đầu vào trước khi gọi API: `spec` là object JSON ≤ 64 KiB; `design_id` / `id` / `persistent_id` số nguyên dương; `format` ∈ {skp, dae, png}; `name` ≤ 100 ký tự; `type` khớp `^[a-z_]{1,40}$`; `q` ≤ 100 ký tự; `template` boolean. Sai → lỗi, không gọi API.
+* **FR-52** Phản hồi: lỗi API (`{ok:false, errors}`) và lỗi kết nối → kết quả `isError: true` với thông báo tiếng Việt (kèm mã HTTP); không ném lỗi làm chết tiến trình. Thời gian chờ theo tool (mặc định 30 s, dựng 70 s, chụp 70 s, xuất 130 s); trần thân phản hồi 32 MiB. `preview_design` bỏ mảng `panels` (thay bằng `panel_count`) để tiết kiệm ngữ cảnh.
+* **FR-53** Server có route mới **`POST /api/v1/sketchup/capture`** (body rỗng `{}`): gọi lệnh whitelist `capture_view` có sẵn (US-9) với gốc tên do server sinh, trần phản hồi 8 MiB, kiểm chữ ký PNG; trả `{ ok, format: "png", bytes, image_base64 }`. Không gọi AI, không lưu ảnh.
+* **FR-54** `export_model` dùng `POST /api/v1/sketchup/export` sẵn có và chỉ trả tên file (từ `Content-Disposition`, kiểm bằng regex gốc tên an toàn), số byte, nơi lưu bản sao — không trả nội dung file, MCP server không ghi file.
+* **FR-55** `make test` chạy test của `mcp/` trong Docker (typecheck + vitest): test từng tool (kiểm đầu vào, ánh xạ sang lời gọi HTTP với HTTP giả) và một test tích hợp khởi động server qua stdio, `initialize` → `tools/list` → `tools/call` với API giả. README có mục cấu hình Claude Desktop (`claude_desktop_config.json`) và Claude Code (`claude mcp add`).
+
+## 10.4 Ngoài phạm vi (US-10)
+
+Lưu / sửa / xoá thiết kế trong DB qua MCP · gọi `/design` (AI trong AI) và `/sketchup/review` · resource / prompt MCP · transport HTTP/SSE · chạy MCP server trong Docker · đóng gói `.mcpb` / npm publish · sửa cấu hình Claude Desktop thật của người dùng.
+
+## 10.5 Tiêu chí thành công (đo được)
+
+* vitest trong `mcp/`: mỗi tool có test kiểm đầu vào sai bị từ chối không gọi HTTP, và ánh xạ đúng method / path / body / timeout; lỗi API và lỗi kết nối thành `isError`.
+* Test tích hợp stdio: `initialize` trả `serverInfo.name = ai-furniture`; `tools/list` có 10 tool, `delete_sketchup_furniture` có `destructiveHint: true`; `tools/call list_sketchup_furniture` và `capture_view` trả đúng dữ liệu từ API giả.
+* Test server: `/sketchup/capture` gửi `capture_view` với chỉ `filename`, trả base64 PNG; ảnh không phải PNG → 502; cầu nối tắt → 503.
+* Chạy MCP server thật với `make up` + `bin/fake_bridge.rb`: `build_in_sketchup` → `list_sketchup_furniture` thấy món → `delete_sketchup_furniture` xoá được ("đã kiểm bằng cầu nối giả lập").
+* `make test` xanh.
+
+## 10.6 Quyết định đã chốt (thay cho câu hỏi — chủ dự án giao làm không dừng, 2026-12-18)
+
+| # | Câu hỏi | Chốt | Lý do |
+|---|---|---|---|
+| D20 | MCP server nói chuyện với cầu nối trực tiếp hay qua API? | Qua API `127.0.0.1:4567` | Một đường an ninh duy nhất: áp xưởng, SpecValidator, whitelist, trần kích thước, mã lỗi tiếng Việt đã có và đã test; MCP không cần biết token cầu nối |
+| D21 | Ngôn ngữ / SDK | TypeScript + `@modelcontextprotocol/sdk` (ghim `1.32.3`) + `zod` (ghim), chạy bằng Node trên máy thật, không bước build | Ruby của máy là 2.6, gem `mcp` cần Ruby ≥ 2.7; Node 24 đã có (dùng cho `ui/`); Claude Desktop khởi chạy được bằng đường dẫn tuyệt đối tới `node` |
+| D22 | Bộ tool | 10 tool ở FR-49; không lưu / xoá thiết kế DB, không gọi AI của server | Đủ cho vòng "xem trước → dựng → xem → xoá / xuất"; ghi DB và tiêu token Claude để story sau |
+| D23 | Chụp khung nhìn trả gì? | Route mới `/sketchup/capture` dùng `capture_view` (1280 × 720, xoá ngay), MCP trả nội dung `image` | Claude Desktop tự là AI xem ảnh; dùng `export_model png` sẽ để lại bản sao 1920 × 1080 trên đĩa và nặng hơn |
+| D24 | Tool phá huỷ | `delete_sketchup_furniture` `destructiveHint: true`, bắt buộc `persistent_id` số nguyên dương, một món mỗi lần, không có "xoá tất cả" | Client hỏi xác nhận theo annotation; xoá trong SketchUp vẫn Undo được |
+| D25 | API URL | Chỉ `http://127.0.0.1|localhost|[::1]:<cổng>`; sai thì thoát với lỗi | API không có đăng nhập; trỏ MCP ra máy khác là rò spec / điều khiển SketchUp người khác |

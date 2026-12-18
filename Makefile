@@ -5,7 +5,8 @@ SKETCHUP_VERSION ?= 2026
 EXT_VERSION := $(shell sed -n "s/.*VERSION = '\(.*\)'.*/\1/p" extension/ai_cabinet/version.rb)
 
 .PHONY: help setup up down restart build logs api-connect web-connect db-connect \
-        db-migrate db-reset test package link bridge-fake verify-log check-core-syntax token
+        db-migrate db-reset test package link bridge-fake verify-log check-core-syntax token \
+        mcp-install mcp-config
 
 help:
 	@grep -E '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  make %-12s %s\n", $$1, $$2}'
@@ -60,9 +61,10 @@ db-reset: ## Xóa và tạo lại database dev
 	$(COMPOSE) exec db sh -c 'dropdb -U "$$POSTGRES_USER" --if-exists "$$POSTGRES_DB" && createdb -U "$$POSTGRES_USER" "$$POSTGRES_DB"'
 	$(MAKE) --no-print-directory db-migrate
 
-test: ## Test extension + server (Ruby 3.2), kiểm tra kiểu UI và test UI (vitest)
+test: ## Test extension + server (Ruby 3.2), kiểm tra kiểu + vitest của UI và MCP server
 	$(COMPOSE) run --rm -e RACK_ENV=test api sh -c "until pg_isready -q -h db; do sleep 1; done; bundle install --quiet && ruby -v && bundle exec rake db:migrate && bundle exec rake test"
 	$(COMPOSE) run --rm --no-deps web sh -c "npm install --no-audit --no-fund --silent && npm run typecheck && npm test"
+	$(COMPOSE) run --rm --no-deps mcp sh -c "npm ci --no-audit --no-fund --silent && npm run typecheck && npm test"
 
 package: ## Đóng gói dist/ai_cabinet-<version>.rbz
 	mkdir -p dist
@@ -98,3 +100,12 @@ check-core-syntax: ## Kiểm cú pháp lõi + test support + bin bằng Ruby h�
 	done; \
 	if [ $$fail -ne 0 ]; then exit 1; fi; \
 	echo "Cú pháp lõi hợp lệ trên Ruby $$(/usr/bin/ruby -e 'print RUBY_VERSION')"
+
+mcp-install: ## Cài MCP server trên máy thật (Node >= 22.18) cho Claude Desktop / Claude Code, rồi in cấu hình
+	@command -v node >/dev/null || { echo "Không thấy node. Cài Node >= 22.18 (vd nvm install 24) rồi chạy lại."; exit 1; }
+	cd mcp && npm ci --omit=dev --no-audit --no-fund
+	@$(MAKE) --no-print-directory mcp-config
+
+mcp-config: ## In cấu hình MCP server cho Claude Desktop và lệnh claude mcp add (không sửa file nào)
+	@command -v node >/dev/null || { echo "Không thấy node. Cài Node >= 22.18 rồi chạy lại."; exit 1; }
+	@node mcp/scripts/print-config.ts

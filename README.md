@@ -36,6 +36,7 @@ Ruby, Node và Postgres chạy trong Docker, nên máy không cần cài Ruby. C
 | `server/` | Backend Sinatra `/api/v1`: Claude, lưu thiết kế (Sequel + Postgres), chuyển lệnh sang SketchUp |
 | `ui/` | React + Vite + TypeScript, chỉ gọi backend |
 | `shared/schema/` | JSON schema `FurnitureSpec` dùng chung |
+| `mcp/` | MCP server (stdio, Node) cho Claude Desktop / Claude Code, gọi API trên `127.0.0.1` |
 | `containers/` | Dockerfile của api / web, script khởi tạo Postgres |
 
 ## Yêu cầu
@@ -70,13 +71,14 @@ Trong SketchUp, vào **Extensions → AI Furniture → Cài đặt kết nối�
 | `make logs s=api` | Xem log một service |
 | `make api-connect` / `web-connect` / `db-connect` | Shell trong container, psql |
 | `make db-migrate` / `db-reset` | Migration (dev + test) / tạo lại DB dev |
-| `make test` | Test extension + server trên Ruby 3.2 (Docker), typecheck UI và test UI (vitest) |
+| `make test` | Test extension + server trên Ruby 3.2 (Docker), typecheck + vitest của UI và MCP server |
 | `make token` | In token cầu nối |
 | `make package` | Đóng gói `dist/ai_cabinet-<version>.rbz` |
 | `make link SKETCHUP_VERSION=2026` | Symlink extension vào thư mục Plugins |
 | `make bridge-fake` | Cầu nối giả lập trên máy thật, thay SketchUp khi thử (dùng Ruby của máy) |
 | `make verify-log` | Đối chiếu nhật ký dựng trong `tmp/bridge-logs/` với kích thước kỳ vọng |
 | `make check-core-syntax` | Kiểm cú pháp lõi bằng Ruby 2.6 hệ thống (chạy riêng, không nằm trong `make test`) |
+| `make mcp-install` / `make mcp-config` | Cài MCP server trên máy thật / in cấu hình Claude Desktop và lệnh `claude mcp add` |
 
 Kiểm tra nhanh:
 
@@ -240,6 +242,56 @@ curl -X POST localhost:4567/api/v1/sketchup/review -H 'Content-Type: application
 # → {"ok":true,"explanation":"…","spec":{…đề xuất…},"current":{…},"image_base64":"…","usage":{…}}
 ```
 
+## MCP server cho Claude Desktop / Claude Code
+
+`mcp/` là MCP server (stdio) để **Claude Desktop** hoặc **Claude Code** dùng AI Furniture bằng hội thoại: "xem trước tủ áo 1m6", "dựng thử rồi chụp cho tôi xem", "xoá cái giường vừa dựng". Server chạy bằng Node trên máy thật và **chỉ gọi API AI Furniture trên `127.0.0.1:4567`** — cùng đường kiểm với web (áp xưởng, SpecValidator, lệnh cầu nối whitelist, trần kích thước). Không gọi cầu nối trực tiếp, không biết token cầu nối, không `eval`, không shell, không nhận đường dẫn file.
+
+| Tool | Việc | API |
+|---|---|---|
+| `list_furniture_types` | Loại nội thất + spec mặc định | `GET /catalog` |
+| `preview_design` | Kiểm spec, bảng cắt, phụ kiện, số tấm (không cần SketchUp) | `POST /preview` |
+| `list_designs` / `get_design` | Thiết kế đã lưu (lọc `template`, `type`, `q`) / một thiết kế theo `id` | `GET /designs`, `GET /designs/:id` |
+| `sketchup_status` | SketchUp + cầu nối đã sẵn sàng chưa | `GET /sketchup/status` |
+| `build_in_sketchup` | Dựng một món theo spec (thêm vào model) | `POST /sketchup/build` |
+| `list_sketchup_furniture` | Các món AI Furniture trong model, kèm `persistent_id` | `GET /sketchup/furniture` |
+| `delete_sketchup_furniture` | **Xoá** một món theo `persistent_id` (annotation `destructiveHint`) | `DELETE /sketchup/furniture/:id` |
+| `export_model` | Xuất `.skp` / `.dae` / `.png`, trả tên file + số byte (bản sao trong `~/Documents/AI-Furniture/exports/`) | `POST /sketchup/export` |
+| `capture_view` | Ảnh PNG 1280 × 720 của khung nhìn hiện tại, trả thẳng cho Claude xem (không lưu) | `POST /sketchup/capture` |
+
+Cài (một lần, cần Node ≥ 22.18 — Node chạy thẳng file `.ts`, không có bước build):
+
+```bash
+make up            # MCP server cần API đang chạy
+make mcp-install   # npm ci trong mcp/ rồi in cấu hình (make mcp-config để in lại)
+```
+
+**Claude Desktop:** Settings → Developer → Edit Config, gộp đoạn `make mcp-config` in ra vào `claude_desktop_config.json`, thoát hẳn rồi mở lại. Dùng **đường dẫn tuyệt đối** tới `node` (Claude Desktop không đọc PATH của nvm / shell):
+
+```json
+{
+  "mcpServers": {
+    "ai-furniture": {
+      "command": "/Users/<bạn>/.nvm/versions/node/v24.x.y/bin/node",
+      "args": ["/đường/dẫn/tới/AI-Thietke/mcp/src/index.ts"],
+      "env": { "AI_FURNITURE_API_URL": "http://127.0.0.1:4567" }
+    }
+  }
+}
+```
+
+**Claude Code:**
+
+```bash
+claude mcp add --transport stdio --scope user --env AI_FURNITURE_API_URL=http://127.0.0.1:4567 \
+  ai-furniture -- "$(command -v node)" "$PWD/mcp/src/index.ts"
+```
+
+- `AI_FURNITURE_API_URL` chỉ nhận `http://127.0.0.1|localhost|[::1]:<cổng>`; khác thì server không khởi động (API không có đăng nhập).
+- `delete_sketchup_furniture` xoá đúng một món mỗi lần (Undo trong SketchUp để khôi phục); client sẽ hỏi xác nhận theo annotation.
+- Lỗi (API chưa chạy, SketchUp chưa kết nối, spec sai) trả về dạng kết quả lỗi tiếng Việt, server không tắt.
+- Repo nằm trong `~/Desktop` / `~/Documents`: macOS có thể hỏi quyền cho Claude truy cập thư mục đó lần đầu.
+- Test: `make test` chạy typecheck + vitest của `mcp/` trong Docker (unit từng tool với HTTP giả, tích hợp stdio `initialize` → `tools/list` → `tools/call` với API giả).
+
 ## Phát triển
 
 - Nạp lại code Ruby trong SketchUp mà không phải khởi động lại: gõ `AICabinet.reload` trong Ruby Console.
@@ -277,6 +329,12 @@ UI tự hiện loại mới vì danh sách loại lấy từ `GET /api/v1/catalo
 1. Thêm class có `NAME` và `call(params, model)` trong `extension/ai_cabinet/bridge/commands.rb`, đưa vào `Commands::ALL`. Lỗi thì raise `CommandError.new(code, message)`.
 2. Viết test trong `extension/test/bridge_commands_test.rb` (dùng SketchUp giả trong `test/support/fake_sketchup.rb`).
 3. Thêm route trong `server/lib/ai_furniture/routes/sketchup.rb`, gọi `sketchup('<NAME>', params)`. Helper này tự đổi lỗi cầu nối thành mã HTTP.
+
+### Thêm tool MCP
+
+1. Thêm một mục vào `TOOLS` trong `mcp/src/tools.ts`: schema `z.strictObject(...)` (id là số nguyên dương, không nhận đường dẫn / tên file tự do), `annotations` đúng (`readOnlyHint` / `destructiveHint`), handler chỉ gọi `api.call(...)` tới một route `/api/v1/...` đã có.
+2. Viết test trong `mcp/test/tools.test.ts` (tham số sai bị chặn, không gọi HTTP; đúng method / path / body). Cập nhật số tool trong `mcp/test/stdio.test.ts`.
+3. Cần việc mới ở SketchUp thì thêm lệnh cầu nối + route trước (mục trên); MCP không gọi cầu nối trực tiếp.
 
 ### Thêm bảng DB
 
