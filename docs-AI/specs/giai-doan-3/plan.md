@@ -296,3 +296,92 @@ ui/src/components/ViewReview.tsx, ui/src/App.tsx, ui/src/styles.css
 | 9.7 | test route: chưa cấu hình → 503, cầu nối giả không nhận lệnh nào; Playwright mock 503 |
 | 9.8 | test route 429 lần hai |
 | 9.9 | test extension (tên xấu, quá lớn, thư mục chụp rỗng sau lệnh); test route ảnh không phải PNG → 502, tham số gửi cầu nối chỉ có `filename` |
+
+---
+
+# US-10 – MCP server riêng (bổ sung · 2026-12-18)
+
+## Technical Context
+
+- **Thư mục mới `mcp/`**, Node ≥ 22.18 (máy đang có 24; container `node:24-alpine`). Chạy thẳng file `.ts` bằng tính năng bỏ kiểu của Node (chỉ cú pháp "erasable": `import type`, không `enum` / `namespace`), import tương đối có đuôi `.ts`.
+- **Phụ thuộc chạy:** `@modelcontextprotocol/sdk` `1.32.3`, `zod` `4.x` (ghim chính xác). **Dev:** `typescript` (cùng bản với `ui/`), `vitest`, `@types/node`. `package-lock.json` commit.
+- **HTTP:** `node:http` (không dùng `fetch` để tự đặt header, không gửi `Origin`, đếm byte khi đọc để chặn trần).
+- **SDK:** `McpServer.registerTool(name, { title, description, inputSchema, annotations }, handler)`, `StdioServerTransport`; test tích hợp dùng `Client` + `StdioClientTransport`.
+
+## Constitution Check
+
+| Cổng | Kết quả |
+|---|---|
+| Cầu nối chỉ dùng lệnh whitelist, không eval, chỉ 127.0.0.1 | **PASS** — MCP không nói chuyện với cầu nối; route mới `/sketchup/capture` dùng lệnh `capture_view` có sẵn; API URL bị khoá vào loopback |
+| Lõi thuần Ruby | **PASS** — không chạm `core/` |
+| AI chỉ điền spec | **PASS** — spec Claude Desktop đưa vào đi qua `/preview` / `/sketchup/build` → áp xưởng + SpecValidator như web |
+| Mỗi FR có test tự động | FR-48..FR-52, FR-54: vitest `mcp/test/*.test.ts`; FR-53: test route server; FR-55: `make test` chạy cả `mcp` |
+
+## Architecture
+
+```mermaid
+sequenceDiagram
+  participant CD as Claude Desktop / Claude Code
+  participant MCP as mcp/ (Node, stdio, máy thật)
+  participant API as Sinatra (Docker, 127.0.0.1:4567)
+  participant BR as Cầu nối (SketchUp, 127.0.0.1:9876)
+  CD->>MCP: tools/call build_in_sketchup {spec}
+  MCP->>MCP: zod: spec object ≤ 64 KiB, khoá lạ → từ chối
+  MCP->>API: POST /api/v1/sketchup/build {spec}
+  API->>API: áp xưởng · SpecValidator
+  API->>BR: build_furniture (token)
+  BR-->>API: {persistent_id,…}
+  API-->>MCP: 200 {ok, …}
+  MCP-->>CD: content: text JSON
+```
+
+### File
+
+```
+mcp/package.json, mcp/package-lock.json, mcp/tsconfig.json, mcp/vitest.config.ts
+mcp/src/config.ts      # đọc AI_FURNITURE_API_URL, khoá loopback
+mcp/src/http.ts        # ApiClient (node:http): timeout, trần byte, JSON / nhị phân
+mcp/src/tools.ts       # 10 tool: schema zod, annotations, handler (api) → CallToolResult
+mcp/src/server.ts      # createServer(api) → McpServer đã đăng ký tool
+mcp/src/index.ts       # điểm vào stdio
+mcp/test/*.test.ts     # unit (HTTP giả) + tích hợp stdio (API giả trên 127.0.0.1:cổng ngẫu nhiên)
+server/lib/ai_furniture/routes/sketchup.rb      # POST /api/v1/sketchup/capture
+server/test/routes/sketchup_capture_routes_test.rb
+docker-compose.yml (service `mcp`, profile `tools`), Makefile (test, mcp-install, mcp-config)
+README.md (mục "MCP server cho Claude Desktop"), docs-AI/kiem-tra-tay-sketchup-pro.md
+```
+
+## Tool → API
+
+| Tool | HTTP | Annotations |
+|---|---|---|
+| `list_furniture_types` | `GET /api/v1/catalog` | chỉ đọc |
+| `preview_design` | `POST /api/v1/preview {spec, design_id?}` | chỉ đọc (bỏ `panels`, thêm `panel_count`) |
+| `list_designs` | `GET /api/v1/designs?template&type&q` | chỉ đọc |
+| `get_design` | `GET /api/v1/designs/:id` | chỉ đọc |
+| `sketchup_status` | `GET /api/v1/sketchup/status` | chỉ đọc |
+| `build_in_sketchup` | `POST /api/v1/sketchup/build {spec, design_id?}` | ghi, không phá huỷ, không idempotent |
+| `list_sketchup_furniture` | `GET /api/v1/sketchup/furniture` | chỉ đọc |
+| `delete_sketchup_furniture` | `DELETE /api/v1/sketchup/furniture/:persistent_id` | **phá huỷ**, idempotent |
+| `export_model` | `POST /api/v1/sketchup/export {format, design_id?, name?}` | ghi (bản sao trong thư mục xuất), không phá huỷ |
+| `capture_view` | `POST /api/v1/sketchup/capture {}` | chỉ đọc (ảnh tạm bị xoá) |
+
+## Rủi ro
+
+| # | Rủi ro | Giảm |
+|---|---|---|
+| R10 | Claude Desktop khởi chạy với PATH tối giản (không thấy `node` của nvm), Node < 22.18 không chạy được `.ts` | README dùng đường dẫn tuyệt đối; `make mcp-config` in sẵn đoạn JSON với `$(command -v node)` và kiểm phiên bản Node; checklist kiểm tay |
+| R11 | Rack::Protection của API (`reaction: :deny`) chặn request từ Node nếu có `Origin` lạ | Dùng `node:http`, không gửi `Origin`; kiểm với API dev thật (`make up`) |
+| R12 | Tool bị Claude gọi với tham số do prompt injection | Schema chặt, id số nguyên, không đường dẫn / lệnh tự do; mọi spec qua SpecValidator; tool phá huỷ có `destructiveHint` để client hỏi xác nhận |
+
+## Cách kiểm từng AS
+
+| AS | Kiểm |
+|---|---|
+| 10.1 | test tích hợp stdio: `initialize`, `tools/list` 10 tool + annotations; checklist Claude Desktop thật |
+| 10.2–10.4 | vitest từng tool (path, query, body, bỏ `panels`); 404 → `isError` |
+| 10.5, 10.6 | vitest (`persistent_id` sai bị chặn, không gọi HTTP); chạy thật với `make up` + `bin/fake_bridge.rb` |
+| 10.7 | vitest: tên file lấy từ `Content-Disposition`, tên xấu → lỗi |
+| 10.8 | test route `/sketchup/capture`; vitest + tích hợp: nội dung `image` `image/png` |
+| 10.9 | vitest: ECONNREFUSED / 503 → `isError` tiếng Việt |
+| 10.10 | vitest `config`: URL không loopback / không http bị từ chối; khoá lạ bị schema từ chối |
