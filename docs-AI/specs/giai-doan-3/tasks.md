@@ -98,7 +98,7 @@
 - [x] T1102 [US-11] `Drawing::Geometry`: 3 hình chiếu, mỗi tấm một hình, thứ tự xa → gần, bao — `server/lib/ai_furniture/drawing/geometry.rb`, `server/test/drawing_geometry_test.rb` (FR-56, AS-11.1)
 - [x] T1103 [US-11] `Drawing::Dimensions`: bao, lòng khoang, lòng giữa đợt, mặt hộc, sâu thùng, chiều cao giường — `server/lib/ai_furniture/drawing/dimensions.rb`, `server/test/drawing_dimensions_test.rb` (FR-57, AS-11.2)
 - [x] T1104 [US-11] `Drawing::Layout`: khổ A3/A4, dãy tỉ lệ, đặt 3 hình, vừa khung cho min/max mọi loại — `server/lib/ai_furniture/drawing/layout.rb`, `server/test/drawing_layout_test.rb` (FR-58, AS-11.5, AS-11.8)
-- [ ] T1105 [US-11] `PdfRenderer`: trang 1 hình + kích thước + khung tên, trang 2+ bảng cắt / tổng hợp / mặt bàn / gỗ thanh / phụ kiện / ghi chú, chân trang — `server/lib/ai_furniture/drawing/pdf_renderer.rb`, `server/test/drawing_pdf_test.rb` (FR-59, FR-60, AS-11.1..AS-11.4)
+- [x] T1105 [US-11] `PdfRenderer`: trang 1 hình + kích thước + khung tên, trang 2+ bảng cắt / tổng hợp / mặt bàn / gỗ thanh / phụ kiện / ghi chú, chân trang — `server/lib/ai_furniture/drawing/pdf_renderer.rb`, `server/test/drawing_pdf_test.rb` (FR-59, FR-60, AS-11.1..AS-11.4)
 - [ ] T1106 [US-11] Route `POST /api/v1/drawing.pdf`, `GET /api/v1/designs/:id/drawing.pdf` (`paper`, xưởng, 404 / 422, `Content-Disposition`) — `server/lib/ai_furniture/routes/drawing.rb`, `server/lib/ai_furniture/helpers.rb`, `server/app.rb`, `server/test/routes/drawing_routes_test.rb` (FR-61, AS-11.6, AS-11.7, AS-11.8)
 - [ ] T1107 [US-11] UI nút "Tải bản vẽ PDF" + chọn A3/A4 (`api.exportDrawing`); README mục "Bản vẽ 2D PDF" — `ui/src/api/client.ts`, `ui/src/components/CutListPanel.tsx`, `README.md` (FR-62, AS-11.1, AS-11.8)
 

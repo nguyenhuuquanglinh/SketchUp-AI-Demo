@@ -29,8 +29,7 @@ module AIFurniture
     module Dimensions
       SEPARATORS = %w[side divider].freeze
       HORIZONTALS = %w[bottom top shelf desk_top].freeze
-      BED_HEIGHTS = { 'side_rail' => 'Thành giường', 'footboard' => 'Cuối giường',
-                      'headboard' => 'Đầu giường' }.freeze
+      BED_HEIGHTS = { 'side_rail' => 'Thành', 'footboard' => 'Cuối', 'headboard' => 'Đầu' }.freeze
       EPS = 0.5
 
       module_function
@@ -111,7 +110,7 @@ module AIFurniture
 
           (by_value[panel.max_z.round(1)] ||= []) << label
         end
-        by_value.sort.map { |value, labels| [value, labels.join(' / ')] }
+        by_value.sort.map { |value, labels| [value, "#{labels.join(' / ')} giường"] }
       end
     end
   end

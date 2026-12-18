@@ -63,7 +63,7 @@ class DrawingDimensionsTest < Minitest::Test
     dims, = dims_for('type' => 'bed')
     assert_equal [1654], values(dims[:front], side: :bottom) # 1600 + 2 × 10 + 2 × 17
     side_right = dims[:side].select { |d| d.side == :right && d.label }
-    assert_equal [[350, 'Thành giường / Cuối giường'], [1000, 'Đầu giường']], side_right.map { |d| [d.value, d.label] }
+    assert_equal [[350, 'Thành / Cuối giường'], [1000, 'Đầu giường']], side_right.map { |d| [d.value, d.label] }
     assert(dims[:front].none?(&:inside?))
   end
 
