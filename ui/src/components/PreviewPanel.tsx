@@ -3,6 +3,7 @@ import type { PreviewResult } from '../types'
 import { isBedType } from '../types'
 import { CutListPanel } from './CutListPanel'
 import { ElevationView } from './ElevationView'
+import { View3DBoundary } from './View3DBoundary'
 
 // three.js nặng: chỉ tải khi mở tab 3D lần đầu (chunk riêng).
 const Preview3D = lazy(() => import('./Preview3D'))
@@ -57,9 +58,11 @@ export function PreviewPanel({ result, designId }: Props) {
       </div>
       {tab === '3d' ? (
         panels.length > 0 ? (
-          <Suspense fallback={<p className="muted">Đang tải 3D…</p>}>
-            <Preview3D panels={panels} />
-          </Suspense>
+          <View3DBoundary>
+            <Suspense fallback={<p className="muted">Đang tải 3D…</p>}>
+              <Preview3D panels={panels} />
+            </Suspense>
+          </View3DBoundary>
         ) : (
           <p className="muted">Chưa có chi tiết để xem 3D.</p>
         )
