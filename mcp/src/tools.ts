@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { ApiUnavailable, type Api, type ApiResponse } from './http.ts'
 
 export const SPEC_MAX_BYTES = 64 * 1024
-export const BUILD_TIMEOUT_MS = 60_000
+export const BUILD_TIMEOUT_MS = 70_000 // server chờ cầu nối 60 s; dư 10 s để không báo hết giờ khi SketchUp vẫn dựng xong
 export const EXPORT_TIMEOUT_MS = 130_000 // server chờ cầu nối tối đa 120 s
 export const CAPTURE_TIMEOUT_MS = 70_000 // server chờ cầu nối tối đa 60 s
 const EXPORT_FORMATS = ['skp', 'dae', 'png'] as const

@@ -72,11 +72,11 @@ describe('list_sketchup_furniture', () => {
 })
 
 describe('build_in_sketchup', () => {
-  it('POST /api/v1/sketchup/build với spec (+ design_id), chờ 60 s', async () => {
+  it('POST /api/v1/sketchup/build với spec (+ design_id), chờ 70 s', async () => {
     const api = new FakeApi({ json: { ok: true, persistent_id: 7, panels: 14 } })
     const result = await callTool('build_in_sketchup', { spec: WARDROBE, design_id: 3 }, api)
     expect(api.calls).toEqual([
-      { method: 'POST', path: '/api/v1/sketchup/build', options: { body: { spec: WARDROBE, design_id: 3 }, timeoutMs: 60_000 } },
+      { method: 'POST', path: '/api/v1/sketchup/build', options: { body: { spec: WARDROBE, design_id: 3 }, timeoutMs: 70_000 } },
     ])
     expect(JSON.parse(text(result))).toEqual({ persistent_id: 7, panels: 14 })
   })
