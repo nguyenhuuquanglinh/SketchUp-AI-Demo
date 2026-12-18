@@ -33,8 +33,9 @@ module AIFurniture
         return nil unless result.is_a?(Hash)
 
         filename = result['filename']
-        return nil unless filename.is_a?(String) && File.extname(filename) == ".#{format}"
-        return nil unless SAFE_STEM.match?(File.basename(filename, ".#{format}"))
+        # Kiểm cả chuỗi (không dùng File.basename): tên này đi thẳng vào Content-Disposition.
+        return nil unless filename.is_a?(String) && filename.end_with?(".#{format}")
+        return nil unless SAFE_STEM.match?(filename.delete_suffix(".#{format}"))
 
         data = result['data_base64'].to_s.unpack1('m0')
         data.bytesize == result['bytes'] ? [filename, data] : nil

@@ -186,4 +186,27 @@ class BridgeExportTest < Minitest::Test
     @model.define_singleton_method(:export) { |_path, _options = nil| false }
     assert_error export('format' => 'dae', 'filename' => 'a'), 'export_failed'
   end
+
+  # Không ghi xuyên qua symlink: tên trùng là symlink (kể cả symlink hỏng) thì lấy hậu tố khác.
+  def test_dangling_symlink_with_target_name_is_skipped
+    build_one
+    FileUtils.mkdir_p(@dir)
+    outside = File.join(@root, 'outside.skp')
+    File.symlink(outside, File.join(@dir, 'tu-ao-20261218-101010.skp'))
+    res = export('format' => 'skp', 'filename' => 'tu-ao-20261218-101010')
+    assert res['ok'], res.inspect
+    assert_equal 'tu-ao-20261218-101010-2.skp', res['result']['filename']
+    refute File.exist?(outside)
+  end
+
+  def test_export_dir_that_is_a_symlink_is_refused
+    build_one
+    real = File.join(@root, 'real')
+    FileUtils.mkdir_p(real)
+    File.symlink(real, @dir)
+    res = export('format' => 'skp', 'filename' => 'tu-ao-20261218-101010')
+    refute res['ok'], res.inspect
+    assert_equal 'export_failed', res['error']['code']
+    assert_empty Dir.children(real)
+  end
 end

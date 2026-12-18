@@ -204,12 +204,16 @@ module AICabinet
         def target_path(stem, ext)
           dir = File.expand_path(self.class.export_dir)
           FileUtils.mkdir_p(dir)
+          if File.symlink?(dir)
+            raise CommandError.new('export_failed', 'Thư mục xuất là symlink: không ghi file để tránh ghi ra ngoài')
+          end
           (1..MAX_SUFFIX).each do |n|
             name = n == 1 ? "#{stem}#{ext}" : "#{stem}-#{n}#{ext}"
             path = File.expand_path(name, dir)
             # Phòng thủ thêm: regex đã chặn "/" và "..", vẫn kiểm đường dẫn cuối nằm đúng trong thư mục.
             raise CommandError.new('invalid_params', 'filename không hợp lệ') unless File.dirname(path) == dir
-            return path unless File.exist?(path)
+            # symlink? bắt cả symlink hỏng (File.exist? trả false) để không ghi xuyên qua nó.
+            return path unless File.exist?(path) || File.symlink?(path)
           end
           raise CommandError.new('export_failed', 'Thư mục xuất đã có quá nhiều file trùng tên')
         end
