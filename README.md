@@ -16,7 +16,9 @@ Hỗ trợ 9 loại nội thất:
 | Tủ đầu giường | `nightstand` | Mặc định 2 hộc kéo, không cánh |
 | Giường có ngăn kéo | `bed_drawers` | Như giường, 1–4 ngăn kéo, tối đa 2 mỗi bên; mỗi ngăn có 2 vách ray để bắt ray |
 
-Tài liệu: [01 – phân tích khả thi](docs-AI/01-phan-tich-kha-thi-ai-sketchup.md) · [03 – thiết kế Docker + cầu nối](docs-AI/03-thiet-ke-docker-bridge.md) · [04 – plan triển khai](docs-AI/04-plan-implement-docker-bridge.md) · [SketchUp Ruby API trong dự án](docs-AI/sketchup-ruby-api/README.md)
+**Người dùng ở xưởng:** đọc [Hướng dẫn sử dụng](docs/huong-dan-su-dung.md) (cài đặt, quy trình hằng ngày, xử lý sự cố). Thay đổi theo phiên bản: [CHANGELOG](CHANGELOG.md).
+
+Tài liệu kỹ thuật: [01 – phân tích khả thi](docs-AI/01-phan-tich-kha-thi-ai-sketchup.md) · [03 – thiết kế Docker + cầu nối](docs-AI/03-thiet-ke-docker-bridge.md) · [04 – plan triển khai](docs-AI/04-plan-implement-docker-bridge.md) · [SketchUp Ruby API trong dự án](docs-AI/sketchup-ruby-api/README.md)
 
 ## Kiến trúc
 
@@ -62,6 +64,8 @@ make package                       # dist/ai_cabinet-<version>.rbz → Extension
 
 Trong SketchUp, vào **Extensions → AI Furniture → Cài đặt kết nối…**, dán token lấy từ `make token`, rồi bật **Bật / tắt cầu nối**. Thanh trạng thái trên web sẽ chuyển sang "đã kết nối" và nút **Dựng trong SketchUp** bật lên.
 
+Gói `.rbz` không phụ thuộc repo: extension lưu cổng / token / URL web bằng `Sketchup.write_default` (mục `AICabinet` trong cài đặt của SketchUp), không đọc `.env` hay đường dẫn dev; file xuất / ảnh chụp ghi vào `~/Documents/AI-Furniture/exports/`. `PackageTest` (trong `make test`) dựng gói vào thư mục tạm và kiểm: đủ file lúc nạp, mọi `require_relative` trỏ vào file có trong gói, không lọt test / file ẩn / tmp / log / tên giống bí mật, đúng version.
+
 ## Lệnh Makefile
 
 | Lệnh | Việc |
@@ -73,11 +77,11 @@ Trong SketchUp, vào **Extensions → AI Furniture → Cài đặt kết nối�
 | `make db-migrate` / `db-reset` | Migration (dev + test) / tạo lại DB dev |
 | `make test` | Test extension + server trên Ruby 3.2 (Docker), typecheck + vitest của UI và MCP server |
 | `make token` | In token cầu nối |
-| `make package` | Đóng gói `dist/ai_cabinet-<version>.rbz` |
+| `make package` | Đóng gói `dist/ai_cabinet-<version>.rbz` (version lấy từ `extension/ai_cabinet/version.rb`; danh sách file do `bin/package_files.rb` quyết định, `ruby bin/package_files.rb` để xem) |
 | `make link SKETCHUP_VERSION=2026` | Symlink extension vào thư mục Plugins |
 | `make bridge-fake` | Cầu nối giả lập trên máy thật, thay SketchUp khi thử (dùng Ruby của máy) |
 | `make verify-log` | Đối chiếu nhật ký dựng trong `tmp/bridge-logs/` với kích thước kỳ vọng |
-| `make check-core-syntax` | Kiểm cú pháp lõi bằng Ruby 2.6 hệ thống (chạy riêng, không nằm trong `make test`) |
+| `make check-core-syntax` | Kiểm cú pháp toàn bộ extension (mọi file trong `.rbz`) bằng Ruby 2.6 hệ thống (chạy riêng, không nằm trong `make test`) |
 | `make mcp-install` / `make mcp-config` | Cài MCP server trên máy thật / in cấu hình Claude Desktop và lệnh `claude mcp add` |
 
 Kiểm tra nhanh:
