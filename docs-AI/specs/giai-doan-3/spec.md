@@ -204,7 +204,7 @@ Hiện chỉ dùng được AI Furniture qua web. Người thiết kế muốn t
 
 | # | Given | When | Then |
 |---|---|---|---|
-| AS-10.1 | Đã cấu hình MCP server trong Claude Desktop, `make up` đang chạy | Claude Desktop khởi động | Server `ai-furniture` kết nối, liệt kê đúng 10 tool với mô tả tiếng Việt và annotation (chỉ đọc / phá huỷ) |
+| AS-10.1 | Đã cấu hình MCP server trong Claude Desktop, `make up` đang chạy | Claude Desktop khởi động | Server `ai-furniture` kết nối, liệt kê đúng 11 tool (10 tool FR-49 + `get_drawing_pdf`, D35) với mô tả tiếng Việt và annotation (chỉ đọc / phá huỷ) |
 | AS-10.2 | Như trên | Gọi `list_furniture_types` | Trả 9 loại nội thất (`type`, nhãn, mặc định) từ `/api/v1/catalog` |
 | AS-10.3 | Như trên | Gọi `preview_design` với spec tủ áo hợp lệ | Trả spec đã chuẩn hoá (áp xưởng đang dùng), kích thước bao, bảng cắt, phụ kiện, số tấm; spec sai → kết quả lỗi (`isError`) kèm danh sách lỗi kiểm tra tiếng Việt |
 | AS-10.4 | Có thiết kế đã lưu | Gọi `list_designs` (lọc `type` / `q` / `template`) rồi `get_design` với `id` | Trả danh sách / chi tiết thiết kế; `id` không có → lỗi "Không có thiết kế này" |
@@ -218,7 +218,7 @@ Hiện chỉ dùng được AI Furniture qua web. Người thiết kế muốn t
 ## 10.3 Yêu cầu chức năng
 
 * **FR-48** Thư mục `mcp/`: MCP server **stdio** viết bằng TypeScript chạy thẳng bằng Node ≥ 22.18 (bỏ kiểu sẵn có của Node, không bước build), SDK chính thức `@modelcontextprotocol/sdk` và `zod` **ghim phiên bản chính xác** + `package-lock.json`. Tên server `ai-furniture`, phiên bản theo `package.json`.
-* **FR-49** Bộ tool (đúng 10): `list_furniture_types`, `preview_design`, `list_designs`, `get_design`, `sketchup_status`, `build_in_sketchup`, `list_sketchup_furniture`, `delete_sketchup_furniture`, `export_model`, `capture_view`. Mỗi tool có `inputSchema` chặt (không nhận khoá lạ), mô tả tiếng Việt, `annotations` (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint: false`).
+* **FR-49** Bộ tool (đúng 10, thêm `get_drawing_pdf` thành 11 từ 2026-12-21 — D35): `list_furniture_types`, `preview_design`, `list_designs`, `get_design`, `sketchup_status`, `build_in_sketchup`, `list_sketchup_furniture`, `delete_sketchup_furniture`, `export_model`, `capture_view`. Mỗi tool có `inputSchema` chặt (không nhận khoá lạ), mô tả tiếng Việt, `annotations` (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint: false`).
 * **FR-50** Mọi tool chỉ gọi HTTP tới API AI Furniture (`AI_FURNITURE_API_URL`, mặc định `http://127.0.0.1:4567`); URL phải là `http` tới `127.0.0.1` / `localhost` / `::1`, sai thì không khởi động. Đường dẫn API là hằng số trong code; phần biến duy nhất trong đường dẫn là số nguyên dương đã kiểm (`id`, `persistent_id`). Không gọi cầu nối SketchUp trực tiếp, không đọc token cầu nối.
 * **FR-51** Kiểm đầu vào trước khi gọi API: `spec` là object JSON ≤ 64 KiB; `design_id` / `id` / `persistent_id` số nguyên dương; `format` ∈ {skp, dae, png}; `name` ≤ 100 ký tự; `type` khớp `^[a-z_]{1,40}$`; `q` ≤ 100 ký tự; `template` boolean. Sai → lỗi, không gọi API.
 * **FR-52** Phản hồi: lỗi API (`{ok:false, errors}`) và lỗi kết nối → kết quả `isError: true` với thông báo tiếng Việt (kèm mã HTTP); không ném lỗi làm chết tiến trình. Thời gian chờ theo tool (mặc định 30 s, dựng 70 s, chụp 70 s, xuất 130 s); trần thân phản hồi 32 MiB. `preview_design` bỏ mảng `panels` (thay bằng `panel_count`) để tiết kiệm ngữ cảnh.
@@ -233,7 +233,7 @@ Lưu / sửa / xoá thiết kế trong DB qua MCP · gọi `/design` (AI trong A
 ## 10.5 Tiêu chí thành công (đo được)
 
 * vitest trong `mcp/`: mỗi tool có test kiểm đầu vào sai bị từ chối không gọi HTTP, và ánh xạ đúng method / path / body / timeout; lỗi API và lỗi kết nối thành `isError`.
-* Test tích hợp stdio: `initialize` trả `serverInfo.name = ai-furniture`; `tools/list` có 10 tool, `delete_sketchup_furniture` có `destructiveHint: true`; `tools/call list_sketchup_furniture` và `capture_view` trả đúng dữ liệu từ API giả.
+* Test tích hợp stdio: `initialize` trả `serverInfo.name = ai-furniture`; `tools/list` có 11 tool (D35), `delete_sketchup_furniture` có `destructiveHint: true`; `tools/call list_sketchup_furniture` và `capture_view` trả đúng dữ liệu từ API giả.
 * Test server: `/sketchup/capture` gửi `capture_view` với chỉ `filename`, trả base64 PNG; ảnh không phải PNG → 502; cầu nối tắt → 503.
 * Chạy MCP server thật với `make up` + `bin/fake_bridge.rb`: `build_in_sketchup` → `list_sketchup_furniture` thấy món → `delete_sketchup_furniture` xoá được ("đã kiểm bằng cầu nối giả lập").
 * `make test` xanh.
@@ -248,6 +248,7 @@ Lưu / sửa / xoá thiết kế trong DB qua MCP · gọi `/design` (AI trong A
 | D23 | Chụp khung nhìn trả gì? | Route mới `/sketchup/capture` dùng `capture_view` (1280 × 720, xoá ngay), MCP trả nội dung `image` | Claude Desktop tự là AI xem ảnh; dùng `export_model png` sẽ để lại bản sao 1920 × 1080 trên đĩa và nặng hơn |
 | D24 | Tool phá huỷ | `delete_sketchup_furniture` `destructiveHint: true`, bắt buộc `persistent_id` số nguyên dương, một món mỗi lần, không có "xoá tất cả" | Client hỏi xác nhận theo annotation; xoá trong SketchUp vẫn Undo được |
 | D25 | API URL | Chỉ `http://127.0.0.1|localhost|[::1]:<cổng>`; sai thì thoát với lỗi | API không có đăng nhập; trỏ MCP ra máy khác là rò spec / điều khiển SketchUp người khác |
+| D35 | (Bổ sung 2026-12-21) Tool MCP tải bản vẽ PDF | Thêm `get_drawing_pdf` (bộ tool 10 → 11): đầu vào `design_id` **hoặc** `spec` (đúng một), `paper` `a3` (mặc định) / `a4`, schema chặt, `readOnlyHint`; gọi `GET /designs/:id/drawing.pdf` / `POST /drawing.pdf`; trả JSON `{ filename, paper, bytes, pages }` + khối `resource` (`uri ai-furniture://drawing/<design-N|spec>-<khổ>.pdf`, `mimeType application/pdf`, `blob` base64) | SDK 1.32.3 có `EmbeddedResource` với `blob` (đã kiểm qua test stdio); số trang đếm `/Type /Page` trong file (API không có header số trang, PDF Prawn không dùng object stream); trần phản hồi PDF 16 MiB (bản vẽ thật ~100 KiB) — không cần nâng trần chung 32 MiB; không ghi file ra đĩa (MCP server không ghi file theo đường dẫn) |
 
 ---
 
@@ -289,7 +290,7 @@ Xưởng cần **một tờ bản vẽ in được** để thợ cắt, lắp v�
 
 ## 11.4 Ngoài phạm vi (US-11)
 
-Xuất file LayOut `.layout` / dùng LayOut Ruby API (cần SketchUp Pro — **việc sau**) · DXF / DWG · mặt cắt, chi tiết liên kết, ký hiệu khoan · hình chiếu từng tấm (bản vẽ chi tiết tấm) · sửa kích thước trên bản vẽ · tool MCP tải bản vẽ (US-10 chốt đúng 10 tool) · logo / thông tin liên hệ xưởng trong khung tên.
+Xuất file LayOut `.layout` / dùng LayOut Ruby API (cần SketchUp Pro — **việc sau**) · DXF / DWG · mặt cắt, chi tiết liên kết, ký hiệu khoan · hình chiếu từng tấm (bản vẽ chi tiết tấm) · sửa kích thước trên bản vẽ · ~~tool MCP tải bản vẽ~~ (đã thêm 2026-12-21: `get_drawing_pdf`, D35) · logo / thông tin liên hệ xưởng trong khung tên.
 
 ## 11.5 Tiêu chí thành công (đo được)
 

@@ -274,6 +274,7 @@ curl -X POST localhost:4567/api/v1/sketchup/review -H 'Content-Type: application
 | `delete_sketchup_furniture` | **Xoá** một món theo `persistent_id` (annotation `destructiveHint`) | `DELETE /sketchup/furniture/:id` |
 | `export_model` | Xuất `.skp` / `.dae` / `.png`, trả tên file + số byte (bản sao trong `~/Documents/AI-Furniture/exports/`) | `POST /sketchup/export` |
 | `capture_view` | Ảnh PNG 1280 × 720 của khung nhìn hiện tại, trả thẳng cho Claude xem (không lưu) | `POST /sketchup/capture` |
+| `get_drawing_pdf` | Bản vẽ 2D PDF theo `design_id` **hoặc** `spec`, khổ `a3` (mặc định) / `a4`: trả tên file, số byte, số trang và file PDF dạng resource `application/pdf` (không cần SketchUp, chỉ đọc) | `GET /designs/:id/drawing.pdf`, `POST /drawing.pdf` |
 
 Cài (một lần, cần Node ≥ 22.18 — Node chạy thẳng file `.ts`, không có bước build):
 

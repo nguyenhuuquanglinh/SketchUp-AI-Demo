@@ -93,5 +93,24 @@ describe('HttpApi', () => {
     const api = new HttpApi('http://127.0.0.1:1')
     await expect(api.call('GET', 'http://evil/api/v1/x')).rejects.toThrow(/Đường dẫn API không hợp lệ/)
     await expect(api.call('GET', '/api/v1/../../etc')).rejects.toThrow(/Đường dẫn API không hợp lệ/)
+    await expect(api.call('GET', '/api/v1/designs/1/drawing.exe')).rejects.toThrow(/Đường dẫn API không hợp lệ/)
+    await expect(api.call('GET', '/api/v1/drawing.pdf/x')).rejects.toThrow(/Đường dẫn API không hợp lệ/)
+  })
+
+  it('nhận đường dẫn kết thúc bằng .pdf và gửi Accept theo tuỳ chọn', async () => {
+    let seen: IncomingMessage | undefined
+    const base = await stubApi((req, _body, res) => {
+      seen = req
+      res.setHeader('Content-Type', 'application/pdf')
+      res.end('%PDF-1.4')
+    })
+    const res = await new HttpApi(base).call('GET', '/api/v1/designs/3/drawing.pdf', {
+      query: { paper: 'a4' },
+      accept: 'application/pdf',
+    })
+    expect(res.status).toBe(200)
+    expect(res.body.toString()).toBe('%PDF-1.4')
+    expect(seen!.url).toBe('/api/v1/designs/3/drawing.pdf?paper=a4')
+    expect(seen!.headers.accept).toBe('application/pdf')
   })
 })
