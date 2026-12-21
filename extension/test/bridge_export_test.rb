@@ -179,6 +179,24 @@ class BridgeExportTest < Minitest::Test
     assert_equal false, options['author_attribution']
   end
 
+  # .dae xuất không kèm texture (nội thất chỉ tô màu): file tải về tự đủ, không sinh thư mục ảnh
+  # thừa cạnh file. Cần texture thì xuất .skp.
+  def test_dae_options_are_exactly_the_fixed_set_without_textures
+    build_one
+    export('format' => 'dae', 'filename' => 'tu-ao')
+    expected = {
+      'triangulated_faces' => true,
+      'doublesided_faces' => true,
+      'edges' => false,
+      'author_attribution' => false,
+      'texture_maps' => false,
+      'selectionset_only' => false,
+      'preserve_instancing' => true,
+      'hidden_geometry' => false
+    }
+    assert_equal expected, last_call('export')['options']
+  end
+
   def test_png_writes_current_view_at_1920x1080
     build_one
     response = export('format' => 'png', 'filename' => 'tu-ao')

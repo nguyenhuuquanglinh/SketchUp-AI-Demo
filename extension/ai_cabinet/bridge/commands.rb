@@ -159,13 +159,15 @@ module AICabinet
       class ExportModel
         NAME = 'export_model'
         EXTENSIONS = { 'skp' => '.skp', 'dae' => '.dae', 'png' => '.png' }.freeze
-        # Tuỳ chọn COLLADA cố định (Model#export): cả model, không hình ẩn, không ghi tác giả.
+        # Tuỳ chọn COLLADA cố định (Model#export): cả model, không hình ẩn, không ghi tác giả,
+        # không kèm texture (nội thất chỉ tô màu; texture_maps: true sinh thư mục ảnh cạnh .dae
+        # mà tải về qua web chỉ có một file → thiếu ảnh). Cần texture thì xuất .skp.
         DAE_OPTIONS = {
           triangulated_faces: true,
           doublesided_faces: true,
           edges: false,
           author_attribution: false,
-          texture_maps: true,
+          texture_maps: false,
           selectionset_only: false,
           preserve_instancing: true,
           hidden_geometry: false

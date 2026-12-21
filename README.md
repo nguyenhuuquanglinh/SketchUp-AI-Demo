@@ -232,7 +232,7 @@ Tab **3D** trong khung Xem trước dựng món đồ trên web từ đúng danh
 
 Khung Xem trước có ba nút **Xuất .skp**, **Xuất .dae**, **Xuất ảnh**: lấy **toàn bộ model đang mở trong SketchUp** (dựng món đồ trước) và tải thẳng về trình duyệt. Cần SketchUp đã kết nối; chưa kết nối thì nút mờ kèm gợi ý.
 
-- `.skp`: bản sao (`save_copy`) — file đang mở trong SketchUp giữ nguyên đường dẫn. `.dae`: COLLADA, mở được ở phần mềm 3D khác. Ảnh: PNG 1920 × 1080 của khung nhìn hiện tại, không đổi camera.
+- `.skp`: bản sao (`save_copy`) — file đang mở trong SketchUp giữ nguyên đường dẫn. `.dae`: COLLADA, mở được ở phần mềm 3D khác; **không kèm texture** (nội thất chỉ tô màu, nên file tải về tự đủ) — cần texture thì dùng `.skp`. Ảnh: PNG 1920 × 1080 của khung nhìn hiện tại, không đổi camera.
 - Tên file: `<tên thiết kế không dấu>-<yyyymmdd-hhmmss>` (thiết kế đã lưu thì theo tên đã lưu). Server sinh tên; web không gửi được đường dẫn.
 - Extension giữ một bản sao trong `~/Documents/AI-Furniture/exports/` (không tự xoá — dọn tay khi cần). File > 20 MiB không gửi qua cầu nối được: web báo lỗi kèm đường dẫn bản sao.
 - Cầu nối giả lập (`make bridge-fake`) ghi **file giữ chỗ** vào `tmp/bridge-exports/` — đủ để thử luồng web → server → cầu nối, không phải file SketchUp thật.

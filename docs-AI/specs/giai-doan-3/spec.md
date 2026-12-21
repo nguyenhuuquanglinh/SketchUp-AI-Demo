@@ -93,7 +93,7 @@ Sau khi dựng món đồ vào SketchUp, muốn gửi khách file `.skp`, file `
 
 * **FR-34** Cầu nối có lệnh whitelist mới **`export_model`** với `params = { format: "skp" | "dae" | "png", filename: <gốc tên do server sinh> }`. Không nhận đường dẫn, không `eval`.
 * **FR-35** Extension chỉ ghi vào **thư mục xuất cố định** `~/Documents/AI-Furniture/exports/`. `filename` phải khớp `\A[a-z0-9]+(-[a-z0-9]+)*\z`, dài ≤ 80; phần đuôi (`.skp` / `.dae` / `.png`) do extension gắn theo `format`. Đường dẫn cuối phải nằm đúng trong thư mục xuất. Trùng tên thì thêm `-2`, `-3`… không ghi đè.
-* **FR-36** `.skp`: `Model#save_copy` (không đổi đường dẫn / trạng thái lưu của model đang mở). `.dae`: `Model#export` với tuỳ chọn COLLADA cố định. Ảnh: `View#write_image` PNG **1920 × 1080**, khung nhìn hiện tại, không đổi camera của người dùng.
+* **FR-36** `.skp`: `Model#save_copy` (không đổi đường dẫn / trạng thái lưu của model đang mở). `.dae`: `Model#export` với tuỳ chọn COLLADA cố định, không kèm texture (D32). Ảnh: `View#write_image` PNG **1920 × 1080**, khung nhìn hiện tại, không đổi camera của người dùng.
 * **FR-37** Kết quả trả qua đúng giao thức một dòng JSON hiện có: nội dung file mã hoá base64 (`data_base64`) kèm `filename`, `bytes`, `saved_to`. File > **20 MiB** thì không gửi nội dung, trả lỗi `too_large` (file vẫn nằm trong thư mục xuất). Server từ chối phản hồi cầu nối > 32 MiB.
 * **FR-38** Model không có món nào do AI Furniture dựng → lỗi `empty_model`.
 * **FR-39** Server có route `POST /api/v1/sketchup/export` (`{ format, name?, design_id? }`): kiểm `format`, sinh gốc tên file an toàn từ tên thiết kế đã lưu (`design_id`) hoặc `name` + thời điểm, gọi `export_model`, trả file tải về (`Content-Disposition: attachment`). Lỗi cầu nối đổi thành mã HTTP + thông báo tiếng Việt như các route SketchUp khác.
@@ -120,6 +120,8 @@ Xuất riêng một món (chỉ xuất toàn bộ model đang mở) · chọn k�
 | D10 | `.skp` bằng `save` hay `save_copy`? | `save_copy` | `save` đổi đường dẫn file đang mở của người dùng sang thư mục xuất |
 | D11 | Ảnh kích thước nào, góc nào? | PNG 1920 × 1080, khung nhìn hiện tại | Không đổi camera người dùng đang đặt; một nút, không thêm lựa chọn |
 | D12 | Giữ bản sao trên máy? | Giữ trong thư mục xuất, không tự xoá | Có bản dự phòng khi tải về lỗi; dọn tay khi cần (ghi README) |
+| D32 | (Bổ sung 2026-12-21) `.dae` kèm texture: SketchUp ghi ảnh vào thư mục riêng cạnh `.dae`, web chỉ tải về một file → mở ra thiếu ảnh. Xuất `.kmz` hay bỏ texture? | **Bỏ texture**: `texture_maps: false`, các tuỳ chọn COLLADA khác giữ nguyên | Nội thất do extension dựng chỉ tô màu, không dùng ảnh; file `.dae` tải về tự đủ, thư mục xuất không sinh thư mục ảnh thừa. Cần texture thì xuất `.skp` (ghi README). `.kmz` tốn thêm ~1 giờ và một định dạng nữa phải kiểm trên SketchUp thật |
+| D33 | (Bổ sung 2026-12-21) Đang mở sửa bên trong một group thì xuất / chụp báo nhầm `empty_model` | Xuất và chụp đếm nội thất ở **cấp ngoài cùng** (`model.entities`); liệt kê / xoá vẫn theo ngữ cảnh đang sửa (`active_entities`) | Xuất / chụp lấy cả model nên không phụ thuộc người dùng đang sửa ở đâu. Chỉ kiểm bằng SketchUp giả lập (`Model#active_path=`); dòng kiểm tay thêm vào `docs-AI/kiem-tra-tay-sketchup-pro.md` |
 
 ---
 
