@@ -38,11 +38,15 @@ module AICabinet
           furniture_in(model.active_entities)
         end
 
-        # Nội thất ở cấp ngoài cùng của model: dùng cho xuất / chụp, vì hai lệnh này lấy cả model.
-        # Khi người dùng đang mở sửa bên trong một group, active_entities chỉ còn nội dung group đó
-        # nên không được dùng để kết luận "model trống".
+        # Nội thất thấy được khi xuất / chụp (hai lệnh lấy cả model): ở cấp ngoài cùng, và ở mọi cấp
+        # group đang mở sửa (active_path) — vì món dựng lúc đang mở một group nằm trong group đó.
+        # Chỉ active_entities thì báo nhầm "model trống" khi đang sửa trong group; chỉ entities thì
+        # bỏ sót món vừa dựng bên trong group đang mở.
         def top_level_furniture_groups(model)
-          furniture_in(model.entities)
+          levels = [model.entities]
+          path = model.respond_to?(:active_path) ? model.active_path : nil
+          (path || []).each { |g| levels << g.entities if g.respond_to?(:entities) }
+          levels.flat_map { |ents| furniture_in(ents) }.uniq
         end
 
         def furniture_in(entities)

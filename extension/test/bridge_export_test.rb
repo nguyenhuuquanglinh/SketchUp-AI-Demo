@@ -11,6 +11,7 @@ require_relative '../ai_cabinet/bridge/command_router'
 class BridgeExportTest < Minitest::Test
   TOKEN = 'secret-token'
   Export = AICabinet::Bridge::Commands::ExportModel
+  Helpers = AICabinet::Bridge::Commands::Helpers
 
   def setup
     @root = Dir.mktmpdir('ai-export-test')
@@ -122,6 +123,19 @@ class BridgeExportTest < Minitest::Test
     assert_empty @model.active_entities.to_a.select { |e| e.respond_to?(:persistent_id) && e.get_attribute('ai_cabinet', 'spec_json') }
     %w[skp dae png].each do |format|
       response = export('format' => format, 'filename' => "trong-group-#{format}")
+      assert response['ok'], "#{format}: #{response.inspect}"
+    end
+  end
+
+  # Dựng trong lúc đang mở một group thường (tường, phòng…): nội thất nằm trong group đó,
+  # không ở cấp ngoài cùng — xuất vẫn phải thấy nó.
+  def test_export_sees_furniture_built_inside_an_open_plain_group
+    room = @model.entities.add_group
+    @model.active_path = [room]
+    build_one
+    assert_empty Helpers.furniture_in(@model.entities)
+    %w[skp png].each do |format|
+      response = export('format' => format, 'filename' => "trong-phong-#{format}")
       assert response['ok'], "#{format}: #{response.inspect}"
     end
   end
