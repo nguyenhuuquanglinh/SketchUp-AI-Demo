@@ -345,7 +345,7 @@ module Sketchup
   end
 
   class Model
-    attr_reader :materials, :definitions, :active_entities, :selection, :operations, :call_log
+    attr_reader :materials, :definitions, :entities, :selection, :operations, :call_log, :active_path
 
     def title
       'Untitled'
@@ -359,10 +359,22 @@ module Sketchup
       @call_log = CallLog.new
       @materials = Materials.new
       @definitions = Definitions.new(@call_log)
-      @active_entities = Entities.new(@call_log)
+      # entities: cấp ngoài cùng của model. active_entities: ngữ cảnh đang sửa — bằng entities,
+      # trừ khi đang mở sửa bên trong một group (active_path = [group, ...]) như SketchUp thật.
+      @entities = Entities.new(@call_log)
+      @active_path = nil
       @selection = Selection.new
       @operations = []
       @open = false
+    end
+
+    def active_entities
+      @active_path && !@active_path.empty? ? @active_path.last.entities : @entities
+    end
+
+    # Giả lập bấm đúp vào group để sửa bên trong (Model#active_path= của SketchUp 2020.1+); nil để thoát.
+    def active_path=(path)
+      @active_path = path
     end
 
     def start_operation(name, _disable_ui = false)

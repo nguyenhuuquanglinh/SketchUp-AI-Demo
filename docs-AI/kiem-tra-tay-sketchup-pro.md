@@ -45,6 +45,7 @@ Chưa chạy trên SketchUp thật thì chưa tick.
   - [ ] "Xuất .dae": mở được bằng phần mềm khác (Blender / Preview trên Mac), đủ tấm, đúng kích thước.
   - [ ] "Xuất ảnh": PNG 1920 × 1080 đúng khung nhìn đang thấy trong SketchUp; camera không bị đổi sau khi xuất.
   - [ ] Model chưa dựng món nào → web báo "Model chưa có món nội thất nào…".
+  - [ ] Bấm đúp vào một group (đang sửa bên trong group, kể cả group không phải nội thất) rồi bấm "Xuất .skp" và "Chụp và hỏi AI": vẫn xuất / chụp được, **không** báo "Model chưa có món nội thất nào" (giả lập: `Model#active_path=`).
   - [ ] Tắt cầu nối → ba nút xuất mờ, có gợi ý.
   - [ ] Model lớn (nhiều món): thời gian xuất chấp nhận được (server chờ tối đa 120 giây), SketchUp không treo; file > 20 MiB báo lỗi "lớn hơn 20 MiB" kèm đường dẫn bản sao.
   - [ ] Windows (nếu dùng): thư mục `Documents` tồn tại ở `%USERPROFILE%\Documents`; nếu không, ghi lại đường dẫn thật.

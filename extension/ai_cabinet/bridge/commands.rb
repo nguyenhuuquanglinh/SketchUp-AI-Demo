@@ -33,8 +33,20 @@ module AICabinet
           model
         end
 
+        # Nội thất trong ngữ cảnh đang sửa (active_entities): dùng cho liệt kê / xoá.
         def furniture_groups(model)
-          model.active_entities.to_a.select do |e|
+          furniture_in(model.active_entities)
+        end
+
+        # Nội thất ở cấp ngoài cùng của model: dùng cho xuất / chụp, vì hai lệnh này lấy cả model.
+        # Khi người dùng đang mở sửa bên trong một group, active_entities chỉ còn nội dung group đó
+        # nên không được dùng để kết luận "model trống".
+        def top_level_furniture_groups(model)
+          furniture_in(model.entities)
+        end
+
+        def furniture_in(entities)
+          entities.to_a.select do |e|
             e.respond_to?(:get_attribute) && e.respond_to?(:persistent_id) &&
               e.get_attribute(DICT, 'spec_json')
           end
@@ -200,7 +212,7 @@ module AICabinet
         end
 
         def require_furniture!(model)
-          return unless Helpers.furniture_groups(model).empty?
+          return unless Helpers.top_level_furniture_groups(model).empty?
 
           raise CommandError.new('empty_model', 'Model chưa có món nội thất nào: bấm "Dựng trong SketchUp" trước')
         end
