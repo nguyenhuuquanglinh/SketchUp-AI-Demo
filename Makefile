@@ -68,9 +68,8 @@ test: ## Test extension + server (Ruby 3.2), kiểm tra kiểu + vitest của UI
 
 package: ## Đóng gói dist/ai_cabinet-<version>.rbz
 	mkdir -p dist
-	rm -f dist/ai_cabinet-$(EXT_VERSION).rbz
-	cd extension && zip -qr -X ../dist/ai_cabinet-$(EXT_VERSION).rbz ai_cabinet.rb ai_cabinet -x '*.DS_Store'
-	@echo "Đã tạo dist/ai_cabinet-$(EXT_VERSION).rbz"
+	ruby bin/package_files.rb --zip dist/ai_cabinet-$(EXT_VERSION).rbz
+	@echo "Đã tạo dist/ai_cabinet-$(EXT_VERSION).rbz — danh sách file: ruby bin/package_files.rb"
 
 link: ## Symlink extension vào Plugins của SketchUp (chạy trên máy thật): make link SKETCHUP_VERSION=2026
 	@PLUGINS="$$HOME/Library/Application Support/SketchUp $(SKETCHUP_VERSION)/SketchUp/Plugins"; \
