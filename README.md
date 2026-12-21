@@ -186,7 +186,7 @@ curl -X POST 'localhost:4567/api/v1/drawing.pdf?paper=a3' \
 curl 'localhost:4567/api/v1/designs/1/drawing.pdf?paper=a4' -o ban-ve.pdf
 ```
 
-`paper` khác `a3` / `a4` hoặc spec sai → 422; thiết kế không có → 404. PDF dựng bằng gem `prawn` + `prawn-table`, font **DejaVu Sans Condensed** nhúng sẵn (`server/assets/fonts/`, giấy phép `LICENSE-DejaVu.txt`). Mã hình học / bố cục ở `server/lib/ai_furniture/drawing/`. Xuất file LayOut (`.layout`) cần SketchUp Pro nên chưa làm.
+`paper` khác `a3` / `a4` hoặc spec sai → 422; thiết kế không có → 404. PDF dựng bằng gem `prawn` + `prawn-table`, font **DejaVu Sans Condensed** nhúng sẵn (`server/assets/fonts/`, giấy phép `LICENSE-DejaVu.txt`). Mã hình học / bố cục ở `server/lib/ai_furniture/drawing/`. Chữ số kích thước luôn cỡ 7 pt: chữ không vừa giữa hai đường dóng (khoang hẹp) được xếp so le hai hàng hoặc đưa ra ngoài đầu đường đo, kèm đường dẫn; bố cục tính cả bề rộng tên hình chiếu nên tủ cao, hẹp in A4 không bị đè tên. Xuất file LayOut (`.layout`) cần SketchUp Pro nên chưa làm.
 
 ## Hộp hộc kéo và phụ kiện
 

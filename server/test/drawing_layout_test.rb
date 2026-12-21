@@ -63,12 +63,78 @@ class DrawingLayoutTest < Minitest::Test
           boxes = placement.views.values.map(&:box)
           boxes.each { |box| assert_inside(box, placement.area, msg) }
           boxes.combination(2).each { |a, b| refute overlap?(a, b), msg }
+          assert_text_does_not_overlap(placement, msg)
           larger = Layout::SCALES.take_while { |s| s < placement.scale }.last
           refute Layout.measure(placement.views_input, placement.dims_input, larger, paper).fits, msg if larger
         end
       end
     end
     AICabinet::Core::Catalog.types.each { |type| assert_equal 6, checked[type], "#{type}: mặc định + nhỏ nhất + lớn nhất phải hợp lệ" }
+  end
+
+  # Ô chữ trên trang 1: tên hình chiếu + chữ số kích thước của cả 3 hình (mm giấy).
+  def text_boxes(placement)
+    placement.views.flat_map do |key, placed|
+      [[placed.title_box, "#{key}: #{placed.view.title}"]] +
+        placed.labels.map { |label| [label.box, "#{key}: #{label.dim.text}"] }
+    end
+  end
+
+  def assert_text_does_not_overlap(placement, msg)
+    boxes = text_boxes(placement)
+    boxes.each do |box, name|
+      assert_inside(box, placement.area, "#{msg} #{name}")
+      assert_operator box[2], :>, box[0], "#{msg} #{name}"
+      assert_operator box[3], :>, box[1], "#{msg} #{name}"
+    end
+    boxes.combination(2).each do |(a, na), (b, nb)|
+      refute overlap?(a, b), "#{msg}: chữ '#{na}' #{a.map { |v| v.round(2) }} đè '#{nb}' #{b.map { |v| v.round(2) }}"
+    end
+  end
+
+  # Tủ cao, hẹp, nông in A4: ba hình rất hẹp so với tên hình chiếu (lỗi cũ: tên đè nhau).
+  TALL_NARROW = { 'width' => 300, 'height' => 3000, 'depth' => 150, 'plinth_height' => 0,
+                  'sections' => [{ 'shelves' => 1, 'doors' => 1, 'drawers' => 0 }] }.freeze
+  # 12 khoang hẹp nhất cho phép (lòng 100 mm), mỗi khoang 3 hộc 100 mm: chữ số không vừa giữa hai đường dóng.
+  NARROW_SECTIONS = { 'width' => 12 * 100 + 13 * 17, 'height' => 3000, 'depth' => 600,
+                      'sections' => Array.new(12) { { 'shelves' => 3, 'doors' => 1, 'drawers' => 3, 'drawer_height' => 100 } } }.freeze
+
+  def test_tall_narrow_shallow_cabinet_on_a4_titles_and_dimensions_do_not_overlap
+    AICabinet::Core::Catalog.types.reject { |t| %w[bed bed_drawers desk].include?(t) }.each do |type|
+      %w[a4 a3].each do |paper|
+        placement = layout_for({ 'type' => type, 'cabinet' => TALL_NARROW }, paper)
+        refute_nil placement, "#{type}: 300 × 3000 × 150 phải hợp lệ"
+        msg = "#{type} 300×3000×150 #{paper} 1:#{placement.scale}"
+        assert placement.fits, msg
+        assert_text_does_not_overlap(placement, msg)
+      end
+    end
+  end
+
+  def test_very_narrow_sections_dimension_text_does_not_overlap
+    %w[wardrobe bookshelf kitchen_base].each do |type|
+      %w[a4 a3].each do |paper|
+        placement = layout_for({ 'type' => type, 'cabinet' => NARROW_SECTIONS }, paper)
+        refute_nil placement, "#{type}: 12 khoang 100 mm phải hợp lệ"
+        msg = "#{type} 12 khoang hẹp #{paper} 1:#{placement.scale}"
+        assert placement.fits, msg
+        assert_text_does_not_overlap(placement, msg)
+        labels = placement.views[:front].labels
+        assert(labels.any? { |l| l.row == 1 }, "#{msg}: chữ không vừa phải xếp so le sang hàng thứ hai")
+        labels.select { |l| l.row == 1 || l.outside }.each { |l| refute_nil l.leader, "#{msg}: chữ dời chỗ phải có đường dẫn" }
+      end
+    end
+  end
+
+  # Chữ vừa giữa hai đường dóng thì giữ chỗ cũ: giữa đường đo, hàng sát đường.
+  def test_dimension_text_that_fits_stays_centered_on_the_dimension_line
+    placement = layout_for({ 'type' => 'wardrobe' }, 'a3')
+    front = placement.views[:front]
+    overall = front.labels.find { |l| l.dim.side == :bottom }
+    assert_equal 0, overall.row
+    assert_nil overall.leader
+    center = (front.to_paper(overall.dim.a, 0)[0] + front.to_paper(overall.dim.b, 0)[0]) / 2.0
+    assert_in_delta center, (overall.box[0] + overall.box[2]) / 2.0, 0.01
   end
 
   def test_known_scales_for_default_wardrobe
