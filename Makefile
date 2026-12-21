@@ -91,10 +91,10 @@ verify-log: ## Đối chiếu nhật ký dựng với kích thước kỳ vọng
 	fi; \
 	ruby bin/verify_build_log.rb "$$file"
 
-check-core-syntax: ## Kiểm cú pháp lõi + test support + bin bằng Ruby hệ thống 2.6 (không nằm trong make test)
+check-core-syntax: ## Kiểm cú pháp toàn bộ extension (gói .rbz) + test support + bin bằng Ruby hệ thống 2.6 (không nằm trong make test)
 	@if [ ! -x /usr/bin/ruby ]; then echo "Bỏ qua: không có Ruby hệ thống"; exit 0; fi; \
 	fail=0; \
-	for f in $$(find extension/ai_cabinet/core extension/test/support bin -name '*.rb' | sort); do \
+	for f in $$(find extension/ai_cabinet.rb extension/ai_cabinet extension/test/support bin -name '*.rb' | sort); do \
 	  /usr/bin/ruby -c "$$f" >/dev/null 2>&1 || { echo "Lỗi cú pháp Ruby 2.6: $$f"; fail=1; }; \
 	done; \
 	if [ $$fail -ne 0 ]; then exit 1; fi; \
