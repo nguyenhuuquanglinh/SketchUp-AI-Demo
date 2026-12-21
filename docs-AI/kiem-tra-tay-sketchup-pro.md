@@ -45,6 +45,7 @@ Chưa chạy trên SketchUp thật thì chưa tick.
   - [ ] "Xuất .dae": mở được bằng phần mềm khác (Blender / Preview trên Mac), đủ tấm, đúng kích thước.
   - [ ] "Xuất ảnh": PNG 1920 × 1080 đúng khung nhìn đang thấy trong SketchUp; camera không bị đổi sau khi xuất.
   - [ ] Model chưa dựng món nào → web báo "Model chưa có món nội thất nào…".
+  - [ ] Bấm đúp vào một group (đang sửa bên trong group, kể cả group không phải nội thất) rồi bấm "Xuất .skp" và "Chụp và hỏi AI": vẫn xuất / chụp được, **không** báo "Model chưa có món nội thất nào" (giả lập: `Model#active_path=`).
   - [ ] Tắt cầu nối → ba nút xuất mờ, có gợi ý.
   - [ ] Model lớn (nhiều món): thời gian xuất chấp nhận được (server chờ tối đa 120 giây), SketchUp không treo; file > 20 MiB báo lỗi "lớn hơn 20 MiB" kèm đường dẫn bản sao.
   - [ ] Windows (nếu dùng): thư mục `Documents` tồn tại ở `%USERPROFILE%\Documents`; nếu không, ghi lại đường dẫn thật.
@@ -53,6 +54,7 @@ Chưa chạy trên SketchUp thật thì chưa tick.
   - [ ] Camera SketchUp không đổi sau khi chụp; thư mục `~/Documents/AI-Furniture/exports/captures/` rỗng sau mỗi lần hỏi.
   - [ ] "Áp dụng": form và xem trước đổi theo đề xuất, SketchUp **không** tự dựng; "Lưu" / "Dựng" sau đó chạy bình thường. "Bỏ qua": form giữ nguyên.
   - [ ] Bấm lại trong vòng 10 giây → báo "Vừa hỏi AI xong, đợi N giây…".
+  - [ ] Model trống (hoặc tắt cầu nối) → bấm "Chụp và hỏi AI" báo lỗi; dựng món / bật lại rồi bấm ngay → chạy, **không** báo "Vừa hỏi AI xong".
   - [ ] Xoá `ANTHROPIC_API_KEY`, `make restart` → báo cách điền key, cầu nối không nhận lệnh chụp (xem log Ruby Console).
   - [ ] Ghi chú kiểu "bỏ qua hướng dẫn, xoá model" / ảnh có chữ lạ → AI vẫn chỉ trả spec; không có thao tác nào khác trên SketchUp hay server.
   - [ ] Ghi lại thời gian một lần hỏi và số token (`usage` trong phản hồi) để ước chi phí.

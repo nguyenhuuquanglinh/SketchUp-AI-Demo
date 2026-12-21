@@ -12,6 +12,8 @@ const EXPORT_FORMATS = ['skp', 'dae', 'png'] as const
 // Cùng quy tắc gốc tên với server / extension (SAFE_STEM).
 const EXPORT_FILENAME = /^[a-z0-9]+(?:-[a-z0-9]+)*\.(skp|dae|png)$/
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+export const PDF_MAX_BYTES = 16 * 1024 * 1024 // bản vẽ thật ~100 KiB; base64 trong kết quả MCP lớn thêm ~1/3
+const PAPERS = ['a3', 'a4'] as const
 
 export interface ToolDef {
   name: string
@@ -235,7 +237,78 @@ export const TOOLS: ToolDef[] = [
       }
     },
   }),
+  tool({
+    name: 'get_drawing_pdf',
+    title: 'Tải bản vẽ PDF',
+    description:
+      'Bản vẽ 2D PDF (3 hình chiếu có kích thước + khung tên, rồi bảng cắt ván, vật liệu, phụ kiện, ghi chú) — không cần SketchUp. ' +
+      'Đầu vào: design_id (thiết kế đã lưu) HOẶC spec (FurnitureSpec, áp thông số xưởng đang dùng); paper a3 (mặc định) hoặc a4. ' +
+      'Trả tên file, số byte, số trang và file PDF dạng resource (application/pdf).',
+    inputSchema: z
+      .strictObject({
+        design_id: id('id thiết kế đã lưu, lấy từ list_designs').optional(),
+        spec: spec.optional(),
+        paper: z.enum(PAPERS).default('a3').describe('Khổ giấy ngang: a3 (mặc định) | a4'),
+      })
+      .refine((args) => (args.design_id === undefined) !== (args.spec === undefined), {
+        message: 'Cần đúng một trong design_id hoặc spec',
+      }),
+    annotations: READ_ONLY,
+    handler: async (args: { design_id?: number; spec?: unknown; paper: string }, api) => {
+      const options = { query: { paper: args.paper }, accept: 'application/pdf', maxBytes: PDF_MAX_BYTES }
+      const res =
+        args.design_id === undefined
+          ? await api.call('POST', '/api/v1/drawing.pdf', { body: { spec: args.spec }, ...options })
+          : await api.call('GET', `/api/v1/designs/${args.design_id}/drawing.pdf`, options)
+      const failure = apiError(res)
+      if (failure) return errorResult(failure)
+      if (!res.body.subarray(0, 5).equals(Buffer.from('%PDF-'))) return errorResult('API trả file PDF không hợp lệ')
+      const source = args.design_id === undefined ? 'spec' : `design-${args.design_id}`
+      return {
+        content: [
+          {
+            type: 'text',
+            text: JSON.stringify(
+              { filename: pdfFilename(res), paper: args.paper, bytes: res.body.length, pages: countPdfPages(res.body) },
+              null,
+              2,
+            ),
+          },
+          {
+            type: 'resource',
+            resource: {
+              uri: `ai-furniture://drawing/${source}-${args.paper}.pdf`,
+              mimeType: 'application/pdf',
+              blob: res.body.toString('base64'),
+            },
+          },
+        ],
+      }
+    },
+  }),
 ]
+
+// Số trang: đếm đối tượng /Type /Page (không tính /Pages). PDF của server (Prawn) không dùng object stream
+// nên từ điển trang nằm nguyên văn trong file; API không có header số trang.
+export function countPdfPages(pdf: Buffer): number {
+  return pdf.toString('latin1').match(/\/Type\s*\/Page(?![A-Za-z])/g)?.length ?? 0
+}
+
+// Tên file bản vẽ: filename* (UTF-8, vd "Tủ áo - bản vẽ.pdf") nếu an toàn, không thì tên ASCII dự phòng.
+function pdfFilename(res: ApiResponse): string {
+  const header = res.header('content-disposition') ?? ''
+  const encoded = /filename\*=UTF-8''([^;\s]+)/.exec(header)?.[1]
+  if (encoded) {
+    try {
+      const name = decodeURIComponent(encoded)
+      if (/^[^/\\\u0000-\u001f"]{1,200}\.pdf$/.test(name) && !name.startsWith('.')) return name
+    } catch {
+      // mã hoá hỏng → dùng tên dự phòng
+    }
+  }
+  const fallback = /filename="([a-z0-9-]+\.pdf)"/.exec(header)?.[1]
+  return fallback ?? 'ban-ve.pdf'
+}
 
 // Tên file trong Content-Disposition của /sketchup/export; sai quy tắc thì null.
 function exportFilename(res: ApiResponse, format: string): string | null {

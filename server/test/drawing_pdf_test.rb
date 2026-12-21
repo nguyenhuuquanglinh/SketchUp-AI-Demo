@@ -89,6 +89,17 @@ class DrawingPdfTest < Minitest::Test
     end
   end
 
+  # Chữ số kích thước luôn cỡ 7 pt (không thu nhỏ xuống 4,5 pt khi khoang hẹp): chữ không vừa thì dời chỗ.
+  def test_dimension_text_is_never_shrunk_on_narrow_sections
+    cabinet = { 'width' => 12 * 100 + 13 * 17, 'height' => 3000, 'depth' => 600,
+                'sections' => Array.new(12) { { 'shelves' => 3, 'doors' => 1, 'drawers' => 3, 'drawer_height' => 100 } } }
+    %w[a4 a3].each do |paper|
+      _, pdf = render({ 'type' => 'wardrobe', 'cabinet' => cabinet }, paper: paper)
+      sizes = pdf.pages.first.runs(merge: false).map { |r| r.font_size.round(2) }.uniq
+      refute(sizes.any? { |size| size < 7 }, "#{paper}: cỡ chữ #{sizes.sort.inspect}")
+    end
+  end
+
   def test_missing_workshop_name_falls_back_to_dash
     _, pdf = render({ 'type' => 'desk' }, workshop: nil)
     text = pdf.pages.first.text

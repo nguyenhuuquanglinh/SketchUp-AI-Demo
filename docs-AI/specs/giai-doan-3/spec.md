@@ -93,7 +93,7 @@ Sau khi dựng món đồ vào SketchUp, muốn gửi khách file `.skp`, file `
 
 * **FR-34** Cầu nối có lệnh whitelist mới **`export_model`** với `params = { format: "skp" | "dae" | "png", filename: <gốc tên do server sinh> }`. Không nhận đường dẫn, không `eval`.
 * **FR-35** Extension chỉ ghi vào **thư mục xuất cố định** `~/Documents/AI-Furniture/exports/`. `filename` phải khớp `\A[a-z0-9]+(-[a-z0-9]+)*\z`, dài ≤ 80; phần đuôi (`.skp` / `.dae` / `.png`) do extension gắn theo `format`. Đường dẫn cuối phải nằm đúng trong thư mục xuất. Trùng tên thì thêm `-2`, `-3`… không ghi đè.
-* **FR-36** `.skp`: `Model#save_copy` (không đổi đường dẫn / trạng thái lưu của model đang mở). `.dae`: `Model#export` với tuỳ chọn COLLADA cố định. Ảnh: `View#write_image` PNG **1920 × 1080**, khung nhìn hiện tại, không đổi camera của người dùng.
+* **FR-36** `.skp`: `Model#save_copy` (không đổi đường dẫn / trạng thái lưu của model đang mở). `.dae`: `Model#export` với tuỳ chọn COLLADA cố định, không kèm texture (D32). Ảnh: `View#write_image` PNG **1920 × 1080**, khung nhìn hiện tại, không đổi camera của người dùng.
 * **FR-37** Kết quả trả qua đúng giao thức một dòng JSON hiện có: nội dung file mã hoá base64 (`data_base64`) kèm `filename`, `bytes`, `saved_to`. File > **20 MiB** thì không gửi nội dung, trả lỗi `too_large` (file vẫn nằm trong thư mục xuất). Server từ chối phản hồi cầu nối > 32 MiB.
 * **FR-38** Model không có món nào do AI Furniture dựng → lỗi `empty_model`.
 * **FR-39** Server có route `POST /api/v1/sketchup/export` (`{ format, name?, design_id? }`): kiểm `format`, sinh gốc tên file an toàn từ tên thiết kế đã lưu (`design_id`) hoặc `name` + thời điểm, gọi `export_model`, trả file tải về (`Content-Disposition: attachment`). Lỗi cầu nối đổi thành mã HTTP + thông báo tiếng Việt như các route SketchUp khác.
@@ -120,6 +120,8 @@ Xuất riêng một món (chỉ xuất toàn bộ model đang mở) · chọn k�
 | D10 | `.skp` bằng `save` hay `save_copy`? | `save_copy` | `save` đổi đường dẫn file đang mở của người dùng sang thư mục xuất |
 | D11 | Ảnh kích thước nào, góc nào? | PNG 1920 × 1080, khung nhìn hiện tại | Không đổi camera người dùng đang đặt; một nút, không thêm lựa chọn |
 | D12 | Giữ bản sao trên máy? | Giữ trong thư mục xuất, không tự xoá | Có bản dự phòng khi tải về lỗi; dọn tay khi cần (ghi README) |
+| D32 | (Bổ sung 2026-12-21) `.dae` kèm texture: SketchUp ghi ảnh vào thư mục riêng cạnh `.dae`, web chỉ tải về một file → mở ra thiếu ảnh. Xuất `.kmz` hay bỏ texture? | **Bỏ texture**: `texture_maps: false`, các tuỳ chọn COLLADA khác giữ nguyên | Nội thất do extension dựng chỉ tô màu, không dùng ảnh; file `.dae` tải về tự đủ, thư mục xuất không sinh thư mục ảnh thừa. Cần texture thì xuất `.skp` (ghi README). `.kmz` tốn thêm ~1 giờ và một định dạng nữa phải kiểm trên SketchUp thật |
+| D33 | (Bổ sung 2026-12-21) Đang mở sửa bên trong một group thì xuất / chụp báo nhầm `empty_model` | Xuất và chụp đếm nội thất ở **cấp ngoài cùng** (`model.entities`); liệt kê / xoá vẫn theo ngữ cảnh đang sửa (`active_entities`) | Xuất / chụp lấy cả model nên không phụ thuộc người dùng đang sửa ở đâu. Chỉ kiểm bằng SketchUp giả lập (`Model#active_path=`); dòng kiểm tay thêm vào `docs-AI/kiem-tra-tay-sketchup-pro.md` |
 
 ---
 
@@ -152,7 +154,7 @@ Sau khi dựng trong SketchUp, người thiết kế thường thấy chỗ chư
 
 * **FR-41** Cầu nối có lệnh whitelist mới **`capture_view`**, `params = { filename: <gốc tên do server sinh> }`. Dùng lại cơ chế của `export_model` (regex gốc tên, thư mục cố định, đường dẫn cuối nằm trong thư mục, không ghi xuyên symlink, model rỗng → `empty_model`). Không nhận đường dẫn, kích thước hay định dạng từ mạng.
 * **FR-42** Ảnh: `View#write_image` PNG **1280 × 720**, khung nhìn hiện tại, không đổi camera. Ghi vào thư mục tạm cố định `~/Documents/AI-Furniture/exports/captures/`, đọc xong **xoá ngay** (kể cả khi lỗi). Ảnh > **5 MiB** → `too_large`. Kết quả: `{ format: "png", filename, bytes, data_base64 }` (không kèm `saved_to` vì file không còn).
-* **FR-43** Server có route **`POST /api/v1/sketchup/review`** (`{ spec, note?, design_id? }`): kiểm spec hiện tại bằng lõi (sai → 422, không chụp); `note` là chuỗi ≤ 500 ký tự (sai → 400); chưa cấu hình Claude → 503 kèm hướng dẫn `ANTHROPIC_API_KEY`, không chụp; giới hạn **một lần mỗi 10 giây** cho cả server (→ 429); gọi `capture_view` với trần phản hồi 8 MiB, kiểm ảnh là PNG (chữ ký 8 byte); gọi AI; trả `{ ok, explanation, spec, image_base64, usage }`.
+* **FR-43** Server có route **`POST /api/v1/sketchup/review`** (`{ spec, note?, design_id? }`): kiểm spec hiện tại bằng lõi (sai → 422, không chụp); `note` là chuỗi ≤ 500 ký tự (sai → 400); chưa cấu hình Claude → 503 kèm hướng dẫn `ANTHROPIC_API_KEY`, không chụp; giới hạn **một lần mỗi 10 giây** cho cả server (→ 429; chụp hỏng trước khi gọi AI thì trả lại lượt — D34); gọi `capture_view` với trần phản hồi 8 MiB, kiểm ảnh là PNG (chữ ký 8 byte); gọi AI; trả `{ ok, explanation, spec, image_base64, usage }`.
 * **FR-44** Dịch vụ AI gửi **một** tin nhắn user gồm khối ảnh `{"type":"image","source":{"type":"base64","media_type":"image/png","data":…}}` và khối text (thông số xưởng, spec hiện tại, ghi chú). Model giữ theo cấu hình hiện có (`CLAUDE_MODEL`, mặc định `claude-opus-5-5`). Đầu ra ép theo JSON schema `{ explanation: string, spec: FurnitureSpec }`.
 * **FR-45** Spec đề xuất đi qua **cùng đường kiểm** như `/design`: áp xưởng đang dùng (thiết kế đã lưu: giữ vật liệu đã khoá) rồi `SpecValidator`. Sai → 422 với danh sách lỗi, không trả spec. Server **không** lưu thiết kế, không gửi lệnh dựng.
 * **FR-46** UI: khu **"Chụp và hỏi AI"** dưới khung Xem trước: ô ghi chú (≤ 500 ký tự), nút "Chụp và hỏi AI" (mờ khi chưa kết nối / spec sai / đang chờ), ảnh thu nhỏ, giải thích, bảng trường thay đổi (so với spec lúc gửi), nút **"Áp dụng"** và **"Bỏ qua"**; lỗi hiện tiếng Việt.
@@ -181,6 +183,7 @@ Chọn góc chụp / đổi camera / chụp nhiều góc · gửi ảnh từ khu
 | D17 | Áp dụng thế nào? | Nạp spec đề xuất vào form + xem trước; không tự lưu, không tự dựng | Người dùng kiểm lại rồi mới "Lưu" / "Dựng" như mọi đường khác |
 | D18 | Prompt injection qua ảnh / ghi chú | Ảnh và ghi chú chỉ là dữ liệu cho một lời gọi AI có đầu ra ép theo JSON schema; server chỉ đọc `explanation` (hiện dạng text, không HTML) và `spec` (qua SpecValidator); không có tool, không lệnh nào khác được chạy theo đầu ra AI | Nội dung trong ảnh hay ghi chú không làm server làm gì ngoài trả một spec đã kiểm |
 | D19 | Giới hạn tần suất | 1 lần / 10 s cho cả server (trong bộ nhớ tiến trình); ghi chú ≤ 500 ký tự | App local một người dùng; chặn bấm liên tục tốn token / làm đơ SketchUp |
+| D34 | (Bổ sung 2026-12-21) Chụp lỗi rồi thử lại vẫn bị 429 | Chụp hỏng **trước khi gọi AI** (cầu nối tắt 503, model trống 409, ảnh quá lớn 413, ảnh lỗi 502) thì **trả lại lượt** (`RateLimiter#release`); đã gọi AI (thành công, lỗi AI, spec AI sai) thì lượt vẫn tính | Giới hạn để chặn tốn token / làm đơ SketchUp; lần chụp hỏng chưa tốn token nên không bắt người dùng đợi. `release` chỉ trả lượt nếu chưa có lượt mới hơn (chụp chậm hơn 10 s) |
 
 ---
 
@@ -201,7 +204,7 @@ Hiện chỉ dùng được AI Furniture qua web. Người thiết kế muốn t
 
 | # | Given | When | Then |
 |---|---|---|---|
-| AS-10.1 | Đã cấu hình MCP server trong Claude Desktop, `make up` đang chạy | Claude Desktop khởi động | Server `ai-furniture` kết nối, liệt kê đúng 10 tool với mô tả tiếng Việt và annotation (chỉ đọc / phá huỷ) |
+| AS-10.1 | Đã cấu hình MCP server trong Claude Desktop, `make up` đang chạy | Claude Desktop khởi động | Server `ai-furniture` kết nối, liệt kê đúng 11 tool (10 tool FR-49 + `get_drawing_pdf`, D35) với mô tả tiếng Việt và annotation (chỉ đọc / phá huỷ) |
 | AS-10.2 | Như trên | Gọi `list_furniture_types` | Trả 9 loại nội thất (`type`, nhãn, mặc định) từ `/api/v1/catalog` |
 | AS-10.3 | Như trên | Gọi `preview_design` với spec tủ áo hợp lệ | Trả spec đã chuẩn hoá (áp xưởng đang dùng), kích thước bao, bảng cắt, phụ kiện, số tấm; spec sai → kết quả lỗi (`isError`) kèm danh sách lỗi kiểm tra tiếng Việt |
 | AS-10.4 | Có thiết kế đã lưu | Gọi `list_designs` (lọc `type` / `q` / `template`) rồi `get_design` với `id` | Trả danh sách / chi tiết thiết kế; `id` không có → lỗi "Không có thiết kế này" |
@@ -215,7 +218,7 @@ Hiện chỉ dùng được AI Furniture qua web. Người thiết kế muốn t
 ## 10.3 Yêu cầu chức năng
 
 * **FR-48** Thư mục `mcp/`: MCP server **stdio** viết bằng TypeScript chạy thẳng bằng Node ≥ 22.18 (bỏ kiểu sẵn có của Node, không bước build), SDK chính thức `@modelcontextprotocol/sdk` và `zod` **ghim phiên bản chính xác** + `package-lock.json`. Tên server `ai-furniture`, phiên bản theo `package.json`.
-* **FR-49** Bộ tool (đúng 10): `list_furniture_types`, `preview_design`, `list_designs`, `get_design`, `sketchup_status`, `build_in_sketchup`, `list_sketchup_furniture`, `delete_sketchup_furniture`, `export_model`, `capture_view`. Mỗi tool có `inputSchema` chặt (không nhận khoá lạ), mô tả tiếng Việt, `annotations` (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint: false`).
+* **FR-49** Bộ tool (đúng 10, thêm `get_drawing_pdf` thành 11 từ 2026-12-21 — D35): `list_furniture_types`, `preview_design`, `list_designs`, `get_design`, `sketchup_status`, `build_in_sketchup`, `list_sketchup_furniture`, `delete_sketchup_furniture`, `export_model`, `capture_view`. Mỗi tool có `inputSchema` chặt (không nhận khoá lạ), mô tả tiếng Việt, `annotations` (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint: false`).
 * **FR-50** Mọi tool chỉ gọi HTTP tới API AI Furniture (`AI_FURNITURE_API_URL`, mặc định `http://127.0.0.1:4567`); URL phải là `http` tới `127.0.0.1` / `localhost` / `::1`, sai thì không khởi động. Đường dẫn API là hằng số trong code; phần biến duy nhất trong đường dẫn là số nguyên dương đã kiểm (`id`, `persistent_id`). Không gọi cầu nối SketchUp trực tiếp, không đọc token cầu nối.
 * **FR-51** Kiểm đầu vào trước khi gọi API: `spec` là object JSON ≤ 64 KiB; `design_id` / `id` / `persistent_id` số nguyên dương; `format` ∈ {skp, dae, png}; `name` ≤ 100 ký tự; `type` khớp `^[a-z_]{1,40}$`; `q` ≤ 100 ký tự; `template` boolean. Sai → lỗi, không gọi API.
 * **FR-52** Phản hồi: lỗi API (`{ok:false, errors}`) và lỗi kết nối → kết quả `isError: true` với thông báo tiếng Việt (kèm mã HTTP); không ném lỗi làm chết tiến trình. Thời gian chờ theo tool (mặc định 30 s, dựng 70 s, chụp 70 s, xuất 130 s); trần thân phản hồi 32 MiB. `preview_design` bỏ mảng `panels` (thay bằng `panel_count`) để tiết kiệm ngữ cảnh.
@@ -230,7 +233,7 @@ Lưu / sửa / xoá thiết kế trong DB qua MCP · gọi `/design` (AI trong A
 ## 10.5 Tiêu chí thành công (đo được)
 
 * vitest trong `mcp/`: mỗi tool có test kiểm đầu vào sai bị từ chối không gọi HTTP, và ánh xạ đúng method / path / body / timeout; lỗi API và lỗi kết nối thành `isError`.
-* Test tích hợp stdio: `initialize` trả `serverInfo.name = ai-furniture`; `tools/list` có 10 tool, `delete_sketchup_furniture` có `destructiveHint: true`; `tools/call list_sketchup_furniture` và `capture_view` trả đúng dữ liệu từ API giả.
+* Test tích hợp stdio: `initialize` trả `serverInfo.name = ai-furniture`; `tools/list` có 11 tool (D35), `delete_sketchup_furniture` có `destructiveHint: true`; `tools/call list_sketchup_furniture` và `capture_view` trả đúng dữ liệu từ API giả.
 * Test server: `/sketchup/capture` gửi `capture_view` với chỉ `filename`, trả base64 PNG; ảnh không phải PNG → 502; cầu nối tắt → 503.
 * Chạy MCP server thật với `make up` + `bin/fake_bridge.rb`: `build_in_sketchup` → `list_sketchup_furniture` thấy món → `delete_sketchup_furniture` xoá được ("đã kiểm bằng cầu nối giả lập").
 * `make test` xanh.
@@ -245,6 +248,7 @@ Lưu / sửa / xoá thiết kế trong DB qua MCP · gọi `/design` (AI trong A
 | D23 | Chụp khung nhìn trả gì? | Route mới `/sketchup/capture` dùng `capture_view` (1280 × 720, xoá ngay), MCP trả nội dung `image` | Claude Desktop tự là AI xem ảnh; dùng `export_model png` sẽ để lại bản sao 1920 × 1080 trên đĩa và nặng hơn |
 | D24 | Tool phá huỷ | `delete_sketchup_furniture` `destructiveHint: true`, bắt buộc `persistent_id` số nguyên dương, một món mỗi lần, không có "xoá tất cả" | Client hỏi xác nhận theo annotation; xoá trong SketchUp vẫn Undo được |
 | D25 | API URL | Chỉ `http://127.0.0.1|localhost|[::1]:<cổng>`; sai thì thoát với lỗi | API không có đăng nhập; trỏ MCP ra máy khác là rò spec / điều khiển SketchUp người khác |
+| D35 | (Bổ sung 2026-12-21) Tool MCP tải bản vẽ PDF | Thêm `get_drawing_pdf` (bộ tool 10 → 11): đầu vào `design_id` **hoặc** `spec` (đúng một), `paper` `a3` (mặc định) / `a4`, schema chặt, `readOnlyHint`; gọi `GET /designs/:id/drawing.pdf` / `POST /drawing.pdf`; trả JSON `{ filename, paper, bytes, pages }` + khối `resource` (`uri ai-furniture://drawing/<design-N|spec>-<khổ>.pdf`, `mimeType application/pdf`, `blob` base64) | SDK 1.32.3 có `EmbeddedResource` với `blob` (đã kiểm qua test stdio); số trang đếm `/Type /Page` trong file (API không có header số trang, PDF Prawn không dùng object stream); trần phản hồi PDF 16 MiB (bản vẽ thật ~100 KiB) — không cần nâng trần chung 32 MiB; không ghi file ra đĩa (MCP server không ghi file theo đường dẫn) |
 
 ---
 
@@ -286,7 +290,7 @@ Xưởng cần **một tờ bản vẽ in được** để thợ cắt, lắp v�
 
 ## 11.4 Ngoài phạm vi (US-11)
 
-Xuất file LayOut `.layout` / dùng LayOut Ruby API (cần SketchUp Pro — **việc sau**) · DXF / DWG · mặt cắt, chi tiết liên kết, ký hiệu khoan · hình chiếu từng tấm (bản vẽ chi tiết tấm) · sửa kích thước trên bản vẽ · tool MCP tải bản vẽ (US-10 chốt đúng 10 tool) · logo / thông tin liên hệ xưởng trong khung tên.
+Xuất file LayOut `.layout` / dùng LayOut Ruby API (cần SketchUp Pro — **việc sau**) · DXF / DWG · mặt cắt, chi tiết liên kết, ký hiệu khoan · hình chiếu từng tấm (bản vẽ chi tiết tấm) · sửa kích thước trên bản vẽ · ~~tool MCP tải bản vẽ~~ (đã thêm 2026-12-21: `get_drawing_pdf`, D35) · logo / thông tin liên hệ xưởng trong khung tên.
 
 ## 11.5 Tiêu chí thành công (đo được)
 

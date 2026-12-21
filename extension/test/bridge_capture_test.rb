@@ -107,6 +107,19 @@ class BridgeCaptureTest < Minitest::Test
     assert_empty files_under_root
   end
 
+  def test_capture_works_while_editing_inside_a_group
+    build_one
+    @model.active_path = [@model.entities.items.first]
+    response = capture('filename' => 'trong-group')
+    assert response['ok'], response.inspect
+  end
+
+  def test_list_furniture_still_uses_active_context
+    build_one
+    @model.active_path = [@model.entities.items.first]
+    assert_equal [], call('list_furniture')['result']['items']
+  end
+
   def test_model_without_ai_furniture_is_empty_model
     assert_error capture('filename' => 'a'), 'empty_model'
     assert_nil last_call('write_image')

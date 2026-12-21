@@ -9,13 +9,15 @@ export interface CallOptions {
   query?: Record<string, string | undefined>
   timeoutMs?: number
   maxBytes?: number
+  accept?: string // mặc định application/json; tool bản vẽ dùng application/pdf
 }
 
 export const DEFAULT_TIMEOUT_MS = 30_000
 export const DEFAULT_MAX_BYTES = 32 * 1024 * 1024
 
 // Chỉ ký tự an toàn cho đường dẫn; phần biến (id) đã là số nguyên dương trước khi tới đây.
-const SAFE_PATH = /^\/api\/v1(\/[a-z0-9-]+)+$/
+// Đuôi duy nhất được phép là .pdf ở cuối (route bản vẽ drawing.pdf).
+const SAFE_PATH = /^\/api\/v1(\/[a-z0-9-]+)+(\.pdf)?$/
 
 export class ApiUnavailable extends Error {}
 
@@ -62,13 +64,13 @@ export class HttpApi implements Api {
   call(method: Method, path: string, options: CallOptions = {}): Promise<ApiResponse> {
     if (!SAFE_PATH.test(path)) return Promise.reject(new Error(`Đường dẫn API không hợp lệ: ${path}`))
 
-    const { body, query, timeoutMs = DEFAULT_TIMEOUT_MS, maxBytes = DEFAULT_MAX_BYTES } = options
+    const { body, query, timeoutMs = DEFAULT_TIMEOUT_MS, maxBytes = DEFAULT_MAX_BYTES, accept = 'application/json' } = options
     const url = new URL(path, this.baseUrl)
     for (const [key, value] of Object.entries(query ?? {})) {
       if (value !== undefined) url.searchParams.set(key, value)
     }
     const payload = body === undefined ? undefined : Buffer.from(JSON.stringify(body), 'utf8')
-    const headers: Record<string, string | number> = { Accept: 'application/json' }
+    const headers: Record<string, string | number> = { Accept: accept }
     if (payload) {
       headers['Content-Type'] = 'application/json'
       headers['Content-Length'] = payload.length

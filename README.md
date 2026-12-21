@@ -186,7 +186,7 @@ curl -X POST 'localhost:4567/api/v1/drawing.pdf?paper=a3' \
 curl 'localhost:4567/api/v1/designs/1/drawing.pdf?paper=a4' -o ban-ve.pdf
 ```
 
-`paper` khác `a3` / `a4` hoặc spec sai → 422; thiết kế không có → 404. PDF dựng bằng gem `prawn` + `prawn-table`, font **DejaVu Sans Condensed** nhúng sẵn (`server/assets/fonts/`, giấy phép `LICENSE-DejaVu.txt`). Mã hình học / bố cục ở `server/lib/ai_furniture/drawing/`. Xuất file LayOut (`.layout`) cần SketchUp Pro nên chưa làm.
+`paper` khác `a3` / `a4` hoặc spec sai → 422; thiết kế không có → 404. PDF dựng bằng gem `prawn` + `prawn-table`, font **DejaVu Sans Condensed** nhúng sẵn (`server/assets/fonts/`, giấy phép `LICENSE-DejaVu.txt`). Mã hình học / bố cục ở `server/lib/ai_furniture/drawing/`. Chữ số kích thước luôn cỡ 7 pt: chữ không vừa giữa hai đường dóng (khoang hẹp) được xếp so le hai hàng hoặc đưa ra ngoài đầu đường đo, kèm đường dẫn; bố cục tính cả bề rộng tên hình chiếu nên tủ cao, hẹp in A4 không bị đè tên. Xuất file LayOut (`.layout`) cần SketchUp Pro nên chưa làm.
 
 ## Hộp hộc kéo và phụ kiện
 
@@ -232,7 +232,7 @@ Tab **3D** trong khung Xem trước dựng món đồ trên web từ đúng danh
 
 Khung Xem trước có ba nút **Xuất .skp**, **Xuất .dae**, **Xuất ảnh**: lấy **toàn bộ model đang mở trong SketchUp** (dựng món đồ trước) và tải thẳng về trình duyệt. Cần SketchUp đã kết nối; chưa kết nối thì nút mờ kèm gợi ý.
 
-- `.skp`: bản sao (`save_copy`) — file đang mở trong SketchUp giữ nguyên đường dẫn. `.dae`: COLLADA, mở được ở phần mềm 3D khác. Ảnh: PNG 1920 × 1080 của khung nhìn hiện tại, không đổi camera.
+- `.skp`: bản sao (`save_copy`) — file đang mở trong SketchUp giữ nguyên đường dẫn. `.dae`: COLLADA, mở được ở phần mềm 3D khác; **không kèm texture** (nội thất chỉ tô màu, nên file tải về tự đủ) — cần texture thì dùng `.skp`. Ảnh: PNG 1920 × 1080 của khung nhìn hiện tại, không đổi camera.
 - Tên file: `<tên thiết kế không dấu>-<yyyymmdd-hhmmss>` (thiết kế đã lưu thì theo tên đã lưu). Server sinh tên; web không gửi được đường dẫn.
 - Extension giữ một bản sao trong `~/Documents/AI-Furniture/exports/` (không tự xoá — dọn tay khi cần). File > 20 MiB không gửi qua cầu nối được: web báo lỗi kèm đường dẫn bản sao.
 - Cầu nối giả lập (`make bridge-fake`) ghi **file giữ chỗ** vào `tmp/bridge-exports/` — đủ để thử luồng web → server → cầu nối, không phải file SketchUp thật.
@@ -250,7 +250,7 @@ Dưới khung Xem trước có khu **Chụp và hỏi AI**: server chụp **khun
 - **Áp dụng**: nạp spec đề xuất vào form và xem trước — chưa lưu, chưa dựng; kiểm tra rồi bấm Lưu / Dựng như thường. **Bỏ qua**: giữ nguyên form.
 - Spec AI đề xuất đi qua cùng đường kiểm như `/design` (áp xưởng / giữ vật liệu đã khoá, rồi SpecValidator). Sai thì web báo lỗi, không áp dụng gì.
 - Cần: SketchUp đã kết nối và model có món do AI Furniture dựng; Claude đã cấu hình (`ANTHROPIC_API_KEY` trong `.env`, hoặc mount `~/.config/anthropic` sau `ant auth login`, rồi `make restart`). Chưa cấu hình thì server báo cách điền key và **không** chụp.
-- Tối đa 1 lần mỗi 10 giây. Ảnh chỉ ghi tạm vào `~/Documents/AI-Furniture/exports/captures/` và bị xoá ngay sau khi đọc (giả lập: `tmp/bridge-exports/captures/`); ảnh > 5 MiB bị từ chối.
+- Tối đa 1 lần mỗi 10 giây (chụp lỗi — SketchUp chưa kết nối, model trống, ảnh lỗi — không tính lượt, sửa xong thử lại ngay được). Ảnh chỉ ghi tạm vào `~/Documents/AI-Furniture/exports/captures/` và bị xoá ngay sau khi đọc (giả lập: `tmp/bridge-exports/captures/`); ảnh > 5 MiB bị từ chối.
 - Cầu nối giả lập chỉ trả **ảnh giữ chỗ** (không phải ảnh thật) — đủ để thử luồng, không đủ để thử AI xem ảnh.
 
 ```bash
@@ -274,6 +274,7 @@ curl -X POST localhost:4567/api/v1/sketchup/review -H 'Content-Type: application
 | `delete_sketchup_furniture` | **Xoá** một món theo `persistent_id` (annotation `destructiveHint`) | `DELETE /sketchup/furniture/:id` |
 | `export_model` | Xuất `.skp` / `.dae` / `.png`, trả tên file + số byte (bản sao trong `~/Documents/AI-Furniture/exports/`) | `POST /sketchup/export` |
 | `capture_view` | Ảnh PNG 1280 × 720 của khung nhìn hiện tại, trả thẳng cho Claude xem (không lưu) | `POST /sketchup/capture` |
+| `get_drawing_pdf` | Bản vẽ 2D PDF theo `design_id` **hoặc** `spec`, khổ `a3` (mặc định) / `a4`: trả tên file, số byte, số trang và file PDF dạng resource `application/pdf` (không cần SketchUp, chỉ đọc) | `GET /designs/:id/drawing.pdf`, `POST /drawing.pdf` |
 
 Cài (một lần, cần Node ≥ 22.18 — Node chạy thẳng file `.ts`, không có bước build):
 

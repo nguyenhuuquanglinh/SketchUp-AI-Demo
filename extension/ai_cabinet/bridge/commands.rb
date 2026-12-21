@@ -33,8 +33,24 @@ module AICabinet
           model
         end
 
+        # Nội thất trong ngữ cảnh đang sửa (active_entities): dùng cho liệt kê / xoá.
         def furniture_groups(model)
-          model.active_entities.to_a.select do |e|
+          furniture_in(model.active_entities)
+        end
+
+        # Nội thất thấy được khi xuất / chụp (hai lệnh lấy cả model): ở cấp ngoài cùng, và ở mọi cấp
+        # group đang mở sửa (active_path) — vì món dựng lúc đang mở một group nằm trong group đó.
+        # Chỉ active_entities thì báo nhầm "model trống" khi đang sửa trong group; chỉ entities thì
+        # bỏ sót món vừa dựng bên trong group đang mở.
+        def top_level_furniture_groups(model)
+          levels = [model.entities]
+          path = model.respond_to?(:active_path) ? model.active_path : nil
+          (path || []).each { |g| levels << g.entities if g.respond_to?(:entities) }
+          levels.flat_map { |ents| furniture_in(ents) }.uniq
+        end
+
+        def furniture_in(entities)
+          entities.to_a.select do |e|
             e.respond_to?(:get_attribute) && e.respond_to?(:persistent_id) &&
               e.get_attribute(DICT, 'spec_json')
           end
@@ -147,13 +163,15 @@ module AICabinet
       class ExportModel
         NAME = 'export_model'
         EXTENSIONS = { 'skp' => '.skp', 'dae' => '.dae', 'png' => '.png' }.freeze
-        # Tuỳ chọn COLLADA cố định (Model#export): cả model, không hình ẩn, không ghi tác giả.
+        # Tuỳ chọn COLLADA cố định (Model#export): cả model, không hình ẩn, không ghi tác giả,
+        # không kèm texture (nội thất chỉ tô màu; texture_maps: true sinh thư mục ảnh cạnh .dae
+        # mà tải về qua web chỉ có một file → thiếu ảnh). Cần texture thì xuất .skp.
         DAE_OPTIONS = {
           triangulated_faces: true,
           doublesided_faces: true,
           edges: false,
           author_attribution: false,
-          texture_maps: true,
+          texture_maps: false,
           selectionset_only: false,
           preserve_instancing: true,
           hidden_geometry: false
@@ -200,7 +218,7 @@ module AICabinet
         end
 
         def require_furniture!(model)
-          return unless Helpers.furniture_groups(model).empty?
+          return unless Helpers.top_level_furniture_groups(model).empty?
 
           raise CommandError.new('empty_model', 'Model chưa có món nội thất nào: bấm "Dựng trong SketchUp" trước')
         end

@@ -15,9 +15,14 @@ const requests: Array<{ method?: string; url?: string; body: string }> = []
 let api: Server
 let client: Client
 
-function reply(req: IncomingMessage): { status: number; body: unknown } {
+const PDF = Buffer.from('%PDF-1.4\n3 0 obj << /Type /Page >> endobj\n%%EOF\n', 'latin1')
+
+function reply(req: IncomingMessage): { status: number; body: unknown; type?: string } {
   if (req.method === 'GET' && req.url === '/api/v1/sketchup/furniture') {
     return { status: 200, body: { ok: true, items: [{ persistent_id: 12, name: 'AI: Tủ áo' }] } }
+  }
+  if (req.method === 'GET' && req.url === '/api/v1/designs/3/drawing.pdf?paper=a4') {
+    return { status: 200, body: PDF, type: 'application/pdf' }
   }
   if (req.method === 'POST' && req.url === '/api/v1/sketchup/capture') {
     return { status: 200, body: { ok: true, format: 'png', bytes: PNG.length, image_base64: PNG.toString('base64') } }
@@ -31,9 +36,9 @@ beforeAll(async () => {
     req.on('data', (c) => (body += c))
     req.on('end', () => {
       requests.push({ method: req.method, url: req.url, body })
-      const { status, body: payload } = reply(req)
-      res.writeHead(status, { 'Content-Type': 'application/json' })
-      res.end(JSON.stringify(payload))
+      const { status, body: payload, type } = reply(req)
+      res.writeHead(status, { 'Content-Type': type ?? 'application/json' })
+      res.end(Buffer.isBuffer(payload) ? payload : JSON.stringify(payload))
     })
   })
   await new Promise<void>((resolve) => api.listen(0, '127.0.0.1', resolve))
@@ -62,9 +67,9 @@ describe('MCP server qua stdio', () => {
     expect(client.getServerCapabilities()?.tools).toBeDefined()
   })
 
-  it('tools/list: 10 tool, schema chặt, delete có destructiveHint', async () => {
+  it('tools/list: 11 tool, schema chặt, delete có destructiveHint', async () => {
     const { tools } = await client.listTools()
-    expect(tools).toHaveLength(10)
+    expect(tools).toHaveLength(11)
     for (const t of tools) expect(t.inputSchema.additionalProperties).toBe(false)
     const del = tools.find((t) => t.name === 'delete_sketchup_furniture')!
     expect(del.annotations).toMatchObject({ destructiveHint: true, readOnlyHint: false })
@@ -89,6 +94,19 @@ describe('MCP server qua stdio', () => {
     expect(result.isError).toBeFalsy()
     expect((result.content as unknown[])[0]).toEqual({ type: 'image', data: PNG.toString('base64'), mimeType: 'image/png' })
     expect(requests.at(-1)).toMatchObject({ method: 'POST', url: '/api/v1/sketchup/capture', body: '{}' })
+  })
+
+  // SDK 1.32.3 chấp nhận khối resource có blob (EmbeddedResource) trong kết quả tool.
+  it('tools/call get_drawing_pdf trả thông tin + PDF dạng resource', async () => {
+    const result = await client.callTool({ name: 'get_drawing_pdf', arguments: { design_id: 3, paper: 'a4' } })
+    expect(result.isError).toBeFalsy()
+    const content = result.content as Array<Record<string, any>>
+    expect(JSON.parse(content[0]!.text)).toMatchObject({ paper: 'a4', bytes: PDF.length, pages: 1 })
+    expect(content[1]).toEqual({
+      type: 'resource',
+      resource: { uri: 'ai-furniture://drawing/design-3-a4.pdf', mimeType: 'application/pdf', blob: PDF.toString('base64') },
+    })
+    expect(requests.at(-1)).toMatchObject({ method: 'GET', url: '/api/v1/designs/3/drawing.pdf?paper=a4' })
   })
 
   it('tham số sai bị SDK từ chối (isError), không tới API', async () => {

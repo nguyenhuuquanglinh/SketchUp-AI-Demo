@@ -342,19 +342,105 @@ describe('capture_view', () => {
   })
 })
 
-describe('đủ 10 tool', () => {
-  it('đúng danh sách FR-49', () => {
+describe('đủ 11 tool', () => {
+  it('đúng danh sách FR-49 + get_drawing_pdf (D35)', () => {
     expect(TOOLS.map((t) => t.name).sort()).toEqual([
       'build_in_sketchup',
       'capture_view',
       'delete_sketchup_furniture',
       'export_model',
       'get_design',
+      'get_drawing_pdf',
       'list_designs',
       'list_furniture_types',
       'list_sketchup_furniture',
       'preview_design',
       'sketchup_status',
     ])
+  })
+})
+
+describe('get_drawing_pdf', () => {
+  // PDF tối giản 2 trang (đủ để đếm /Type /Page, không phải /Pages).
+  const PDF = Buffer.from(
+    '%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >> endobj\n' +
+      '3 0 obj << /Type /Page /Parent 2 0 R >> endobj\n4 0 obj <</Type/Page/Parent 2 0 R>> endobj\n%%EOF\n',
+    'latin1',
+  )
+  const pdf = (disposition = `attachment; filename="ban-ve.pdf"; filename*=UTF-8''T%E1%BB%A7%20%C3%A1o%20-%20b%E1%BA%A3n%20v%E1%BA%BD.pdf`) => ({
+    body: PDF,
+    headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': disposition },
+  })
+
+  it('chỉ đọc, schema chặt', () => {
+    const def = findTool('get_drawing_pdf')
+    expect(def.annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false, openWorldHint: false })
+  })
+
+  it('design_id → GET /api/v1/designs/:id/drawing.pdf, khổ mặc định a3; trả tên file, số byte, số trang và PDF dạng resource', async () => {
+    const api = new FakeApi(pdf())
+    const result = await callTool('get_drawing_pdf', { design_id: 7 }, api)
+    expect(api.calls).toEqual([
+      {
+        method: 'GET',
+        path: '/api/v1/designs/7/drawing.pdf',
+        options: { query: { paper: 'a3' }, accept: 'application/pdf', maxBytes: 16 * 1024 * 1024 },
+      },
+    ])
+    expect(result.isError).toBeFalsy()
+    const [info, resource] = result.content as Array<Record<string, any>>
+    expect(JSON.parse(info!.text)).toEqual({ filename: 'Tủ áo - bản vẽ.pdf', paper: 'a3', bytes: PDF.length, pages: 2 })
+    expect(resource).toEqual({
+      type: 'resource',
+      resource: {
+        uri: 'ai-furniture://drawing/design-7-a3.pdf',
+        mimeType: 'application/pdf',
+        blob: PDF.toString('base64'),
+      },
+    })
+  })
+
+  it('spec → POST /api/v1/drawing.pdf với paper a4 trong query', async () => {
+    const api = new FakeApi(pdf())
+    const result = await callTool('get_drawing_pdf', { spec: WARDROBE, paper: 'a4' }, api)
+    expect(api.calls[0]).toEqual({
+      method: 'POST',
+      path: '/api/v1/drawing.pdf',
+      options: { body: { spec: WARDROBE }, query: { paper: 'a4' }, accept: 'application/pdf', maxBytes: 16 * 1024 * 1024 },
+    })
+    const [, resource] = result.content as Array<Record<string, any>>
+    expect(resource!.resource.uri).toBe('ai-furniture://drawing/spec-a4.pdf')
+  })
+
+  it('tên file lạ trong filename* → dùng tên ASCII dự phòng', async () => {
+    const bad = `attachment; filename="ban-ve.pdf"; filename*=UTF-8''..%2F..%2Fetc%2Fpasswd`
+    const result = await callTool('get_drawing_pdf', { design_id: 1 }, new FakeApi(pdf(bad)))
+    expect(JSON.parse(text(result as any).split('\n{')[0]!)).toMatchObject({ filename: 'ban-ve.pdf' })
+  })
+
+  it('thân không phải PDF → lỗi', async () => {
+    const result = await callTool('get_drawing_pdf', { design_id: 1 }, new FakeApi({ body: Buffer.from('<html>') }))
+    expect(result.isError).toBe(true)
+    expect(text(result as any)).toMatch(/PDF không hợp lệ/)
+  })
+
+  it('API lỗi → isError kèm thông báo', async () => {
+    const api = new FakeApi({ status: 404, json: { ok: false, errors: ['Không tìm thấy thiết kế'] } })
+    const result = await callTool('get_drawing_pdf', { design_id: 99 }, api)
+    expect(result.isError).toBe(true)
+    expect(text(result as any)).toBe('Lỗi 404: Không tìm thấy thiết kế')
+  })
+
+  it.each([
+    [{}],
+    [{ design_id: 1, spec: WARDROBE }],
+    [{ design_id: 1, paper: 'a5' }],
+    [{ design_id: 0 }],
+    [{ spec: WARDROBE, path: '/tmp/x.pdf' }],
+    [{ spec: 'x' }],
+  ])('tham số sai %j bị từ chối, không gọi API', async (args) => {
+    const api = new FakeApi(pdf())
+    expect((await callTool('get_drawing_pdf', args, api)).isError).toBe(true)
+    expect(api.calls).toEqual([])
   })
 })

@@ -11,6 +11,7 @@ require_relative '../ai_cabinet/bridge/command_router'
 class BridgeExportTest < Minitest::Test
   TOKEN = 'secret-token'
   Export = AICabinet::Bridge::Commands::ExportModel
+  Helpers = AICabinet::Bridge::Commands::Helpers
 
   def setup
     @root = Dir.mktmpdir('ai-export-test')
@@ -113,6 +114,32 @@ class BridgeExportTest < Minitest::Test
     assert export('format' => 'skp', 'filename' => 'a' * 80)['ok']
   end
 
+  # Đang mở sửa bên trong một group (active_entities chỉ còn nội dung group đó):
+  # vẫn thấy nội thất ở cấp ngoài cùng, không báo nhầm "model trống".
+  def test_export_works_while_editing_inside_a_group
+    build_one
+    group = @model.entities.items.first
+    @model.active_path = [group]
+    assert_empty @model.active_entities.to_a.select { |e| e.respond_to?(:persistent_id) && e.get_attribute('ai_cabinet', 'spec_json') }
+    %w[skp dae png].each do |format|
+      response = export('format' => format, 'filename' => "trong-group-#{format}")
+      assert response['ok'], "#{format}: #{response.inspect}"
+    end
+  end
+
+  # Dựng trong lúc đang mở một group thường (tường, phòng…): nội thất nằm trong group đó,
+  # không ở cấp ngoài cùng — xuất vẫn phải thấy nó.
+  def test_export_sees_furniture_built_inside_an_open_plain_group
+    room = @model.entities.add_group
+    @model.active_path = [room]
+    build_one
+    assert_empty Helpers.furniture_in(@model.entities)
+    %w[skp png].each do |format|
+      response = export('format' => format, 'filename' => "trong-phong-#{format}")
+      assert response['ok'], "#{format}: #{response.inspect}"
+    end
+  end
+
   def test_model_without_ai_furniture_is_empty_model
     assert_error export('format' => 'skp', 'filename' => 'a'), 'empty_model'
     assert_empty files_under_root
@@ -164,6 +191,24 @@ class BridgeExportTest < Minitest::Test
     assert_equal true, options['triangulated_faces']
     assert_equal false, options['hidden_geometry']
     assert_equal false, options['author_attribution']
+  end
+
+  # .dae xuất không kèm texture (nội thất chỉ tô màu): file tải về tự đủ, không sinh thư mục ảnh
+  # thừa cạnh file. Cần texture thì xuất .skp.
+  def test_dae_options_are_exactly_the_fixed_set_without_textures
+    build_one
+    export('format' => 'dae', 'filename' => 'tu-ao')
+    expected = {
+      'triangulated_faces' => true,
+      'doublesided_faces' => true,
+      'edges' => false,
+      'author_attribution' => false,
+      'texture_maps' => false,
+      'selectionset_only' => false,
+      'preserve_instancing' => true,
+      'hidden_geometry' => false
+    }
+    assert_equal expected, last_call('export')['options']
   end
 
   def test_png_writes_current_view_at_1920x1080

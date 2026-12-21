@@ -41,9 +41,7 @@ module AIFurniture
         FILLS = { 'back' => 'D6CCBB', 'countertop' => 'BDBDBD', 'mattress' => 'FFFFFF' }.freeze
         DEFAULT_FILL = 'E9DFCF'
         FRONT_ROLES = %w[door drawer_front].freeze
-        DIM_SIZE = 7
-        MIN_DIM_SIZE = 4.5
-        TICK = 1.2 # nửa vạch chéo ở đầu đường kích thước (mm)
+        TICK = Labels::TICK # nửa vạch chéo ở đầu đường kích thước (mm)
         TITLE_W = { 'a3' => 190, 'a4' => 160 }.freeze
         TABLE_MARGIN = 12
 
@@ -63,7 +61,7 @@ module AIFurniture
 
         def render
           draw_frame
-          @placement.views.each { |key, placed| draw_view(placed, @dims[key]) }
+          @placement.views.each_value { |placed| draw_view(placed) }
           draw_title_block
           draw_tables
           number_pages
@@ -104,10 +102,10 @@ module AIFurniture
           @doc.stroke_rectangle [pt(m), pt(h - m)], pt(w - 2 * m), pt(h - 2 * m)
         end
 
-        def draw_view(placed, dims)
+        def draw_view(placed)
           @doc.line_width = 0.4
           placed.view.rects.each { |rect| draw_rect(placed, rect) }
-          dims.each { |dim| draw_dim(placed, dim) }
+          placed.labels.each { |label| draw_dim(label) }
           draw_view_title(placed)
         end
 
@@ -128,75 +126,35 @@ module AIFurniture
         end
 
         def draw_view_title(placed)
-          view = placed.view
-          cx = placed.to_paper((view.min_u + view.max_u) / 2.0, view.min_v)[0]
-          y = placed.box[1] + 1.5
+          x, y = placed.title_at
           @doc.fill_color '000000'
           @doc.font(FONT, style: :bold) do
-            text = view.title
-            width = @doc.width_of(text, size: 9)
-            @doc.draw_text text, at: [pt(cx) - width / 2, pt(y)], size: 9
+            @doc.draw_text placed.view.title, at: [pt(x), pt(y)], size: Layout::TITLE_SIZE
           end
         end
 
-        # Đường kích thước: hai đường dóng (với kích thước ngoài), đường đo, vạch chéo hai đầu, chữ số.
-        def draw_dim(placed, dim)
-          view = placed.view
+        # Đường kích thước đã xếp chỗ (Labels): đường dóng, đường đo, vạch chéo hai đầu, đường dẫn (nếu chữ
+        # dời chỗ), rồi chữ số luôn cỡ Labels::SIZE — nền trắng khi chữ nằm trên hình.
+        def draw_dim(label)
           @doc.stroke_color DIM_COLOR
           @doc.fill_color DIM_COLOR
           @doc.line_width = 0.3
-          if dim.axis == :h
-            x1 = placed.to_paper(dim.a, 0)[0]
-            x2 = placed.to_paper(dim.b, 0)[0]
-            y, edge = h_line_position(placed, view, dim)
-            if edge
-              line(x1, edge, x1, y + (y > edge ? 1.5 : -1.5))
-              line(x2, edge, x2, y + (y > edge ? 1.5 : -1.5))
-            end
-            line(x1, y, x2, y)
-            tick(x1, y)
-            tick(x2, y)
-            draw_h_text(dim.text, (x1 + x2) / 2.0, y + 0.8, x2 - x1)
-          else
-            y1 = placed.to_paper(0, dim.a)[1]
-            y2 = placed.to_paper(0, dim.b)[1]
-            x, edge = v_line_position(placed, view, dim)
-            if edge
-              line(edge, y1, x + (x > edge ? 1.5 : -1.5), y1)
-              line(edge, y2, x + (x > edge ? 1.5 : -1.5), y2)
-            end
-            line(x, y1, x, y2)
-            tick(x, y1)
-            tick(x, y2)
-            draw_v_text(dim.text, x - 0.8, (y1 + y2) / 2.0, y2 - y1, boxed: dim.inside?)
+          label.extensions.each { |seg| line(*seg) }
+          x1, y1, x2, y2 = label.line
+          line(x1, y1, x2, y2)
+          tick(x1, y1)
+          tick(x2, y2)
+          line(*label.leader) if label.leader
+          if label.boxed
+            b = label.box
+            @doc.fill_color 'FFFFFF'
+            @doc.fill_rectangle [pt(b[0] - 0.3), pt(b[3] + 0.3)], pt(b[2] - b[0] + 0.6), pt(b[3] - b[1] + 0.6)
+            @doc.fill_color DIM_COLOR
           end
-        end
-
-        # Vị trí đường đo ngang và mép hình để kéo đường dóng (nil với kích thước trong hình).
-        def h_line_position(placed, view, dim)
-          return [placed.to_paper(0, dim.at)[1], nil] if dim.inside?
-
-          offset = Layout::DIM_OFFSET + dim.level * Layout::DIM_STEP
-          if dim.side == :top
-            edge = placed.to_paper(0, view.max_v)[1]
-            [edge + offset, edge + 0.8]
-          else
-            edge = placed.to_paper(0, view.min_v)[1]
-            [edge - offset, edge - 0.8]
-          end
-        end
-
-        def v_line_position(placed, view, dim)
-          return [placed.to_paper(dim.at, 0)[0], nil] if dim.inside?
-
-          offset = Layout::DIM_OFFSET + dim.level * Layout::DIM_STEP
-          if dim.side == :right
-            edge = placed.to_paper(view.max_u, 0)[0]
-            [edge + offset, edge + 0.8]
-          else
-            edge = placed.to_paper(view.min_u, 0)[0]
-            [edge - offset, edge - 0.8]
-          end
+          x, y = label.anchor
+          options = { at: [pt(x), pt(y)], size: Labels::SIZE }
+          options[:rotate] = label.rotate unless label.rotate.zero?
+          @doc.draw_text label.dim.text, **options
         end
 
         def line(x1, y1, x2, y2)
@@ -205,31 +163,6 @@ module AIFurniture
 
         def tick(x, y)
           line(x - TICK, y - TICK, x + TICK, y + TICK)
-        end
-
-        # Cỡ chữ lớn nhất (≤ DIM_SIZE, ≥ MIN_DIM_SIZE) để chữ không dài hơn đường đo.
-        def dim_size(text, length_mm)
-          size = DIM_SIZE.to_f
-          size -= 0.5 while size > MIN_DIM_SIZE && @doc.width_of(text, size: size) > pt(length_mm) - 2
-          size
-        end
-
-        def draw_h_text(text, cx, y, length_mm)
-          size = dim_size(text, length_mm)
-          width = @doc.width_of(text, size: size)
-          @doc.draw_text text, at: [pt(cx) - width / 2, pt(y)], size: size
-        end
-
-        # Chữ đứng (xoay 90°) nằm bên trái đường đo; trong hình thì có nền trắng để đọc được trên tấm.
-        def draw_v_text(text, x, cy, length_mm, boxed: false)
-          size = dim_size(text, length_mm)
-          width = @doc.width_of(text, size: size)
-          if boxed
-            @doc.fill_color 'FFFFFF'
-            @doc.fill_rectangle [pt(x) - size, pt(cy) + width / 2 + 1], size + 1, width + 2
-            @doc.fill_color DIM_COLOR
-          end
-          @doc.draw_text text, at: [pt(x), pt(cy) - width / 2], size: size, rotate: 90
         end
 
         def draw_title_block
