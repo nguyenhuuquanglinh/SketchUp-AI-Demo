@@ -250,7 +250,7 @@ Dưới khung Xem trước có khu **Chụp và hỏi AI**: server chụp **khun
 - **Áp dụng**: nạp spec đề xuất vào form và xem trước — chưa lưu, chưa dựng; kiểm tra rồi bấm Lưu / Dựng như thường. **Bỏ qua**: giữ nguyên form.
 - Spec AI đề xuất đi qua cùng đường kiểm như `/design` (áp xưởng / giữ vật liệu đã khoá, rồi SpecValidator). Sai thì web báo lỗi, không áp dụng gì.
 - Cần: SketchUp đã kết nối và model có món do AI Furniture dựng; Claude đã cấu hình (`ANTHROPIC_API_KEY` trong `.env`, hoặc mount `~/.config/anthropic` sau `ant auth login`, rồi `make restart`). Chưa cấu hình thì server báo cách điền key và **không** chụp.
-- Tối đa 1 lần mỗi 10 giây. Ảnh chỉ ghi tạm vào `~/Documents/AI-Furniture/exports/captures/` và bị xoá ngay sau khi đọc (giả lập: `tmp/bridge-exports/captures/`); ảnh > 5 MiB bị từ chối.
+- Tối đa 1 lần mỗi 10 giây (chụp lỗi — SketchUp chưa kết nối, model trống, ảnh lỗi — không tính lượt, sửa xong thử lại ngay được). Ảnh chỉ ghi tạm vào `~/Documents/AI-Furniture/exports/captures/` và bị xoá ngay sau khi đọc (giả lập: `tmp/bridge-exports/captures/`); ảnh > 5 MiB bị từ chối.
 - Cầu nối giả lập chỉ trả **ảnh giữ chỗ** (không phải ảnh thật) — đủ để thử luồng, không đủ để thử AI xem ảnh.
 
 ```bash

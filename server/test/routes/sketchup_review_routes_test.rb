@@ -139,6 +139,52 @@ class SketchupReviewRoutesTest < Minitest::Test
     assert_equal 200, last_response.status
   end
 
+  # Chụp hỏng trước khi gọi AI (cầu nối tắt, model trống, ảnh quá lớn / lỗi): trả lại lượt, thử lại ngay được.
+  def test_failed_capture_returns_the_slot_so_immediate_retry_is_not_429
+    failures = {
+      409 => Services::SketchupClient::CommandError.new('empty_model', 'Model chưa có món nội thất nào'),
+      503 => Services::SketchupClient::Unavailable.new('x'),
+      413 => Services::SketchupClient::CommandError.new('too_large', 'Ảnh chụp lớn hơn 5 MiB')
+    }
+    failures.each do |status, error|
+      @client.error = error
+      review
+      assert_equal status, last_response.status
+      @client.error = nil
+      @now += 1
+      review
+      assert_equal 200, last_response.status, "sau lỗi #{status}: #{last_response.body}"
+      @now += 10
+    end
+    assert_equal 3, @ai.calls.size
+  end
+
+  def test_bad_image_returns_the_slot
+    use_sketchup(TestDoubles::FakeSketchupClient.new('capture_view' => capture_reply('GIF89a'.b)))
+    review
+    assert_equal 502, last_response.status
+    use_sketchup(@client)
+    review
+    assert_equal 200, last_response.status, last_response.body
+  end
+
+  # Đã gọi AI (thành công, lỗi AI, hay spec AI sai) thì lượt đã dùng: thử lại trong 10 giây vẫn 429.
+  def test_after_ai_call_retry_within_10_seconds_is_still_429
+    [
+      -> {},
+      -> { use_ai(Services::DesignService::Error.new('Claude lỗi')) },
+      -> { use_ai({ ok: true, explanation: 'x', spec: valid_spec.tap { |s| s['cabinet']['height'] = 1 } }) }
+    ].each do |setup_ai|
+      setup_ai.call
+      review
+      refute_equal 429, last_response.status
+      @now += 9
+      review
+      assert_equal 429, last_response.status, last_response.body
+      @now += 1
+    end
+  end
+
   def test_empty_model_is_409
     @client.error = Services::SketchupClient::CommandError.new('empty_model', 'Model chưa có món nội thất nào')
     review

@@ -98,13 +98,20 @@ module AIFurniture
 
           service = settings.view_review_service
           error_json(503, AI_NOT_CONFIGURED) unless service.configured?
-          wait = settings.review_limiter.acquire
-          error_json(429, "Vừa hỏi AI xong, đợi #{wait} giây rồi thử lại") if wait
+          ticket = settings.review_limiter.acquire_ticket
+          error_json(429, "Vừa hỏi AI xong, đợi #{ticket} giây rồi thử lại") if ticket.is_a?(Integer)
 
-          captured = sketchup('capture_view', { 'filename' => Sketchup.export_stem(REVIEW_STEM) },
-                              read_timeout: REVIEW_TIMEOUT, max_bytes: REVIEW_MAX_BYTES)
-          _filename, image = Sketchup.decode_export(captured, 'png')
-          error_json(502, BAD_CAPTURE) unless image&.start_with?(PNG_SIGNATURE)
+          # Chụp hỏng (cầu nối tắt 503, model trống 409, ảnh quá lớn 413 / lỗi 502…) thì chưa gọi AI:
+          # trả lại lượt để người dùng sửa xong thử lại ngay. error_json dừng bằng throw nên dùng ensure.
+          image = nil
+          begin
+            captured = sketchup('capture_view', { 'filename' => Sketchup.export_stem(REVIEW_STEM) },
+                                read_timeout: REVIEW_TIMEOUT, max_bytes: REVIEW_MAX_BYTES)
+            _filename, image = Sketchup.decode_export(captured, 'png')
+            error_json(502, BAD_CAPTURE) unless image&.start_with?(PNG_SIGNATURE)
+          ensure
+            settings.review_limiter.release(ticket) unless image&.start_with?(PNG_SIGNATURE)
+          end
 
           ai_workshop =
             if existing
