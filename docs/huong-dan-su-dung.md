@@ -52,7 +52,7 @@ Mở trình duyệt ở **http://localhost:5173**.
 
 1. Lấy file cài `ai_cabinet-1.0.0.rbz`. Nếu chưa có, chạy `make package` để tạo file trong thư mục `dist/`.
 2. Mở SketchUp, vào **Window → Extension Manager → Install Extension**, chọn file `.rbz`, đồng ý cài.
-3. Menu **Extensions → AI Furniture** xuất hiện, kèm thanh công cụ **AI Furniture**.
+3. Menu **Extensions → AI Furniture** xuất hiện. Thanh công cụ **AI Furniture** có thể chưa tự hiện (nút chưa có biểu tượng); nếu không thấy, bật trong **View → Toolbars**, hoặc chỉ dùng menu.
 
 ### 2.3 Dán token để SketchUp nhận lệnh
 
